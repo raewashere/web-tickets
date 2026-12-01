@@ -1,13 +1,34 @@
+---
+title: "Database Schema — Supabase / PostgreSQL"
+description: "Esquema completo: enums, DDL, RLS, funciones, índices y diagrama ERD."
+updated: 2026-11-30
+---
+
 # Database Schema — Supabase / PostgreSQL
 
-> Complete schema for the TicketFlow platform. Both Admin and Store apps share this single Supabase project.
+> Complete schema for the BoletoCoqueto (TicketFlow) platform. Both Admin and Store apps share this single Supabase project. Las migraciones vigentes están en `ticketflow/supabase/migrations/`; este documento es la referencia base.
+
+---
+
+## Cambios posteriores (migraciones)
+
+El DDL de este documento es el esquema base (MVP). Las migraciones 009 en adelante añadieron, entre otros:
+
+- Rol `doorman` en `role_type` y la tabla `event_staff` (personal por evento).
+- `staff_invitations` (invitaciones de staff).
+- `refund_requests` (solicitudes de reembolso).
+- `waitlist` (lista de espera).
+- `payouts` (pagos a artistas).
+- Columnas de guest checkout en `orders` (compra sin cuenta).
+
+Consulta `ticketflow/supabase/migrations/` para el DDL vigente; no se replica aquí.
 
 ---
 
 ## 1. Custom Enum Types
 
 ```sql
-CREATE TYPE role_type AS ENUM ('admin', 'artist', 'customer');
+CREATE TYPE role_type AS ENUM ('admin', 'artist', 'customer', 'doorman');  -- 'doorman' añadido en migraciones posteriores
 CREATE TYPE event_status AS ENUM ('draft', 'published', 'cancelled', 'completed');
 CREATE TYPE coupon_type AS ENUM ('courtesy', 'percentage', 'fixed');
 CREATE TYPE order_status AS ENUM ('pending', 'confirmed', 'cancelled', 'refunded');

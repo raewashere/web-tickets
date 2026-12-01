@@ -12,13 +12,12 @@
 //      amount = total), capture it, and verify the captured amount
 //   5. We call create_order_atomic(p_expected_total) — atomic DB transaction;
 //      on failure the PayPal capture is auto-refunded
-//   6. Dispatch N8N webhook with ticket data for email delivery
+//   6. Invoke send-ticket-email Edge Function (Resend transactional email)
 //   7. Return created order + public ticketUrl
 //
 // Environment variables required:
 //   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_MODE
-//   STORE_BASE_URL          – e.g. https://tu-dominio.com
-//   N8N_TICKET_WEBHOOK_URL  – (placeholder) set when N8N workflow is ready
+//   STORE_APP_URL / STORE_BASE_URL – e.g. https://boletocoqueto.com
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -127,54 +126,6 @@ async function refundPayPalCapture(
 function amountsMatch(paypalValue: string | undefined, expected: number): boolean {
   if (paypalValue === undefined) return false;
   return Math.abs(Number(paypalValue) - expected) < 0.01;
-}
-
-// ---------------------------------------------------------------------------
-// N8N webhook dispatcher (PLACEHOLDER)
-// Activates automatically when N8N_TICKET_WEBHOOK_URL env var is set.
-// Until then, logs the payload and exits silently — order creation is unaffected.
-// ---------------------------------------------------------------------------
-
-async function dispatchN8NTicketWebhook(payload: {
-  orderId:        string;
-  accessToken:    string;
-  recipientEmail: string;
-  recipientName:  string;
-  eventId:        string;
-  eventName?:     string;
-  eventDate?:     string | null;
-  venueName?:     string;
-  subtotal?:      number;
-  discount?:      number;
-  total?:         number;
-  items?:         Array<{ quantity: number; unit_price: number; total: number; name?: string }>;
-  ticketUrl:      string;
-  qrImageUrl:     string;
-}): Promise<void> {
-  const n8nUrl = Deno.env.get('N8N_TICKET_WEBHOOK_URL');
-
-  if (!n8nUrl) {
-    console.log('[N8N DISPATCHER] N8N_TICKET_WEBHOOK_URL not set — skipping ticket email webhook.');
-    console.log('[N8N DISPATCHER] Payload ready:', JSON.stringify(payload));
-    return;
-  }
-
-  try {
-    const res = await fetch(n8nUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      console.warn(`[N8N] Webhook call failed: ${res.status} ${await res.text()}`);
-    } else {
-      console.log(`[N8N] Ticket webhook dispatched for order ${payload.orderId}`);
-    }
-  } catch (err) {
-    // Non-blocking — order was created successfully, email is best-effort
-    console.warn('[N8N] Webhook dispatch error (non-blocking):', err);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -470,26 +421,9 @@ serve(async (req: Request) => {
         .eq('paypal_order_id', paypalOrderId);
     }
 
-    const recipientEmail = user?.email ?? guestEmail ?? '';
-    const recipientName  = guestName ?? user?.email ?? 'Cliente';
-    const ticketUrl      = `${storeBaseUrl.replace(/\/$/, '')}/ticket/${order.id}?token=${order.access_token}`;
-    const qrImageUrl     = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=TICKETFLOW-AUTH-${order.id}`;
+    const ticketUrl = `${storeBaseUrl.replace(/\/$/, '')}/ticket/${order.id}?token=${order.access_token}`;
 
-    // Query full order details for rich webhook payload
-    const { data: fullOrder } = await supabaseAdmin
-      .from('orders')
-      .select('*, events(name, event_date, venues(name)), order_items(quantity, unit_price, total, ticket_types(name))')
-      .eq('id', order.id)
-      .maybeSingle();
-
-    const itemsFormatted = (fullOrder?.order_items || []).map((item: any) => ({
-      quantity:   item.quantity,
-      unit_price: item.unit_price,
-      total:      item.total,
-      name:       item.ticket_types?.name ?? 'Localidad',
-    }));
-
-    // 6a. Primary transactional email channel: Resend via send-ticket-email (for BOTH guests and authenticated users)
+    // 6a. Transactional email channel: Resend via send-ticket-email (for BOTH guests and authenticated users)
     if (order.id) {
       try {
         await supabaseAdmin.functions.invoke('send-ticket-email', {
@@ -501,31 +435,6 @@ serve(async (req: Request) => {
       } catch (emailErr) {
         console.warn('send-ticket-email invocation warning:', emailErr);
       }
-    }
-
-    // 6b. Optional secondary integration: N8N webhook (only fires if N8N_TICKET_WEBHOOK_URL is configured)
-    const n8nDispatch = dispatchN8NTicketWebhook({
-      orderId:        order.id,
-      accessToken:    order.access_token,
-      recipientEmail,
-      recipientName,
-      eventId,
-      eventName:      fullOrder?.events?.name ?? 'Espectáculo en Vivo',
-      eventDate:      fullOrder?.events?.event_date ?? null,
-      venueName:      fullOrder?.events?.venues?.name ?? 'Recinto Confirmado',
-      subtotal:       fullOrder?.subtotal ?? 0,
-      discount:       fullOrder?.discount_amount ?? 0,
-      total:          fullOrder?.total ?? 0,
-      items:          itemsFormatted,
-      ticketUrl,
-      qrImageUrl,
-    });
-
-    const edgeRuntime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-    if (edgeRuntime?.waitUntil) {
-      edgeRuntime.waitUntil(n8nDispatch);
-    } else {
-      await n8nDispatch;
     }
 
     // -------------------------------------------------------------------------

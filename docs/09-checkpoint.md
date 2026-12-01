@@ -1,7 +1,30 @@
-# 📋 Checkpoint — Estado del Proyecto TicketFlow
+---
+title: "Checkpoint — Estado del Proyecto"
+description: "Resumen ejecutivo de lo completado: infraestructura, migraciones, Edge Functions, mejoras y rediseño."
+updated: 2026-11-30
+---
 
-> **Fecha:** 14 de septiembre de 2026  
-> **Sesión:** Checkpoint General + Auditoría de Mailer (Edge Functions Deno `send-ticket-email` + Resend API & N8N) + Estrategia de Dominio y Pruebas en Sandbox
+# 📋 Checkpoint — Estado del Proyecto BoletoCoqueto (TicketFlow)
+
+> **Fecha:** 30 de noviembre de 2026  
+> **Sesión:** Rediseño Material Design 3 de la Store (Home, Detalle, Checkout unificado, Mis Boletos) + actualización del Design System y la documentación
+
+---
+
+## 🎨 Rediseño Store (Material Design 3) — Completado ✅
+
+| Pantalla | Estado | Componente | Notas |
+|----------|:------:|------------|-------|
+| Design System | ✅ | `docs/03-design-system.md`, `tailwind.config.js` | Aubergine `#210B2C`, lavanda `#BC96E6`, ámbar `#FFD166`; tokens `light-*`, `dark-*`, `brand-*`, `gutter-*` |
+| Layout (Navbar/Footer) | ✅ | `navbar.component.ts`, `footer.component.ts` | Marca BoletoCoqueto, toggle de tema, PayPal badge |
+| Home | ✅ | `home.component.ts` | Hero con búsqueda por ciudad, chips, 6 tarjetas, banner organizadores |
+| Detalle de Evento | ✅ | `event-detail.component.ts` | Dos columnas, selector sticky, JSON-LD `MusicEvent`, Meta Pixel, RPC `reserve_tickets` |
+| Checkout y Pago | ✅ | `cart-summary.component.ts`, `payment.component.ts` | Pantalla unificada en `/checkout`; `/checkout/payment` redirige |
+| Mis Boletos | ✅ | `my-tickets.component.ts` | Próximos/Pasados, pase QR multi-boleto, reembolso inline |
+
+> Se conservó toda la lógica funcional (Supabase, SEO, Pixel, PayPal, estado reactivo). Las maquetas estáticas de apoyo fueron eliminadas; la referencia visual es el Design System.
+
+> N8N fue descontinuado; el correo se envía directo con Resend (send-ticket-email).
 
 ---
 
@@ -12,7 +35,7 @@
 | Item | Estado | Notas |
 |------|--------|-------|
 | Monorepo Nx 23 + Angular 22 | ✅ | Apps: `admin`, `store`, `backoffice`. Libs: `models`, `data-access`, `shared-ui` |
-| TailwindCSS con design tokens | ✅ | Colores: `primary` cian, `accent` amarillo, `dark`, `contrast` magenta |
+| TailwindCSS con design tokens | ✅ | Tokens Material Design 3 (`brand-*`, `light-*`, `dark-*`); ver `03-design-system.md` |
 | TypeScript estricto + path aliases | ✅ | `@ticketflow/models`, `@ticketflow/data-access`, `@ticketflow/shared-ui` |
 | Dependencias actualizadas | ✅ | Paquete `qrcode` y `@types/qrcode` añadidos para generación QR real |
 | Build general verificado | ✅ | `nx run-many -t build` exitoso para los 5 proyectos del monorepo |
@@ -55,7 +78,7 @@
 | Función | Estado | Descripción |
 |---------|--------|-------------|
 | `create-paypal-order` | ✅ Actualizada | Soporta compras de usuarios autenticados e invitados (`guestEmail`/`guestName`) sin JWT obligatorio |
-| `create-order` | ✅ Actualizada | Procesa pagos de usuarios e invitados, llama `create_order_atomic`, retorna `ticketUrl` e incluye dispatcher HTTP con payload enriquecido para N8N |
+| `create-order` | ✅ Actualizada | Procesa pagos de usuarios e invitados, llama `create_order_atomic`, retorna `ticketUrl` y envía el correo directo vía Resend (`send-ticket-email`) |
 | `apply-coupon` | ✅ Actualizada | Valida y aplica cupones globales, por evento o por `ticket_sku` (soporta peticiones de invitados) |
 | `send-ticket-email` | ✅ Creada | Envío de confirmación de compra y resumen de acceso por correo |
 | `send-staff-invite` | ✅ Creada | Envío de invitación a Doormen |
@@ -93,22 +116,21 @@
 | **M16** | Store + Admin + DB | Corrección del Modelo de Precios y Retención de Comisión (El comprador paga exactamente el precio del artista; la comisión se retiene del saldo neto) | `checkout.service.ts`, `cart-summary.*`, `payment.*`, `send-ticket-email`, migración 020 |
 | **UI** | Store | Fix contenedor contador de boletos | `ticket-selector.component.ts` |
 | **GC-1** | DB | Migración 021 Guest Checkout (`orders.customer_id` NULLABLE, `guest_email`, `guest_name`, `access_token`, RLS, RPC `get_order_by_access_token`) | `20250121000000_guest_checkout.sql`, `database.types.ts` |
-| **GC-2** | Edge Functions | `create-paypal-order` & `create-order` actualizados con soporte de invitado y dispatcher N8N con payload enriquecido | `create-paypal-order/index.ts`, `create-order/index.ts` |
+| **GC-2** | Edge Functions | `create-paypal-order` & `create-order` actualizados con soporte de invitado; correo vía Resend directo (`send-ticket-email`) | `create-paypal-order/index.ts`, `create-order/index.ts` |
 | **GC-3** | Store UI | Formulario e insumos de invitado en checkout (`guestEmail`/`guestName`), validaciones en `CheckoutService`, `PublicTicketComponent` y ruta pública `/ticket/:orderId` con token | `cart-summary.*`, `payment.*`, `checkout.service.ts`, `public-ticket.*`, `app.routes.ts` |
-| **GC-4** | N8N Workflow | Plantilla HTML de correo responsiva (`docs/n8n/ticket-email-template.html`) y JSON de flujo exportable N8N (`docs/n8n/ticketflow-n8n-workflow.json`) | `docs/n8n/*` |
 | **FIX-1** | DB SQL | Resolución de ambigüedad Postgres (error 42725) mediante `DROP FUNCTION` explícitos y corrección de columnas en migración 021 | `20250121000000_guest_checkout.sql` |
 | **FIX-2** | Store App | Corrección de firmas TypeScript estrictas (`TS2322`) en `finalizeOrder` y diagnósticos Angular (`NG8107`) para compilación limpia en Vercel | `checkout.service.ts`, `my-tickets.component.ts` |
 
 ---
 
-## 🎟️ Estado de Guest Checkout + N8N (Completado ✅)
+## 🎟️ Estado de Guest Checkout (Completado ✅)
 
 | Fase | Componente | Estado | Detalles |
 |------|------------|:------:|----------|
 | **Fase 1** | Base de Datos (Migración 021) | ✅ Completado | Tabla `orders` actualizada, RPC `get_order_by_access_token` y `create_order_atomic` adaptados |
-| **Fase 2** | Edge Functions | ✅ Completado | Auth opcional, soporte para `guestEmail`/`guestName` y dispatcher N8N enriquecido |
+| **Fase 2** | Edge Functions | ✅ Completado | Auth opcional, soporte para `guestEmail`/`guestName` y envío de correo directo con Resend |
 | **Fase 3** | Store UI | ✅ Completado | Formulario e insumos de invitado en checkout (`guestEmail`/`guestName`), validaciones, `PublicTicketComponent` y ruta pública `/ticket/:orderId` con token |
-| **Fase 4** | Workflow N8N | ✅ Completado | Dispatcher HTTP enriquecido en Edge Function `create-order`, plantilla HTML de correo responsiva (`docs/n8n/ticket-email-template.html`) y JSON de flujo exportable N8N (`docs/n8n/ticketflow-n8n-workflow.json`) |
+| **Fase 4** | Correo vía Resend | ✅ Completado | `create-order` invoca `send-ticket-email` (Resend directo) |
 
 ---
 
@@ -129,7 +151,8 @@
 
 | Documento | Propósito |
 |-----------|-----------|
-| [`docs/07-MEJORAS-POST-MVP.md`](./07-MEJORAS-POST-MVP.md) | Especificación técnica detallada de mejoras |
-| [`docs/08-BACKLOG.md`](./08-BACKLOG.md) | Backlog maestro con prioridades P0–P4 y métricas |
-| [`docs/06-CHECKPOINT.md`](./06-CHECKPOINT.md) | Resumen ejecutivo del estado del proyecto y especificación de nuevos módulos |
+| [`07-supabase-setup.md`](./07-supabase-setup.md) | Configuración de Supabase y Edge Functions |
+| [`11-post-mvp-improvements.md`](./11-post-mvp-improvements.md) | Especificación técnica detallada de mejoras |
+| [`10-backlog.md`](./10-backlog.md) | Backlog maestro con prioridades P0–P4 y métricas |
+| [`09-checkpoint.md`](./09-checkpoint.md) | Resumen ejecutivo del estado del proyecto y especificación de nuevos módulos |
 

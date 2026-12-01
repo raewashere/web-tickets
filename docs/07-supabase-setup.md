@@ -1,6 +1,12 @@
+---
+title: "Supabase Setup & Infrastructure"
+description: "Configuración de Auth, Storage, RLS, Edge Functions, pg_cron y CLI."
+updated: 2026-11-30
+---
+
 # Supabase Setup & Infrastructure
 
-> Complete Supabase configuration for the TicketFlow platform — Auth, Storage, RLS, Edge Functions, pg_cron, and CLI.
+> Complete Supabase configuration for the BoletoCoqueto (TicketFlow) platform — Auth, Storage, RLS, Edge Functions, pg_cron, and CLI.
 
 ---
 
@@ -12,8 +18,8 @@
 - **JWT Expiry**: 3600 seconds (1 hour)
 - **RLS**: Enabled on all tables (enforced — no table is left unprotected)
 - **Site URLs**: Add both app URLs to allowed redirect list
-  - Admin App: `http://localhost:4200` (dev), `https://admin.ticketflow.app` (prod)
-  - Store App: `http://localhost:4201` (dev), `https://ticketflow.app` (prod)
+  - Admin App: `http://localhost:4200` (dev), `https://admin.boletocoqueto.com` (prod, adjust to your actual admin domain)
+  - Store App: `http://localhost:4201` (dev), `https://boletocoqueto.com` (prod)
 
 ---
 

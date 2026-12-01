@@ -1,18 +1,30 @@
-# Store App Blueprint
+---
+title: "Store App — Blueprint"
+description: "Tienda pública de BoletoCoqueto: rutas, features, checkout, PayPal y Mis Boletos."
+updated: 2026-11-30
+---
 
-> Public-facing ticket store. Angular 18+ standalone components, TailwindCSS, Supabase.
+# Store App — Blueprint
+
+> Tienda pública de **BoletoCoqueto** (`boletocoqueto.com`). Angular 22 standalone components, TailwindCSS (tokens Material Design 3), Supabase.
 
 ---
 
-## Design Palette
+## Diseño
 
-| Token | Hex | Usage in Store App |
-|-------|-----|-------------------|
-| `primary` | `#0bdef5` | Links, active states, navbar accents |
-| `surface` | `#fff3f0` | Text/icons on dark backgrounds (hero) |
-| `accent` | `#f7e733` | Prices, featured event badge, "Popular" label |
-| `dark` | `#150811` | Hero background, body text |
-| `contrast` | `#e11392` | Buy buttons, sold-out urgency, countdown timer |
+La Store usa el sistema de diseño descrito en [`03-design-system.md`](./03-design-system.md). No se hardcodean colores: se usan los tokens de `ticketflow/tailwind.config.js`.
+
+| Rol | Light | Dark | Uso en la Store |
+|-----|-------|------|-----------------|
+| Primary (aubergine) | `#210B2C` | `#DCBCE7` | Botones principales, enlaces activos, pestaña activa, borde de orden seleccionada |
+| Secondary (lavanda) | `#BC96E6` | `#DBB8FF` | Chips de categoría, contenedores suaves |
+| Tertiary (ámbar) | `#FFD166` | `#EDC157` | CTAs destacados, precios, badges *Válido* / *Confirmada*, logo |
+| Inverse surface | `#210B2C` | `#E7E1E4` | Navbar, footer, tarjeta del pase QR |
+| Error | `#B3261E` | `#FFB4AB` | Errores, reembolsos, urgencia del temporizador |
+
+- **Tipografía:** Quicksand (texto) y JetBrains Mono (precios, números de orden, códigos QR).
+- **Tokens:** prefijos `brand-*`, `light-*`, `dark-*`, `gutter-*`; esquinas `rounded-md|lg|xl`.
+- **Tema:** clase `dark` en `<html>`; preferencia persistida en `bc-theme` (se mantiene `tf_theme` sincronizado).
 
 ---
 
@@ -85,8 +97,8 @@ apps/store/src/
 | `/register` | `RegisterComponent` | — |
 | `/search` | `SearchResultsComponent` | — |
 | `/events/:id` | `EventDetailComponent` | — |
-| `/checkout` | `CartSummaryComponent` | `authGuard` |
-| `/checkout/payment` | `PaymentComponent` | `authGuard` |
+| `/checkout` | `CartSummaryComponent` (checkout unificado: datos, cupón, pago y confirmación) | `authGuard` |
+| `/checkout/payment` | `PaymentComponent` (redirige a `/checkout`) | `authGuard` |
 | `/checkout/confirmation/:orderId` | `OrderConfirmationComponent` | `authGuard` |
 | `/my-tickets` | `MyTicketsComponent` | `authGuard` |
 | `/my-tickets/:orderId` | `TicketDetailComponent` | `authGuard` |
@@ -147,7 +159,7 @@ export class AuthService {
 **UI Notes:**
 - After login → redirect to previous page (stored via `Router` extras state) or `/`
 - After register → redirect to `/` (email confirmation notice shown)
-- Error messages displayed in `contrast` (`#e11392`)
+- Error messages displayed with `light-error` / `dark-error`
 
 ---
 
@@ -166,14 +178,14 @@ export class HomeService {
 }
 ```
 
-**UI Layout:**
-1. **Hero section** — full-width, dark (`#150811`) background
-   - Headline in `surface` (`#fff3f0`)
-   - Sub-headline or tagline in `accent` (`#f7e733`)
-   - "Browse Events" button in `contrast` (`#e11392`)
-   - Search bar centered (large, with placeholder "Search events, artists, venues…")
-2. **Category chips row** — event types; active in `primary`, inactive as outlined pills
-3. **Featured Events grid** — 3-column on desktop, 1-column mobile; `EventCardComponent`
+**UI Layout (`#inicio`, `#eventos`, `#vender`):**
+1. **Hero** — fondo aubergine (`brand-aubergine`), titular en `light-inverse-on-surface`, acento en ámbar
+   - Buscador por texto + filtro de ciudad
+2. **Chips de categoría** — activo en `primary`, inactivo como píldora con borde
+3. **Grid de descubrimiento** — 3 columnas en desktop, 1 en móvil (6 tarjetas); `EventCardComponent` con badges y precio en ámbar
+4. **Estado vacío** cuando no hay resultados
+5. **Banner para organizadores** — CTA hacia el Admin App
+- Si Supabase no devuelve eventos, se muestran datos de demostración para evitar pantalla vacía.
 
 ---
 
@@ -294,13 +306,18 @@ export class TicketSelectorComponent {
     return tt.stock - tt.sold - tt.reserved;
   }
   // Stepper: min=0, max=available(tt), disabled if available=0
-  // Price badge: accent #f7e733
-  // "Sold Out" label: contrast #e11392
+  // Price badge: tertiary (ámbar)
+  // "Sold Out" label: error
 }
 ```
 
+**UI Layout (dos columnas):**
+- Izquierda: flyer hero, metadatos clave (fecha, recinto), bio del artista y galería, mapa del recinto.
+- Derecha (sticky): selector de localidades con contador y botón de compra.
+- SEO: JSON-LD Schema.org `MusicEvent`, Open Graph y Meta Pixel (`ViewContent`) se mantienen.
+
 **UI Notes:**
-- "Add to Cart" button: `contrast` (`#e11392`), disabled if no quantity selected
+- Botón de compra: `light-tertiary` / `light-primary`, deshabilitado si no hay cantidad seleccionada
 - On lock failure → inline toast "Not enough tickets available, please select fewer"
 - On success → navigate to `/checkout`, store lock IDs in CheckoutService signal
 
@@ -308,7 +325,7 @@ export class TicketSelectorComponent {
 
 ### Feature 5: Checkout
 
-**Purpose:** Multi-step purchase — cart review → PayPal payment → confirmation.
+**Purpose:** Compra en una sola pantalla (`/checkout`): datos del comprador → cupón → pago (PayPal / tarjeta) → confirmación. `/checkout/payment` solo redirige a `/checkout`. Los "pasos" siguientes describen las fases lógicas, no páginas separadas.
 
 #### Checkout Service (shared state across checkout steps)
 
@@ -373,8 +390,8 @@ export class CheckoutService {
 **UI:**
 - Line items table: Ticket name | Qty | Unit price | Line total
 - Coupon input: text field + "Apply" button
-  - On valid: show discount line in `accent` (`#f7e733`)
-  - On invalid: show error in `contrast`
+  - On valid: show discount line in tertiary (ámbar)
+  - On invalid: show error in `light-error`
 - Summary box:
   ```
   Subtotal:              $1,000.00
@@ -422,8 +439,8 @@ export class PaymentComponent implements AfterViewInit {
 #### Step 3: Confirmation (`/checkout/confirmation/:orderId`)
 
 **UI:**
-- ✅ Large success icon in `primary` (`#0bdef5`)
-- Order ID in `accent` badge
+- ✅ Large success icon in `primary`
+- Order ID in tertiary badge (JetBrains Mono)
 - Purchased tickets list: event, date, venue, ticket types, quantities
 - "View My Tickets" button
 - "Share this event" link (optional for MVP)
@@ -523,11 +540,12 @@ export class MyTicketsService {
 }
 ```
 
-**UI Notes:**
-- List of order cards: event flyer thumbnail, event name, date, venue, ticket summary
-- Each order card links to detail page
-- Detail page: breakdown by ticket type, unique ticket ID per `order_item`
-- Future: QR code per ticket (placeholder `<div id="qr-placeholder">` in MVP)
+**UI Layout (`#mis-boletos`):**
+- Encabezado "Mis Boletos" y pestañas **Próximos (n)** / **Pasados (n)**.
+- Columna izquierda (`lg:col-span-5`): *pase QR activo* sobre superficie inversa — flyer, badge *Válido*, selector de boletos (`Boleto X de Y · Localidad`), QR de alto contraste con identificador (`BC-9042-GEN-01`), metadatos (Fecha, Recinto, Asistente, Orden), botón **Enlace Público** (copia al portapapeles) y **Solicitar Reembolso**.
+- Columna derecha (`lg:col-span-7`): **Historial de Órdenes** con tarjetas (la activa con `border-2 border-primary`, botón *Ver QR*) y panel inline de reembolso.
+- Pestaña Pasados: órdenes con badge *Usado en puerta*.
+- Funcionalidad conservada: `MyTicketsService.getMyOrders()` y `requestRefund(orderId, reason)`; el QR se genera con `generateQrDataUrl`. Si no hay órdenes se muestran datos de demostración.
 
 ---
 
@@ -540,9 +558,9 @@ export class MyTicketsService {
 export class EventCardComponent {
   @Input({ required: true }) event!: EventSummary;
   // Shows: flyer image, event name, artist name, venue, formatted date
-  // Minimum ticket price with accent (#f7e733) badge
+  // Minimum ticket price with tertiary (ámbar) badge
   // Clicking navigates to /events/:id
-  // "Sold Out" banner in contrast (#e11392) when no active tickets
+  // "Sold Out" banner in error color when no active tickets
 }
 ```
 
@@ -565,7 +583,7 @@ export class CountdownTimerComponent implements OnInit, OnDestroy {
 
   // Updates every second via setInterval
   // Emits 'expired' when remaining reaches 0
-  // Text turns contrast (#e11392) when isUrgent()
+  // Text turns error color when isUrgent()
 }
 ```
 
@@ -579,7 +597,7 @@ export class CountdownTimerComponent implements OnInit, OnDestroy {
 | `apply-coupon` | POST | Validate coupon + calculate discount |
 | `create-paypal-order` | POST | Server-side PayPal order creation |
 
-See `04-SUPABASE-SETUP.md` for full Edge Function implementations.
+See [`07-supabase-setup.md`](./07-supabase-setup.md) for full Edge Function implementations.
 
 ---
 
@@ -597,10 +615,10 @@ VITE_GOOGLE_MAPS_API_KEY=AIza...
 
 ## Design System Usage Summary
 
-| Feature | `primary` `#0bdef5` | `accent` `#f7e733` | `contrast` `#e11392` | `dark` `#150811` |
-|---------|---------------------|--------------------|-----------------------|------------------|
-| Home | Navbar, links | Prices, featured | "Browse" CTA | Hero background |
-| Search | Active filter | Price on cards | — | Page bg |
-| Event Detail | Headings | Ticket prices | "Buy Now" | Text |
-| Checkout | Success states | Totals, order ID | Timer urgency, errors | Summary panels |
-| My Tickets | Confirmed badge | Order ID badge | — | Page bg |
+| Feature | Primary (aubergine) | Tertiary (ámbar) | Error | Inverse surface |
+|---------|---------------------|------------------|-------|-----------------|
+| Home | Chips activos, botones | Precios, CTA, logo | — | Navbar, hero, footer |
+| Search | Filtro activo | Precio en tarjetas | — | Navbar |
+| Event Detail | Botón de compra | Precios de localidades | Agotado | Navbar |
+| Checkout | Estados de éxito | Totales, ID de orden | Urgencia del timer, errores | Resumen de orden |
+| My Tickets | Pestaña activa, orden activa | Badge *Válido*, enlace público | Reembolso | Tarjeta del pase QR |

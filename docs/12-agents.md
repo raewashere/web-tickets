@@ -1,12 +1,18 @@
-# Agents Guide — TicketFlow
+---
+title: "Agents Guide — BoletoCoqueto (TicketFlow)"
+description: "Guía de contexto, convenciones y flujos para agentes de IA que trabajan en el repositorio."
+updated: 2026-11-30
+---
+
+# Agents Guide — BoletoCoqueto (TicketFlow)
 
 > Este documento está escrito para agentes de IA que trabajarán en el código de TicketFlow. Su propósito es darte todo el contexto necesario para entender el proyecto, sus convenciones y cómo navegar el código eficientemente.
 
 ---
 
-## 1. Qué es TicketFlow
+## 1. Qué es BoletoCoqueto (TicketFlow)
 
-TicketFlow es una **plataforma de venta de boletos online** para artistas independientes en Latinoamérica. Es un **monorepo Nx** con:
+BoletoCoqueto (`boletocoqueto.com`, repositorio *TicketFlow*) es una **plataforma de venta de boletos online** para artistas independientes en Latinoamérica. Es un **monorepo Nx** con:
 - **2 apps Angular 22** (`apps/admin` y `apps/store`)
 - **1 proyecto Supabase** (PostgreSQL + Auth + Storage + Edge Functions Deno)
 - **3 librerías compartidas** (`@ticketflow/data-access`, `@ticketflow/models`, `@ticketflow/shared-ui`)
@@ -22,7 +28,7 @@ TicketFlow es una **plataforma de venta de boletos online** para artistas indepe
 ```
 /home/rtorres/tickets/web-tickets/
 ├── graphify-out/            ← Grafo de conocimiento (GRAPH_REPORT.md + graph.json)
-├── docs/                    ← Documentación técnica, backlog y plantillas N8N
+├── docs/                    ← Documentación técnica, backlog y especificaciones
 └── ticketflow/              ← AQUÍ está el código del monorepo Nx
     ├── apps/admin/           ← Portal del artista y doorman
     ├── apps/backoffice/      ← Portal Super-Admin
@@ -168,7 +174,7 @@ export const eventsRoutes: Routes = [
 | Edge Functions | Supabase Deno | TypeScript |
 | Pagos | PayPal JS SDK | v2 |
 | Mapas | Google Maps API (@angular/google-maps) | Latest |
-| Email | N8N + Resend API | — |
+| Email | Resend (Edge Function send-ticket-email) | — |
 | QR | `qrcode` npm package | Latest |
 | Language | TypeScript | 5+ strict mode |
 
@@ -298,17 +304,22 @@ app.routes.ts define rutas con canActivate: [authGuard]
 
 ---
 
-## 8. Sistema de Diseño (Tokens de Color)
+## 8. Sistema de Diseño (Tokens)
 
-TailwindCSS está configurado con custom tokens. **Siempre** usar las clases de token, nunca hardcodear colores:
+Especificación completa en [`03-design-system.md`](./03-design-system.md). TailwindCSS usa tokens Material Design 3 definidos en `ticketflow/tailwind.config.js`. **Siempre** usar clases de token, nunca hardcodear colores:
 
-| Token | Hex | Clase | Uso |
-|-------|-----|-------|-----|
-| `primary` | `#0bdef5` | `bg-primary`, `text-primary` | Links, estados activos |
-| `surface` | `#fff3f0` | `text-surface` | Texto sobre fondos oscuros |
-| `accent` | `#f7e733` | `text-accent` | Precios, métricas, destacados |
-| `dark` | `#150811` | `bg-dark`, `text-dark` | Sidebar, hero, texto principal |
-| `contrast` | `#e11392` | `bg-contrast`, `text-contrast` | CTAs, peligro, urgencia |
+| Grupo | Ejemplos de clase | Uso |
+|-------|-------------------|-----|
+| `brand-*` | `bg-brand-aubergine`, `text-brand-amber` | Semillas de marca: aubergine `#210B2C`, lavanda `#BC96E6`, ámbar `#FFD166` |
+| `light-*` | `bg-light-primary`, `text-light-on-surface`, `bg-light-tertiary` | Modo claro (por defecto) |
+| `dark-*` | `dark:bg-dark-surface`, `dark:text-dark-on-surface` | Modo oscuro (clase `dark` en `<html>`) |
+| `gutter-*` | `gap-gutter-md` | Espaciado del sistema |
+
+Reglas rápidas:
+- Primary para acciones principales; tertiary (ámbar) para CTAs destacados, precios y badges positivos; error para acciones destructivas o urgentes.
+- Tipografía: Quicksand (`font-body`, `font-headline`), JetBrains Mono (`font-mono`) para precios, códigos y números de orden.
+- Todo componente nuevo debe soportar modo claro y oscuro.
+- La preferencia de tema se guarda en `bc-theme` (sincronizada con `tf_theme` en `ThemeService`).
 
 ---
 
@@ -418,16 +429,41 @@ supabase functions deploy nombre-de-la-funcion
 
 ---
 
-## 13. Documentación Relacionada
+## 13. Estándares de Documentación (`docs/`)
+
+Todo agente que cree o modifique archivos Markdown dentro de `docs/` **debe** cumplir estas reglas:
+
+1. **Nomenclatura de archivos:** Usar siempre el formato `NN-nombre-en-kebab-case.md` (dos dígitos + minúsculas en inglés). El único archivo sin prefijo numérico es [`README.md`](./README.md).
+2. **Frontmatter YAML obligatorio:** Todo documento debe iniciar con:
+   ```yaml
+   ---
+   title: "Título del Documento"
+   description: "Resumen de una línea del propósito del archivo."
+   updated: YYYY-MM-DD
+   ---
+   ```
+   Siempre actualizar el campo `updated` al editar cualquier documento.
+3. **Enlaces internos relativos:** Referenciar otros documentos usando rutas relativas (`./NN-archivo.md`). Si se agrega, renombra o elimina un documento, actualizar la tabla índice en [`README.md`](./README.md) y en [`00-project-overview.md`](./00-project-overview.md).
+4. **Fuente única de verdad de Diseño:** La paleta, tipografía y tokens viven en [`03-design-system.md`](./03-design-system.md) y `ticketflow/tailwind.config.js` (Deep Aubergine `#210B2C`, Radiant Lavender `#BC96E6`, Golden Amber `#FFD166`, fuente Quicksand + JetBrains Mono). **Prohibido** reintroducir colores de prototipos anteriores (cian `#0bdef5`, magenta `#e11392`, etc.).
+5. **Tecnologías vigentes:** El envío de correos transaccionales se realiza directamente con **Resend API** desde las Edge Functions (`send-ticket-email`, `process-refund`, `notify-waitlist`). **No** documentar ni reintroducir flujos o webhooks de N8N.
+6. **Sincronización de estado:** Al completar una funcionalidad o cambio arquitectónico relevante, reflejar el avance en [`09-checkpoint.md`](./09-checkpoint.md) y marcar la tarea en [`10-backlog.md`](./10-backlog.md).
+
+---
+
+## 14. Documentación Relacionada
 
 | Documento | Descripción |
 |-----------|-------------|
-| [`PRD.md`](./PRD.md) | Qué se construye, para quién y qué hace |
-| [`Architecture.md`](./Architecture.md) | Cómo está estructurado el sistema |
-| [`Design-System.md`](./Design-System.md) | Colores, tipografía, componentes UI |
-| [`00-PROJECT-OVERVIEW.md`](./00-PROJECT-OVERVIEW.md) | Overview del proyecto (inglés) |
-| [`01-DATABASE-SCHEMA.md`](./01-DATABASE-SCHEMA.md) | Schema completo de BD con DDL y RLS |
-| [`02-ADMIN-APP.md`](./02-ADMIN-APP.md) | Blueprint detallado del Admin App |
-| [`03-STORE-APP.md`](./03-STORE-APP.md) | Blueprint detallado del Store App |
-| [`06-CHECKPOINT.md`](./06-CHECKPOINT.md) | Estado actual del proyecto |
-| [`08-BACKLOG.md`](./08-BACKLOG.md) | Tareas pendientes por prioridad |
+| [`README.md`](./README.md) | Índice y convenciones de la documentación |
+| [`00-project-overview.md`](./00-project-overview.md) | Overview del proyecto (inglés) |
+| [`01-prd.md`](./01-prd.md) | Qué se construye, para quién y qué hace |
+| [`02-architecture.md`](./02-architecture.md) | Cómo está estructurado el sistema |
+| [`03-design-system.md`](./03-design-system.md) | Colores, tipografía, componentes UI (Material Design 3) |
+| [`04-database-schema.md`](./04-database-schema.md) | Schema completo de BD con DDL y RLS |
+| [`05-admin-app.md`](./05-admin-app.md) | Blueprint detallado del Admin App |
+| [`06-store-app.md`](./06-store-app.md) | Blueprint detallado del Store App |
+| [`07-supabase-setup.md`](./07-supabase-setup.md) | Configuración de Supabase y Edge Functions |
+| [`08-development-plan.md`](./08-development-plan.md) | Roadmap de desarrollo y guía de setup |
+| [`09-checkpoint.md`](./09-checkpoint.md) | Estado actual del proyecto |
+| [`10-backlog.md`](./10-backlog.md) | Tareas pendientes por prioridad |
+| [`11-post-mvp-improvements.md`](./11-post-mvp-improvements.md) | Mejoras técnicas posteriores al MVP |

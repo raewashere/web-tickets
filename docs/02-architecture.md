@@ -1,14 +1,21 @@
-# Architecture — TicketFlow
+---
+title: "Architecture — BoletoCoqueto (TicketFlow)"
+description: "Arquitectura del monorepo Nx, capa de datos, Edge Functions, auth, flujo de compra y despliegue."
+updated: 2026-11-30
+---
 
-> **Versión:** 1.0  
-> **Fecha:** Septiembre 2026  
-> **Stack:** Angular 22 · Nx 23 · Supabase · Deno Edge Functions · PayPal · N8N
+# Architecture — BoletoCoqueto (TicketFlow)
+
+> **Versión:** 1.1  
+> **Fecha:** Noviembre 2026  
+> **Stack:** Angular 22 · Nx 23 · Supabase · Deno Edge Functions · PayPal · Resend  
+> **Diseño:** ver [`03-design-system.md`](./03-design-system.md)
 
 ---
 
 ## 1. Visión General
 
-TicketFlow es un **monorepo Nx** con dos aplicaciones Angular que comparten un único proyecto Supabase como backend. No existe servidor propio — toda la lógica de servidor corre en Edge Functions (Deno) o directamente en PostgreSQL (RLS, funciones SQL, pg_cron).
+BoletoCoqueto es un **monorepo Nx** con dos aplicaciones Angular que comparten un único proyecto Supabase como backend. No existe servidor propio — toda la lógica de servidor corre en Edge Functions (Deno) o directamente en PostgreSQL (RLS, funciones SQL, pg_cron).
 
 ---
 
@@ -92,7 +99,6 @@ graph TD
     subgraph "Servicios Externos"
         PayPal["PayPal JS SDK v2"]
         GMaps["Google Maps API"]
-        N8N["N8N Workflow"]
         Resend["Resend API"]
     end
 
@@ -113,8 +119,7 @@ graph TD
     Store --> GMaps
 
     EdgeFns --> PayPal
-    EdgeFns --> N8N
-    N8N --> Resend
+    EdgeFns -->|send-ticket-email| Resend
     CRON --> DB
 ```
 
@@ -180,7 +185,7 @@ Flujo atómico:
 | Función | Trigger | Descripción |
 |---------|---------|-------------|
 | `create-paypal-order` | POST desde Store | Crea orden PayPal en el servidor |
-| `create-order` | POST tras aprobación PayPal | Captura pago, crea orden atómica en DB, dispara N8N |
+| `create-order` | POST tras aprobación PayPal | Captura pago, crea orden atómica en DB, invoca `send-ticket-email` |
 | `apply-coupon` | POST desde checkout | Valida cupón y calcula descuento |
 | `send-ticket-email` | Desde `create-order` | Envía email de confirmación vía Resend |
 | `send-staff-invite` | POST desde Admin | Crea invitación y envía email a doorman |
@@ -196,7 +201,6 @@ PAYPAL_MODE             (sandbox | live)
 RESEND_API_KEY
 EMAIL_FROM
 STORE_BASE_URL
-N8N_WEBHOOK_URL
 ```
 
 ---
@@ -257,14 +261,14 @@ graph TD
     C -->|Si| E["ticket_lock creado 15 min, reserved++"]
     E --> F["Navegar a /checkout"]
     F --> G["Cart Summary + Cupón opcional"]
-    G --> I["Navegar a /checkout/payment"]
+    G --> I["Navegar a /checkout/payment (redirige a /checkout)"]
     I --> J["create-paypal-order Edge Fn"]
     J --> K["PayPal SDK renderiza botón"]
     K --> L{Acción del usuario}
     L -->|Aprueba| M["create-order Edge Fn: captura + orden atómica"]
     L -->|Cancela| N["releaseAllLocks() vuelta al evento"]
-    M --> P["sold++, reserved--, lock eliminado, Webhook N8N"]
-    P --> Q["N8N envía email con boletos vía Resend"]
+    M --> P["sold++, reserved--, lock eliminado"]
+    P --> Q["send-ticket-email envía email con boletos vía Resend API"]
     P --> R["Navegar a /checkout/confirmation con confetti"]
 ```
 
@@ -351,11 +355,10 @@ supabase gen types typescript --project-id <ref> > libs/models/src/database.type
 - Admin: selector de coordenadas para crear recintos
 - Store: mapa embed en detalle de evento
 
-### N8N + Resend
-- N8N recibe webhook de `create-order` y orquesta envío de emails
+### Resend
+- `create-order` invoca la Edge Function `send-ticket-email`, que llama directamente a la API de Resend
 - Resend maneja el transaccional (requiere dominio con SPF, DKIM, DMARC)
-- Plantilla HTML: `docs/n8n/ticket-email-template.html`
-- Workflow exportable: `docs/n8n/ticketflow-n8n-workflow.json`
+- La plantilla HTML vive dentro de la Edge Function `send-ticket-email`
 
 ### Meta Pixel (Facebook)
 - `MetaPixelService` en Store App
@@ -375,5 +378,5 @@ supabase gen types typescript --project-id <ref> > libs/models/src/database.type
 | Lock de inventario | 15 minutos | Balance entre UX de checkout y liberación de stock |
 | SKU scope | Por evento | Evita colisiones globales; UX más simple |
 | Comisión | `platform_settings` + snapshot en `order_items` | Historial inmutable aunque cambie la tasa |
-| Styling | TailwindCSS | Utility-first; tokens de diseño mapeados a la paleta |
-| Email | N8N + Resend | Mayor control sobre plantilla y flujo |
+| Styling | TailwindCSS | Utility-first; tokens Material Design 3 (`light-*`, `dark-*`, `brand-*`) definidos en `tailwind.config.js` |
+| Email | Resend (Edge Function send-ticket-email) | Envío directo desde Edge Function; menos piezas que operar |

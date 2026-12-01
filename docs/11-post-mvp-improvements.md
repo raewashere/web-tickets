@@ -1,8 +1,16 @@
-# 07 — Plan de Mejoras Post-MVP
+---
+title: "Plan de Mejoras Post-MVP"
+description: "Guía técnica detallada de mejoras post-MVP con rutas de archivo, código y migraciones SQL."
+updated: 2026-11-30
+---
+
+# Plan de Mejoras Post-MVP
 
 > **Fecha:** 08 de septiembre de 2026
 > **Estado del proyecto:** Ciclo completo funcional (Venue → Artist → Event → Tickets → Compra → QR)
 > **Objetivo:** Guía técnica detallada para implementar las mejoras acordadas, con rutas de archivo exactas, código real y migraciones SQL listas para ejecutar.
+
+> **Nota:** Los snippets de UI usan la paleta previa; ver [03-design-system.md](03-design-system.md) para los tokens vigentes.
 
 ---
 

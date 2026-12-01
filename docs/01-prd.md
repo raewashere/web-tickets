@@ -1,14 +1,21 @@
-# Product Requirements Document — TicketFlow
+---
+title: "Product Requirements Document — BoletoCoqueto"
+description: "Visión, usuarios, alcance, modelo de negocio y flujos críticos del producto."
+updated: 2026-11-30
+---
 
-> **Versión:** 1.0  
-> **Fecha:** Septiembre 2026  
-> **Estado:** Post-MVP — En producción con mejoras activas
+# Product Requirements Document — BoletoCoqueto (TicketFlow)
+
+> **Versión:** 1.1  
+> **Fecha:** Noviembre 2026  
+> **Estado:** Post-MVP — En producción con mejoras activas  
+> **Marca:** BoletoCoqueto (`boletocoqueto.com`); *TicketFlow* es el nombre técnico del repositorio
 
 ---
 
 ## 1. Visión del Producto
 
-**TicketFlow** es una plataforma de venta de boletos en línea diseñada para conectar artistas independientes con sus audiencias en Latinoamérica. El producto elimina la fricción entre el artista que quiere vender boletos para sus eventos y el comprador que quiere asistir, ofreciendo una experiencia fluida, moderna y de bajo costo de adopción.
+**BoletoCoqueto** es una plataforma de venta de boletos en línea diseñada para conectar artistas independientes con sus audiencias en Latinoamérica. El producto elimina la fricción entre el artista que quiere vender boletos para sus eventos y el comprador que quiere asistir, ofreciendo una experiencia fluida, moderna y de bajo costo de adopción.
 
 > _"La plataforma más sencilla para que un artista independiente venda boletos para su evento sin depender de intermediarios costosos."_
 
@@ -80,12 +87,12 @@ Tienda pública para compradores. URL: Desplegada en Vercel.
 
 | Módulo | Funcionalidad |
 |--------|---------------|
-| **Inicio** | Hero con búsqueda, eventos destacados, filtros por categoría |
+| **Inicio** | Hero con búsqueda por texto y ciudad, chips de categoría, grid de eventos de descubrimiento y banner para organizadores |
 | **Búsqueda** | Búsqueda full-text por nombre de evento, artista y descripción. Filtros por tipo, fecha. Resultados paginados con URL compartible |
-| **Detalle de Evento** | Flyer, descripción, info del artista + galería, mapa del recinto, selección de boletos con stock en tiempo real, compartir en redes sociales |
-| **Checkout** | Selector de cantidad → reserva de 15 min → cupón → resumen → pago PayPal → confirmación animada |
+| **Detalle de Evento** | Layout de dos columnas: flyer, metadatos, info del artista + galería, mapa del recinto y panel sticky de selección de boletos con stock en tiempo real; SEO (JSON-LD `MusicEvent`, Open Graph) y compartir en redes |
+| **Checkout** | Pantalla unificada en `/checkout`: selector → reserva de 15 min → datos del comprador → cupón → pago PayPal/tarjeta → confirmación animada |
 | **Guest Checkout** | Compra sin necesidad de crear cuenta (nombre + email de invitado) |
-| **Mis Boletos** | Historial de compras del usuario con QR escaneable de alta densidad por orden |
+| **Mis Boletos** | Pestañas Próximos/Pasados, pase QR activo con selector multi-boleto, historial de órdenes y enlace público |
 | **Ticket Público** | URL pública con token para acceder al boleto sin autenticación (para invitados) |
 | **Solicitud de Reembolso** | El comprador puede solicitar reembolso con motivo desde el detalle del boleto |
 | **Lista de Espera** | Suscribirse a eventos agotados para recibir notificación cuando haya disponibilidad |
@@ -148,7 +155,7 @@ pago_artista   = subtotal - descuento - comisión
    ├── Captura pago en PayPal
    ├── Crea order + order_items en BD atómicamente
    ├── Incrementa sold, decrementa reserved, elimina lock
-   └── Dispara webhook N8N para envío de email con boletos
+   └── Invoca send-ticket-email (Resend) para enviar el email con boletos
 7. Comprador ve confirmación animada + acceso a "Mis Boletos"
 ```
 
@@ -192,7 +199,7 @@ pago_artista   = subtotal - descuento - comisión
 ## 9. Restricciones y Supuestos
 
 - El pago se realiza únicamente vía **PayPal** (Sandbox para pruebas, Live para producción)
-- El envío de emails se realiza vía **N8N + Resend API** (requiere configuración de dominio propio)
+- El envío de emails se realiza vía **Resend API** desde la Edge Function `send-ticket-email` (requiere configuración de dominio propio)
 - La plataforma opera inicialmente en **español (México)**
 - Los precios se manejan en **USD** a través de PayPal
 - El inventario usa un modelo de **reserva optimista** de 15 minutos
@@ -204,8 +211,8 @@ pago_artista   = subtotal - descuento - comisión
 
 | Documento | Descripción |
 |-----------|-------------|
-| [`Architecture.md`](./Architecture.md) | Estructura técnica, sistemas y conexiones |
-| [`Design-System.md`](./Design-System.md) | Paleta de colores, tipografía, componentes UI |
-| [`Agents.md`](./Agents.md) | Contexto del proyecto para agentes de IA |
-| [`06-CHECKPOINT.md`](./06-CHECKPOINT.md) | Estado actual del proyecto y funcionalidades completadas |
-| [`08-BACKLOG.md`](./08-BACKLOG.md) | Tareas pendientes organizadas por prioridad |
+| [`02-architecture.md`](./02-architecture.md) | Estructura técnica, sistemas y conexiones |
+| [`03-design-system.md`](./03-design-system.md) | Paleta de colores, tipografía, componentes UI |
+| [`12-agents.md`](./12-agents.md) | Contexto del proyecto para agentes de IA |
+| [`09-checkpoint.md`](./09-checkpoint.md) | Estado actual del proyecto y funcionalidades completadas |
+| [`10-backlog.md`](./10-backlog.md) | Tareas pendientes organizadas por prioridad |

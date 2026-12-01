@@ -3,117 +3,120 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '@ticketflow/data-access';
-import { ThemeService, BrandLogoComponent } from '@ticketflow/shared-ui';
+import { ThemeService } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'store-navbar',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, BrandLogoComponent],
+  imports: [CommonModule, RouterModule, FormsModule],
   template: `
-    <header class="sticky top-0 z-50 bg-inverse-surface/95 backdrop-blur-md border-b border-outline-variant/20 text-inverse-on-surface shadow-md">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
-        <!-- Brand Logo -->
-        <a routerLink="/" class="flex items-center flex-shrink-0" aria-label="BoletoCoqueto Inicio">
-          <tf-brand-logo size="md" theme="dark" [interactive]="true"></tf-brand-logo>
+    <header class="sticky top-0 z-40 bg-light-inverse-surface/95 backdrop-blur-md text-light-inverse-on-surface border-b border-light-outline-variant/20 shadow-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-gutter-sm">
+        <!-- Brand Mark -->
+        <a routerLink="/" class="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-tertiary rounded-md px-1 shrink-0" aria-label="BoletoCoqueto Inicio">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-tertiary text-light-on-tertiary shadow-sm">
+            <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+          </span>
+          <span class="font-headline text-title-lg tracking-tight text-light-inverse-on-surface">
+            Boleto<span class="text-light-tertiary">Coqueto</span>
+          </span>
         </a>
 
-        <!-- Desktop Search Bar -->
-        <div class="hidden md:flex items-center flex-1 max-w-md mx-6">
-          <form (ngSubmit)="onSearchSubmit()" class="w-full relative">
-            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-inverse-on-surface/50 text-sm">
-              <i class="fa-solid fa-magnifying-glass"></i>
-            </span>
-            <input
-              type="text"
-              [(ngModel)]="searchQuery"
-              name="searchQuery"
-              placeholder="Buscar conciertos, artistas o recintos..."
-              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-inverse-surface/80 border border-outline-variant/20 text-inverse-on-surface placeholder-inverse-on-surface/40 focus:outline-none focus:ring-2 focus:ring-primary/60 focus:border-primary/50 text-xs sm:text-sm transition-all shadow-inner"
-            />
-          </form>
-        </div>
-
-        <!-- Right Actions / User Navigation -->
-        <div class="hidden sm:flex items-center gap-4">
-          <a routerLink="/search" class="text-xs sm:text-sm font-semibold text-inverse-on-surface/80 hover:text-secondary transition-colors">
-            Explorar Eventos
+        <!-- Primary Navigation -->
+        <nav aria-label="Navegación principal" class="hidden md:flex items-center gap-gutter-lg">
+          <a routerLink="/" fragment="eventos" class="font-label text-label-lg text-light-tertiary transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Eventos</span>
           </a>
+          <a routerLink="/my-tickets" class="font-label text-label-lg text-light-inverse-on-surface/80 hover:text-light-tertiary transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Mis Boletos</span>
+          </a>
+          <a routerLink="/" fragment="vender" class="font-label text-label-lg text-light-inverse-on-surface/80 hover:text-light-tertiary transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Vende tus Boletos</span>
+          </a>
+        </nav>
 
+        <!-- Global Actions -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
           <!-- Theme Toggle Button -->
           <button
+            id="theme-toggle"
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
             type="button"
             (click)="themeService.toggleTheme()"
-            class="p-2 rounded-xl bg-inverse-surface/60 hover:bg-inverse-surface/80 text-inverse-on-surface/80 border border-outline-variant/20 transition-colors shadow-sm flex items-center justify-center"
-            [title]="themeService.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-            [attr.aria-label]="themeService.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+            aria-label="Cambiar tema claro u oscuro"
+            class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-inverse-on-surface/10 text-light-inverse-on-surface hover:bg-light-inverse-on-surface/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-tertiary transition-colors duration-state-change ease-state-change"
           >
-            <i class="fa-solid text-sm" [ngClass]="themeService.isDark() ? 'fa-sun text-tertiary' : 'fa-moon text-inverse-on-surface/70'"></i>
+            <i id="theme-icon" class="fa-solid" [ngClass]="themeService.isDark() ? 'fa-sun text-light-tertiary' : 'fa-moon'" aria-hidden="true"></i>
           </button>
 
-
-          <!-- Authenticated State -->
-          <div *ngIf="auth.isAuthenticated()" class="flex items-center gap-3">
-            <a routerLink="/my-tickets">
+          <!-- Guest State -->
+          <ng-container *ngIf="!auth.isAuthenticated()">
+            <a routerLink="/login" class="hidden sm:inline-block">
               <button
+                data-component-id="button-secondary-nav"
+                data-component-type="button"
+                data-component-variant="secondary"
                 type="button"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-inverse-surface/60 hover:bg-inverse-surface/80 text-inverse-on-surface/90 text-xs sm:text-sm font-bold border border-outline-variant/20 transition-colors shadow-sm"
+                class="inline-flex items-center justify-center px-5 py-2.5 rounded-md border border-light-inverse-on-surface/25 text-light-inverse-on-surface font-label text-label-lg hover:bg-light-inverse-on-surface/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-tertiary transition-colors duration-state-change ease-state-change"
               >
-                <i class="fa-solid fa-ticket text-secondary"></i> Mis Boletos
+                <span data-design-text-token="label-lg">Entrar</span>
               </button>
             </a>
 
-            <!-- User Menu -->
+            <a routerLink="/register">
+              <button
+                data-component-id="button-tertiary"
+                data-component-type="button"
+                data-component-variant="tertiary"
+                type="button"
+                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-on-surface transition-colors duration-state-change ease-state-change shadow-sm"
+              >
+                <span data-design-text-token="label-lg">Registro</span>
+              </button>
+            </a>
+          </ng-container>
+
+          <!-- Authenticated State -->
+          <div *ngIf="auth.isAuthenticated()" class="flex items-center gap-2">
+            <a routerLink="/my-tickets" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-light-inverse-on-surface/10 hover:bg-light-inverse-on-surface/20 text-light-inverse-on-surface font-label text-label-sm border border-light-outline-variant/20 transition-colors">
+              <i class="fa-solid fa-ticket text-light-secondary"></i> Mis Boletos
+            </a>
+
             <div class="relative group">
               <button
                 type="button"
                 (click)="toggleUserMenu()"
-                class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-inverse-surface/60 hover:bg-inverse-surface/80 border border-outline-variant/20 transition-colors text-xs font-bold text-inverse-on-surface shadow-sm"
+                class="flex items-center gap-2 px-3 py-2 rounded-md bg-light-inverse-on-surface/10 hover:bg-light-inverse-on-surface/20 text-light-inverse-on-surface font-label text-label-sm border border-light-outline-variant/20 transition-colors"
               >
-                <div class="relative w-6 h-6 flex-shrink-0">
-                  <img
-                    *ngIf="auth.avatarUrl()"
-                    [src]="auth.avatarUrl()!"
-                    [alt]="'Foto de perfil de ' + userName"
-                    class="w-6 h-6 rounded-full object-cover ring-1 ring-secondary/50"
-                  />
-                  <div
-                    *ngIf="!auth.avatarUrl()"
-                    class="w-6 h-6 rounded-full bg-secondary text-on-secondary font-black flex items-center justify-center text-xs"
-                  >
-                    {{ userInitial }}
-                  </div>
+                <div class="w-6 h-6 rounded-full bg-light-secondary text-light-on-secondary font-bold flex items-center justify-center text-xs">
+                  {{ userInitial }}
                 </div>
-                <span class="max-w-[110px] truncate text-inverse-on-surface/90">
-                  {{ userName }}
-                </span>
-                <i class="fa-solid fa-chevron-down text-inverse-on-surface/50 text-[10px]"></i>
+                <span class="max-w-[100px] truncate hidden md:inline">{{ userName }}</span>
+                <i class="fa-solid fa-chevron-down text-xs opacity-70"></i>
               </button>
 
-              <!-- Dropdown -->
               <div
                 *ngIf="showMenu()"
-                class="absolute right-0 mt-2 w-52 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-2xl border border-outline-variant/20 py-2 z-50 animate-fade-in"
+                class="absolute right-0 mt-2 w-52 rounded-xl bg-light-inverse-surface text-light-inverse-on-surface shadow-2xl border border-light-outline-variant/20 py-2 z-50 animate-fade-in"
               >
-                <div class="px-4 py-2.5 border-b border-outline-variant/20">
-                  <p class="text-xs font-bold text-inverse-on-surface truncate">
-                    {{ userName }}
-                  </p>
-                  <p class="text-[11px] text-inverse-on-surface/50 truncate mt-0.5">{{ auth.user()?.email }}</p>
+                <div class="px-4 py-2 border-b border-light-outline-variant/20">
+                  <p class="text-xs font-bold truncate">{{ userName }}</p>
+                  <p class="text-[11px] text-light-inverse-on-surface/60 truncate">{{ auth.user()?.email }}</p>
                 </div>
-
                 <a
                   routerLink="/my-tickets"
                   (click)="showMenu.set(false)"
-                  class="flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-inverse-on-surface/80 hover:text-inverse-on-surface hover:bg-inverse-on-surface/5 transition-colors"
+                  class="flex items-center gap-2 px-4 py-2.5 text-xs font-semibold hover:bg-light-inverse-on-surface/10 text-light-inverse-on-surface/80 hover:text-light-tertiary transition-colors"
                 >
-                  <i class="fa-solid fa-ticket text-secondary"></i>
+                  <i class="fa-solid fa-ticket text-light-secondary"></i>
                   <span>Mis Boletos Comprados</span>
                 </a>
-
                 <button
                   type="button"
                   (click)="onLogout()"
-                  class="w-full text-left px-4 py-2.5 text-xs font-semibold text-error/80 hover:text-error hover:bg-error/10 transition-colors border-t border-outline-variant/20 flex items-center gap-2"
+                  class="w-full text-left px-4 py-2.5 text-xs font-semibold text-light-error hover:bg-light-error/10 border-t border-light-outline-variant/20 flex items-center gap-2"
                 >
                   <i class="fa-solid fa-right-from-bracket"></i>
                   <span>Cerrar Sesión</span>
@@ -122,103 +125,57 @@ import { ThemeService, BrandLogoComponent } from '@ticketflow/shared-ui';
             </div>
           </div>
 
-          <!-- Guest State -->
-          <div *ngIf="!auth.isAuthenticated()" class="flex items-center gap-3">
-            <a routerLink="/login">
-              <button
-                type="button"
-                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-inverse-on-surface/70 hover:text-inverse-on-surface hover:bg-inverse-on-surface/10 transition-colors"
-              >
-                Iniciar Sesión
-              </button>
-            </a>
-            <a routerLink="/register">
-              <button
-                type="button"
-                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-secondary hover:bg-secondary/90 text-on-secondary transition-all shadow-md shadow-secondary/20"
-              >
-                Crear Cuenta
-              </button>
-            </a>
-          </div>
+          <!-- Mobile Hamburger Toggle -->
+          <button
+            type="button"
+            (click)="toggleMobileMenu()"
+            class="md:hidden p-2 rounded-md bg-light-inverse-on-surface/10 text-light-inverse-on-surface hover:bg-light-inverse-on-surface/20 transition-colors"
+            aria-label="Abrir menú de navegación"
+          >
+            <i class="fa-solid" [ngClass]="mobileMenuOpen() ? 'fa-xmark' : 'fa-bars'"></i>
+          </button>
         </div>
-
-        <!-- Mobile Menu Toggle Button -->
-        <button
-          type="button"
-          (click)="toggleMobileMenu()"
-          class="sm:hidden p-2 rounded-xl bg-inverse-surface/60 text-inverse-on-surface/70 hover:text-inverse-on-surface hover:bg-inverse-surface/80 transition-colors border border-outline-variant/20"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path *ngIf="!mobileMenuOpen()" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-            <path *ngIf="mobileMenuOpen()" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
       </div>
 
-      <!-- Mobile Dropdown -->
-      <div *ngIf="mobileMenuOpen()" class="sm:hidden bg-inverse-surface border-t border-outline-variant/20 px-4 py-5 space-y-4">
-        <form (ngSubmit)="onSearchSubmit()" class="relative">
-          <input
-            type="text"
-            [(ngModel)]="searchQuery"
-            name="mobileSearch"
-            placeholder="Buscar conciertos, artistas..."
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-inverse-surface/60 border border-outline-variant/20 text-inverse-on-surface placeholder-inverse-on-surface/40 focus:outline-none focus:ring-2 focus:ring-primary/60 text-xs"
-          />
-          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-inverse-on-surface/40 text-xs">
-            <i class="fa-solid fa-magnifying-glass"></i>
-          </span>
-        </form>
-
-        <div class="space-y-2 pt-2 border-t border-outline-variant/20">
+      <!-- Mobile Menu Dropdown -->
+      <div *ngIf="mobileMenuOpen()" class="md:hidden bg-light-inverse-surface border-t border-light-outline-variant/20 px-4 py-4 space-y-3">
+        <nav class="flex flex-col gap-2">
           <a
-            routerLink="/search"
+            routerLink="/"
+            fragment="eventos"
             (click)="mobileMenuOpen.set(false)"
-            class="block px-3 py-2 rounded-xl text-sm font-semibold text-inverse-on-surface/80 hover:bg-inverse-on-surface/10 hover:text-secondary"
+            class="px-3 py-2 rounded-md font-label text-label-lg text-light-tertiary hover:bg-light-inverse-on-surface/10 transition-colors"
           >
-            Explorar Todos los Eventos
+            Eventos
           </a>
+          <a
+            routerLink="/my-tickets"
+            (click)="mobileMenuOpen.set(false)"
+            class="px-3 py-2 rounded-md font-label text-label-lg text-light-inverse-on-surface/80 hover:text-light-tertiary hover:bg-light-inverse-on-surface/10 transition-colors"
+          >
+            Mis Boletos
+          </a>
+          <a
+            routerLink="/"
+            fragment="vender"
+            (click)="mobileMenuOpen.set(false)"
+            class="px-3 py-2 rounded-md font-label text-label-lg text-light-inverse-on-surface/80 hover:text-light-tertiary hover:bg-light-inverse-on-surface/10 transition-colors"
+          >
+            Vende tus Boletos
+          </a>
+        </nav>
 
-          <ng-container *ngIf="auth.isAuthenticated()">
-            <a
-              routerLink="/my-tickets"
-              (click)="mobileMenuOpen.set(false)"
-              class="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-secondary hover:bg-inverse-on-surface/10"
-            >
-              <i class="fa-solid fa-ticket text-secondary"></i>
-              <span>Mis Boletos</span>
-            </a>
-            <button
-              type="button"
-              (click)="onLogout()"
-              class="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-error/80 hover:bg-error/10 flex items-center gap-2"
-            >
-              <i class="fa-solid fa-right-from-bracket"></i>
-              <span>Cerrar Sesión</span>
+        <div *ngIf="!auth.isAuthenticated()" class="pt-2 border-t border-light-outline-variant/20 grid grid-cols-2 gap-2">
+          <a routerLink="/login" (click)="mobileMenuOpen.set(false)">
+            <button type="button" class="w-full py-2 rounded-md border border-light-inverse-on-surface/25 text-light-inverse-on-surface font-label text-label-sm">
+              Entrar
             </button>
-          </ng-container>
-
-          <ng-container *ngIf="!auth.isAuthenticated()">
-            <div class="grid grid-cols-2 gap-3 pt-2">
-              <a routerLink="/login" (click)="mobileMenuOpen.set(false)">
-                <button
-                  type="button"
-                  class="w-full py-2.5 rounded-xl bg-inverse-surface/60 text-inverse-on-surface/80 text-xs font-bold border border-outline-variant/20 hover:bg-inverse-surface/80"
-                >
-                  Iniciar Sesión
-                </button>
-              </a>
-              <a routerLink="/register" (click)="mobileMenuOpen.set(false)">
-                <button
-                  type="button"
-                  class="w-full py-2.5 rounded-xl bg-secondary text-on-secondary text-xs font-bold hover:bg-secondary/90 shadow-md shadow-secondary/20"
-                >
-                  Registrarse
-                </button>
-              </a>
-            </div>
-          </ng-container>
+          </a>
+          <a routerLink="/register" (click)="mobileMenuOpen.set(false)">
+            <button type="button" class="w-full py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold">
+              Registro
+            </button>
+          </a>
         </div>
       </div>
     </header>

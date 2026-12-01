@@ -1,12 +1,18 @@
-# TicketFlow — Project Overview & Architecture
+---
+title: "BoletoCoqueto — Project Overview"
+description: "Visión general, principios de arquitectura, roles, casos de uso MVP, comisiones y stack."
+updated: 2026-11-30
+---
 
-> A ticket-selling platform with two Angular apps sharing a single Supabase project.
+# BoletoCoqueto — Project Overview & Architecture
+
+> A ticket-selling platform with two Angular apps sharing a single Supabase project. (Nombre técnico del repositorio: *TicketFlow*.)
 
 ---
 
 ## Vision
 
-**TicketFlow** connects artists with their audiences through a streamlined, role-based ticket platform. It consists of two separate Angular applications that share the same Supabase backend:
+**BoletoCoqueto** (`boletocoqueto.com`) connects independent artists with their audiences through a streamlined, role-based ticket platform. It consists of two separate Angular applications that share the same Supabase backend:
 
 | App | Audience | Purpose |
 |-----|----------|---------|
@@ -17,19 +23,20 @@
 
 ## Design System — Color Palette
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `primary` | `#0bdef5` | Main color — links, active states, brand elements |
-| `surface` | `#fff3f0` | Text & icons on **dark** backgrounds |
-| `accent` | `#f7e733` | Playful highlight — stats, prices, featured badges |
-| `dark` | `#150811` | Text & icons on **light** backgrounds |
-| `contrast` | `#e11392` | CTAs, urgency, danger actions |
+Material Design 3 con personalidad de escenario. Especificación completa en [`03-design-system.md`](./03-design-system.md).
+
+| Seed | Hex | Usage |
+|------|-----|-------|
+| Deep Aubergine (`brand-aubergine`) | `#210B2C` | Primary light, superficies inversas (navbar, footer, pase QR) |
+| Radiant Lavender (`brand-lavender`) | `#BC96E6` | Secondary: chips, contenedores suaves |
+| Golden Amber (`brand-amber`) | `#FFD166` | Tertiary: CTAs destacados, precios, badges positivos |
 
 ### Usage Guidelines
-- Dark sidebars/hero sections use `dark` background + `surface` text + `primary` highlights
-- Key numbers and prices always use `accent` to draw the eye
-- Primary action buttons (buy, save, publish) use `primary` or `contrast`
-- Destructive or urgent actions always use `contrast`
+- Tokens `light-*` y `dark-*` (modo claro por defecto; modo oscuro de primera clase, clase `dark` en `<html>`)
+- Tipografía: Quicksand; JetBrains Mono para precios, códigos y números de orden
+- Acciones principales (comprar, guardar, publicar) usan `primary`; CTAs destacados usan `tertiary`
+- Acciones destructivas o de urgencia usan `error`
+- Nunca hardcodear colores: usar los tokens de `tailwind.config.js`
 
 ---
 
@@ -225,9 +232,9 @@ tickets/
 
 | Layer | Technology | Notes |
 |-------|-----------|-------|
-| Frontend Framework | Angular 18+ | Standalone components, Signals |
+| Frontend Framework | Angular 22 | Standalone components, Signals |
 | State Management | Angular Signals | No NgRx for MVP |
-| Styling | TailwindCSS | Custom design tokens |
+| Styling | TailwindCSS | Tokens Material Design 3 (`light-*`, `dark-*`, `brand-*`) |
 | Backend / DB | Supabase (PostgreSQL) | Single shared project |
 | Auth | Supabase Auth | Email + optional OAuth |
 | File Storage | Supabase Storage | 3 buckets |
@@ -242,10 +249,20 @@ tickets/
 
 ## Document Index
 
+Ver también el índice en [`README.md`](./README.md).
+
 | File | Contents |
 |------|---------|
-| `01-DATABASE-SCHEMA.md` | All table DDL, RLS policies, ERD diagram, indexes |
-| `02-ADMIN-APP.md` | Admin app features, routes, components, services |
-| `03-STORE-APP.md` | Store app features, checkout flow, PayPal integration |
-| `04-SUPABASE-SETUP.md` | Supabase config, Edge Functions, pg_cron, CLI setup |
-| `05-DEVELOPMENT-PLAN.md` | Sprint roadmap, MVP checklist, setup guide |
+| [`01-prd.md`](./01-prd.md) | Product Requirements: qué se construye y para quién |
+| [`02-architecture.md`](./02-architecture.md) | Arquitectura del sistema |
+| [`03-design-system.md`](./03-design-system.md) | Design System Material Design 3 |
+| [`04-database-schema.md`](./04-database-schema.md) | All table DDL, RLS policies, ERD diagram, indexes |
+| [`05-admin-app.md`](./05-admin-app.md) | Admin app features, routes, components, services |
+| [`06-store-app.md`](./06-store-app.md) | Store app features, checkout flow, PayPal integration |
+| [`07-supabase-setup.md`](./07-supabase-setup.md) | Supabase config, Edge Functions, pg_cron, CLI setup |
+| [`08-development-plan.md`](./08-development-plan.md) | Sprint roadmap, MVP checklist, setup guide |
+| [`09-checkpoint.md`](./09-checkpoint.md) | Estado actual del proyecto |
+| [`10-backlog.md`](./10-backlog.md) | Tareas pendientes por prioridad |
+| [`11-post-mvp-improvements.md`](./11-post-mvp-improvements.md) | Mejoras posteriores al MVP |
+| [`12-agents.md`](./12-agents.md) | Guía para agentes de IA |
+

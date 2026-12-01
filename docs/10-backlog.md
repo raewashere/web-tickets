@@ -1,10 +1,16 @@
-# 08 — Backlog & TODO List
+---
+title: "Backlog & TODO List"
+description: "Backlog maestro con tareas pendientes por prioridad (P0–P4)."
+updated: 2026-11-30
+---
 
-> **Última actualización:** 25 de octubre de 2026
+# Backlog & TODO List
+
+> **Última actualización:** 30 de noviembre de 2026
 > **Estado MVP:** Ciclo completo funcional y endurecido en Producción ✅ — En fase de validación final y mejoras post-MVP
 >
 > Este documento es el **backlog maestro** del proyecto. Contiene todas las tareas pendientes organizadas por prioridad.
-> El detalle técnico de implementación de las mejoras está en [`07-MEJORAS-POST-MVP.md`](./07-MEJORAS-POST-MVP.md).
+> El detalle técnico de implementación de las mejoras está en [`11-post-mvp-improvements.md`](./11-post-mvp-improvements.md).
 
 ---
 
@@ -26,8 +32,8 @@
   - **Migración 023 (`20250123000000_security_rls_and_rpc_fixes.sql`):** bloqueo de auto-asignación de rol `admin` en `user_roles`, corrección del bypass anónimo `is_admin(NULL)` + revocación de `EXECUTE` a `anon` en RPCs administrativos, `SECURITY DEFINER` en `reserve_tickets` y `release_expired_locks` para invitados, RPC atómico `accept_staff_invitation` para porteros, endurecimiento de `validate_ticket_qr` (prefijo >= 8 chars + estado `refunded`), soporte de solicitud de reembolso para invitados (`p_access_token`) y aprobación de reembolsos exclusiva para Super-Admin (`process_refund_request`).
   - **Edge Functions desplegadas:** `create-paypal-order`, `create-order`, `apply-coupon`, `send-staff-invite`, `send-ticket-email` y `process-refund` (incluyendo notificación de aprobación/rechazo de reembolsos vía Resend).
 
-- [x] **Unificar el canal de correo en Resend directo (N8N opcional)**
-  - **Completado y desplegado:** `create-order` invoca `send-ticket-email` (Resend) como canal principal para **todas** las órdenes (registrados e invitados), incluyendo imagen QR (`TICKETFLOW-AUTH-<order_id>`) y botón directo a `/ticket/:id?token=...`. El webhook N8N queda como integración secundaria opcional si se define `N8N_TICKET_WEBHOOK_URL`.
+- [x] **Unificar el canal de correo en Resend directo**
+  - **Completado y desplegado:** `create-order` invoca `send-ticket-email` (Resend) como canal principal para **todas** las órdenes (registrados e invitados), incluyendo imagen QR (`TICKETFLOW-AUTH-<order_id>`) y botón directo a `/ticket/:id?token=...`. (N8N descontinuado: ya no se usa.)
 
 - [x] **Reembolsos reales vía PayPal Refund API + Solicitud para Invitados + Notificación Resend**
   - **Completado y desplegado:** Edge Function `process-refund` desplegada; valida rol Super-Admin, ejecuta el reembolso monetario en PayPal (`POST /v2/payments/captures/{id}/refund`), actualiza el estado atómico vía `process_refund_request` y envía correo de resolución vía Resend. Conectada en `RefundsService` (Admin) y `BackofficeService` (Backoffice). Agregado modal y banner de solicitud de reembolso para invitados en `public-ticket.component.ts`.
@@ -64,7 +70,7 @@
 - [x] **[M3] QR realmente escaneable por cámara + Descarga nativa `.png`**
   - **Completado:** Se integró la librería `qrcode` con nivel de corrección H y renderizado HD asíncrono en `ticket-detail`, `my-tickets` y `public-ticket`, más botón de descarga directa de imagen `.png` para móviles.
 
-- [x] **Guest Checkout (Compra sin Cuenta) & Entrega de Boletos vía Resend / N8N**
+- [x] **Guest Checkout (Compra sin Cuenta) & Entrega de Boletos vía Resend**
   - **Estado:** ✅ Completado (Fases 1, 2, 3 y 4 completadas + desbloqueo de navegación a `/checkout` en `event-detail.component.ts`).
 
 - [x] **[M5] Fix redirect a login al intentar comprar**
@@ -100,9 +106,12 @@
 
 - [x] **Fix icono de marcador en Leaflet (`MapPickerComponent` & `VenueMapComponent`)**
   - **Completado:** Solución al bug de Leaflet que producía un error 404 al buscar `marker-icon.png` relativo a la raíz del sitio web:
-    - Se implementó un pin vectorial personalizado SVG/CSS (`L.divIcon`) con la identidad de TicketFlow (morado `#540D6E`, borde blanco, sombra e ícono FontAwesome), sin dependencias HTTP a imágenes estáticas.
+    - Se implementó un pin vectorial personalizado SVG/CSS (`L.divIcon`) con la identidad de BoletoCoqueto (aubergine `#210B2C` / lavanda `#BC96E6`, borde blanco, sombra e ícono FontAwesome), sin dependencias HTTP a imágenes estáticas.
     - Se configuró `L.Icon.Default.mergeOptions` con CDN oficial de unpkg como fallback resiliente.
     - Corregido tanto en el selector interactivo de Admin (`MapPickerComponent`) como en el mapa de la tienda (`VenueMapComponent`).
+
+- [x] **Rediseño Material Design 3 de la Store (Home, Detalle, Checkout unificado, Mis Boletos) — completado 2026-11-30**
+  - **Completado:** Paleta aubergine `#210B2C` / lavanda `#BC96E6` / ámbar `#FFD166` con tipografía Quicksand aplicada en la Store.
 
 - [ ] **Prueba end-to-end de compra, correo QR y reembolso en PayPal Sandbox**
   - Seleccionar boletos → reservar → carrito → cupón → pagar → recibir correo Resend → ver/descargar QR → solicitar reembolso → aprobar en Backoffice.
@@ -129,6 +138,12 @@
   - Revisar env vars `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en Vercel → Settings → Redeploy.
   - Revisar en DevTools (F12 → Network) qué endpoint falla.
   - Comprobar si extensiones del navegador interfieren (Brave Shields, adblockers).
+
+- [ ] **Migrar Admin App y Backoffice a tokens Material Design 3 / BoletoCoqueto**
+  - Alinear con la paleta aubergine `#210B2C` / lavanda `#BC96E6` / ámbar `#FFD166` y Quicksand.
+
+- [x] **Actualizar plantilla de email Resend a la paleta aubergine/lavanda/ámbar**
+  - **Completado:** `send-ticket-email` usa `EMAIL_THEME` con berenjena `#210B2C`, lavanda `#BC96E6`, ámbar `#FFD166`, fuente Quicksand y marca BoletoCoqueto (`boletocoqueto.com`).
 
 - [x] **Google OAuth y Supabase Auth URL Configuration para `boletocoqueto.com`**
   - **Completado:** 
@@ -192,11 +207,11 @@
 | Categoría | Total | Completado | Pendiente |
 |-----------|-------|-----------|-----------|
 | P0 — Blockers & Producción | 8 | 6 | 2 (PayPal Live, Webhook PayPal) |
-| P1 — Alta prioridad | 14 | 13 | 1 (Prueba E2E Sandbox) |
-| P2 — Media prioridad | 4 | 3 | 1 (Verificar fetch Admin) |
+| P1 — Alta prioridad | 15 | 14 | 1 (Prueba E2E Sandbox) |
+| P2 — Media prioridad | 6 | 4 | 2 (Verificar fetch Admin, Migrar Admin/Backoffice a M3) |
 | P3 — Super Admin, Backoffice & UX M3 | 8 | 8 | 0 |
 | P4 — Roadmap | 11 | 0 | 11 |
-| **Total** | **45** | **30** | **15** |
+| **Total** | **48** | **32** | **16** |
 
 ---
 
@@ -210,7 +225,7 @@
 - [x] CRUD completo de Venues con dirección física y mapa interactivo
 - [x] CRUD completo de Artist Profile con foto, galería multi-fotos y Meta Pixel
 - [x] CRUD completo de Events con dirección física, geolocalización, sincronización de sede y publicación
-- [x] Corrección visual de Leaflet: pin personalizado vectorial `L.divIcon` morado TicketFlow y fallback CDN
+- [x] Corrección visual de Leaflet: pin personalizado vectorial `L.divIcon` aubergine/lavanda BoletoCoqueto y fallback CDN
 - [x] CRUD completo de Ticket Types con comisiones y límite de aforo por Venue
 - [x] CRUD completo de Cupones (cortesía, porcentaje, fijo y por SKU)
 - [x] Dashboard Admin con métricas en vivo y gráfica SVG

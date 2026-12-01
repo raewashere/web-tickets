@@ -6,62 +6,32 @@ import { BrandLogoComponent } from '@ticketflow/shared-ui';
 @Component({
   selector: 'store-footer',
   standalone: true,
-  imports: [CommonModule, RouterModule, BrandLogoComponent],
+  imports: [CommonModule, RouterModule],
   template: `
-    <footer class="bg-inverse-surface text-inverse-on-surface/70 border-t border-outline-variant/20 pt-16 pb-12">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-8 lg:gap-12">
-          <!-- Col 1: Brand -->
-          <div class="space-y-4 md:col-span-2">
-            <a routerLink="/" class="inline-block" aria-label="BoletoCoqueto Inicio">
-              <tf-brand-logo
-                size="md"
-                theme="dark"
-                subtitle="Tu aliado en música en vivo"
-                [verified]="true"
-              ></tf-brand-logo>
-            </a>
-            <p class="text-xs sm:text-sm text-inverse-on-surface/50 max-w-sm leading-relaxed">
-              Boletos 100% oficiales directo de tus artistas favoritos, sin intermediarios ni cargos sorpresa. Compra en 1 minuto sin crear cuenta y recibe tu acceso QR al instante.
-            </p>
-            <div class="flex flex-wrap items-center gap-3 pt-2 text-xs text-inverse-on-surface/40">
-              <span class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-secondary"></i> Cifrado SSL 256-bit</span>
-              <span>·</span>
-              <span class="flex items-center gap-1.5"><i class="fa-solid fa-credit-card text-secondary"></i> Protección PayPal</span>
-              <span>·</span>
-              <span class="flex items-center gap-1.5"><i class="fa-solid fa-qrcode text-secondary"></i> QR Antifraude</span>
-            </div>
-          </div>
-
-          <!-- Col 2: Explorar -->
-          <div class="space-y-3">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-secondary">Explorar Cartelera</h4>
-            <ul class="space-y-2 text-xs sm:text-sm text-inverse-on-surface/50">
-              <li><a routerLink="/search" class="hover:text-inverse-on-surface transition-colors">Todos los Conciertos</a></li>
-              <li><a routerLink="/search" [queryParams]="{ type: 'festival' }" class="hover:text-inverse-on-surface transition-colors">Festivales en Vivo</a></li>
-              <li><a routerLink="/search" [queryParams]="{ type: 'teatro' }" class="hover:text-inverse-on-surface transition-colors">Teatro & Comedia</a></li>
-              <li><a routerLink="/search" [queryParams]="{ type: 'rock' }" class="hover:text-inverse-on-surface transition-colors">Rock & Alternativo</a></li>
-            </ul>
-          </div>
-
-          <!-- Col 3: Para Artistas & Soporte -->
-          <div class="space-y-3">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-secondary">Creadores & Soporte</h4>
-            <ul class="space-y-2 text-xs sm:text-sm text-inverse-on-surface/50">
-              <li><a href="https://ticketflow-admin.vercel.app/" target="_blank" rel="noopener noreferrer" class="hover:text-inverse-on-surface transition-colors">Portal para Artistas</a></li>
-              <li><a routerLink="/my-tickets" class="hover:text-inverse-on-surface transition-colors">Consultar Mis Boletos</a></li>
-              <li><a href="mailto:soporte@boletocoqueto.com" class="hover:text-inverse-on-surface transition-colors text-inverse-on-surface/40">soporte&#64;boletocoqueto.com</a></li>
-            </ul>
-          </div>
+    <!-- Shared Store App Footer -->
+    <footer class="bg-light-inverse-surface text-light-inverse-on-surface border-t border-light-outline-variant/20">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-2.5">
+          <a routerLink="/" class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-md bg-light-tertiary text-light-on-tertiary text-xs shadow-sm">
+              <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+            </span>
+            <span class="font-headline text-title-lg text-light-inverse-on-surface">
+              Boleto<span class="text-light-tertiary">Coqueto</span>
+            </span>
+          </a>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-inverse-on-surface/65">
+            · boletocoqueto.com
+          </span>
         </div>
 
-        <!-- Bottom Copyright -->
-        <div class="pt-8 border-t border-outline-variant/20 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-inverse-on-surface/30">
-          <p>© 2026 BoletoCoqueto. Todos los derechos reservados. Hecho para la música en vivo.</p>
-          <div class="flex items-center gap-4">
-            <a routerLink="/privacy" class="hover:text-inverse-on-surface/60 transition-colors">Aviso de Privacidad</a>
-            <a routerLink="/privacy" fragment="garantia" class="hover:text-inverse-on-surface/60 transition-colors">Garantía del Comprador</a>
-          </div>
+        <div class="flex flex-wrap items-center gap-gutter-lg font-label text-label-sm text-light-inverse-on-surface/80">
+          <a routerLink="/" fragment="eventos" class="hover:text-light-tertiary transition-colors">Explorar Eventos</a>
+          <a routerLink="/my-tickets" class="hover:text-light-tertiary transition-colors">Mis Boletos</a>
+          <a routerLink="/" fragment="vender" class="hover:text-light-tertiary transition-colors">Panel de Artistas</a>
+          <span class="inline-flex items-center gap-1.5 text-light-tertiary">
+            <i class="fa-brands fa-paypal" aria-hidden="true"></i> Pagos seguros con PayPal
+          </span>
         </div>
       </div>
     </footer>

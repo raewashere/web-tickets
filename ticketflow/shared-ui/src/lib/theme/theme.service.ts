@@ -27,7 +27,7 @@ export class ThemeService {
 
   private initTheme(): void {
     if (typeof window === 'undefined') return;
-    const saved = localStorage.getItem('tf_theme') as ThemeMode | null;
+    const saved = (localStorage.getItem('bc-theme') || localStorage.getItem('tf_theme')) as ThemeMode | null;
     if (saved && ['light', 'dark', 'system'].includes(saved)) {
       this.themeMode.set(saved);
     }
@@ -44,6 +44,7 @@ export class ThemeService {
     this.themeMode.set(mode);
     if (typeof window !== 'undefined') {
       localStorage.setItem('tf_theme', mode);
+      localStorage.setItem('bc-theme', mode);
     }
   }
 

@@ -1,6 +1,12 @@
+---
+title: "Development Plan & MVP Roadmap"
+description: "Guía paso a paso desde el setup del workspace hasta el MVP."
+updated: 2026-11-30
+---
+
 # Development Plan & MVP Roadmap
 
-> Step-by-step implementation guide for TicketFlow — from workspace setup to shipping MVP.
+> Step-by-step implementation guide for BoletoCoqueto (TicketFlow) — from workspace setup to shipping MVP.
 
 ---
 
@@ -8,8 +14,8 @@
 
 | Layer | Tech | Version |
 |-------|------|---------|
-| Angular | Standalone components + Signals | 18+ |
-| Monorepo | Nx Workspace | 19+ |
+| Angular | Standalone components + Signals | 22 |
+| Monorepo | Nx Workspace | 23 |
 | Styling | TailwindCSS | 3.x |
 | Backend | Supabase (PostgreSQL + Auth + Storage + Edge Functions) | Latest |
 | Maps | Google Maps API | — |
@@ -73,32 +79,9 @@ npx tailwindcss init
 
 ### Step 6: Configure TailwindCSS
 
-Create `tailwind.config.js` in root:
+The Tailwind theme follows the Material Design 3 system: aubergine `#210B2C`, lavender `#BC96E6`, amber `#FFD166`, with `light-*`, `dark-*` and `brand-*` tokens, and fonts Quicksand (sans) + JetBrains Mono (mono).
 
-```js
-/** @type {import('tailwindcss').Config} */
-module.exports = {
-  content: [
-    './apps/**/*.{html,ts}',
-    './libs/**/*.{html,ts}',
-  ],
-  theme: {
-    extend: {
-      colors: {
-        primary:  '#0bdef5',   // Main cyan
-        surface:  '#fff3f0',   // Text on dark
-        accent:   '#f7e733',   // Yellow highlight
-        dark:     '#150811',   // Text on light / dark BG
-        contrast: '#e11392',   // Magenta CTA / danger
-      },
-      fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-      },
-    },
-  },
-  plugins: [],
-};
-```
+See `ticketflow/tailwind.config.js` for the actual configuration and [03-design-system.md](03-design-system.md) for the full token reference.
 
 Update each app's `styles.css`:
 ```css
@@ -212,7 +195,7 @@ Artist can create a venue with map coordinates + upload a map image. Configurati
 - [ ] Event list with filtering by status
 
 #### Deliverable
-Artist can create a full event → select venue → publish it. Published event visible in event list with yellow badge.
+Artist can create a full event → select venue → publish it. Published event visible in event list with amber badge.
 
 ---
 
@@ -295,6 +278,8 @@ Customer can search → find an event → select tickets → trigger reservation
 
 **Goal:** End-to-end purchase flow works.
 
+> **Note:** Checkout is unified in a single page at `/checkout`; `/checkout/payment` redirects to `/checkout`.
+
 #### Tasks
 
 - [ ] `CartSummaryComponent` showing locked tickets + totals
@@ -340,7 +325,7 @@ Both apps fully functional MVP, tested, mobile-friendly, ready for initial users
 ## Checkpoint & Progress Log
 
 ### Checkpoint — Environment Setup & Supabase Integration (Completed)
-- [x] **Monorepo & Workspace**: Angular 18+ / Nx 23, TailwindCSS, shared libraries (`models`, `data-access`, `shared-ui`).
+- [x] **Monorepo & Workspace**: Angular 22 / Nx 23, TailwindCSS, shared libraries (`models`, `data-access`, `shared-ui`).
 - [x] **Supabase Setup**:
   - Remote project connected and schema migrations applied.
   - Storage buckets configured (`artist-photos`, `event-flyers`, `venue-maps`).
@@ -404,7 +389,7 @@ Both apps fully functional MVP, tested, mobile-friendly, ready for initial users
 | Lock window | 15 minutes | Long enough for checkout; short enough to not block inventory |
 | SKU scope | Per event | Prevents global SKU namespace pollution; simpler artist UX |
 | Commission storage | `platform_settings` + snapshot on `order_items` | Rate can change without affecting historical data |
-| Styling | TailwindCSS | Utility-first; design tokens map directly to the brand palette |
+| Styling | TailwindCSS | Utility-first; design tokens (`light-*`, `dark-*`, `brand-*`) map directly to the Material Design 3 brand palette |
 
 ---
 

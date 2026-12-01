@@ -1,18 +1,28 @@
+---
+title: "Admin App — Blueprint"
+description: "Portal de gestión para artistas, doormen y administradores: rutas, features, componentes y servicios."
+updated: 2026-11-30
+---
+
 # Admin App Blueprint
 
-> Artist-facing management portal. Angular 18+ standalone components, TailwindCSS, Supabase.
+> Portal de gestión de **BoletoCoqueto** para artistas. Angular 22 standalone components, TailwindCSS (tokens Material Design 3), Supabase.
 
 ---
 
-## Design Palette
+## Diseño
 
-| Token | Hex | Usage in Admin App |
-|-------|-----|--------------------|
-| `primary` | `#0bdef5` | Sidebar active indicator, links, focus rings |
-| `surface` | `#fff3f0` | Text/icons on dark sidebar |
-| `accent` | `#f7e733` | Dashboard KPI numbers, Published event badge |
-| `dark` | `#150811` | Sidebar background, body text |
-| `contrast` | `#e11392` | Delete buttons, Cancelled status badge, danger alerts |
+Sigue el sistema descrito en [`03-design-system.md`](./03-design-system.md); usar siempre los tokens de `tailwind.config.js` (`light-*`, `dark-*`, `brand-*`).
+
+| Rol | Light | Uso en Admin App |
+|-----|-------|------------------|
+| Primary (aubergine) | `#210B2C` | Indicador activo del sidebar, enlaces, botones principales, focus rings |
+| Secondary (lavanda) | `#BC96E6` | Chips de filtro, contenedores de apoyo |
+| Tertiary (ámbar) | `#FFD166` | KPIs del dashboard, badge de evento *Publicado*, CTAs destacados |
+| Inverse surface | `#210B2C` | Fondo del sidebar |
+| Error | `#B3261E` | Botones de eliminar, badge *Cancelado*, alertas de peligro |
+
+> Nota: la migración visual del Admin App a estos tokens sigue la misma guía que la Store (ver [`09-checkpoint.md`](./09-checkpoint.md) para el estado).
 
 ---
 
@@ -284,9 +294,9 @@ interface DashboardStats {
 
 #### UI Notes
 - 4-card row at top: Events, Tickets Sold, Available, Net Revenue
-- All KPI numbers use `accent` (`#f7e733`) for maximum visibility
+- All KPI numbers use tertiary (`#FFD166`) for maximum visibility
 - Upcoming events table below the stat cards
-- "Create Event" CTA in `primary` (`#0bdef5`)
+- "Create Event" CTA in primary aubergine (`#210B2C`)
 
 ---
 
@@ -382,9 +392,9 @@ export class EventsService {
 | Status | Color |
 |--------|-------|
 | `draft` | Gray |
-| `published` | `#f7e733` (accent/yellow) |
-| `cancelled` | `#e11392` (contrast/magenta) |
-| `completed` | `#0bdef5` (primary/cyan) |
+| `published` | `#FFD166` (tertiary/amber) |
+| `cancelled` | `#B3261E` (error) |
+| `completed` | `#210B2C` (primary/aubergine) |
 
 #### Event Form Component Interaction
 
@@ -459,7 +469,7 @@ export class VenuesService {
   selector: 'admin-venue-picker',
   standalone: true,
   // Search input with debounce → calls VenuesService.getVenues(query)
-  // Shows results list with: name, verified badge (cyan), city
+  // Shows results list with: name, verified badge (primary), city
   // Emits selected venue
 })
 export class VenuePickerComponent {
@@ -559,9 +569,9 @@ export class CouponsService {
 [Avatar + Logout]
 ```
 
-- Background: `dark` (`#150811`)
-- Text: `surface` (`#fff3f0`)
-- Active item: left border `4px solid #0bdef5`, text `#0bdef5`
+- Background: inverse surface (`#210B2C`)
+- Text: light surface / on-inverse-surface
+- Active item: left border `4px solid #DCBCE7` (dark-primary), text `#DCBCE7`
 - Hover: subtle `#ffffff11` overlay
 - Collapsible on mobile with hamburger icon
 

@@ -270,15 +270,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
   private paypalClientId = '';
 
   ngOnInit(): void {
-    const c = this.checkout.loadCart();
-    if (!c || c.items.length === 0) {
-      this.router.navigate(['/search']);
-      return;
-    }
-
-    if (isPlatformBrowser(this.platformId)) {
-      this.initPayPal();
-    }
+    this.router.navigate(['/checkout']);
   }
 
   ngOnDestroy(): void {
