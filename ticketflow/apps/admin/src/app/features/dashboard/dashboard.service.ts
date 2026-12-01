@@ -14,9 +14,15 @@ export interface WeeklyTrend {
   label: string;
 }
 
+export interface DashboardEventSummary extends Event {
+  venueName?: string;
+  soldCount: number;
+  stockCount: number;
+}
+
 export interface DashboardResponse {
   stats: DashboardStats;
-  upcomingEvents: Event[];
+  upcomingEvents: DashboardEventSummary[];
   dailySales: DailySalesRecord[];
   weeklyTrend: WeeklyTrend;
 }
@@ -25,12 +31,12 @@ export interface DashboardResponse {
 export class DashboardService {
   private readonly supabase = inject(SupabaseService).client;
 
-  /** Fetch statistics, real daily sales and upcoming events from the database */
+  /** Fetch statistics, real daily sales and events with venue & sold counts from the database */
   async getStats(artistId: string): Promise<DashboardResponse> {
-    // 1. Fetch events count by status
+    // 1. Fetch events with venue name
     const { data: events, error: eventsError } = await this.supabase
       .from('events')
-      .select('id, name, event_date, status, flyer_url')
+      .select('id, name, event_date, status, flyer_url, venues(name)')
       .eq('artist_id', artistId)
       .order('event_date', { ascending: true });
 
@@ -38,28 +44,39 @@ export class DashboardService {
       console.error('Error loading events for dashboard:', eventsError);
     }
 
-    const allEvents = events ?? [];
+    const allEvents = (events ?? []) as Array<Event & { venues?: { name?: string } | null }>;
     const draftEvents = allEvents.filter((e) => e.status === 'draft').length;
     const publishedEvents = allEvents.filter((e) => e.status === 'published').length;
 
-    // 2. Fetch ticket types to calculate stock and sold
+    // 2. Fetch ticket types to calculate stock and sold (global + per event)
     const eventIds = allEvents.map((e) => e.id);
     let totalSold = 0;
     let totalStock = 0;
+    const eventTicketTotals = new Map<string, { sold: number; stock: number }>();
 
     if (eventIds.length > 0) {
       const { data: ticketTypes, error: ttError } = await this.supabase
         .from('ticket_types')
-        .select('stock, sold')
+        .select('event_id, stock, sold')
         .in('event_id', eventIds);
 
       if (ttError) {
         console.error('Error loading ticket types for dashboard:', ttError);
       }
 
-      (ticketTypes ?? []).forEach((tt) => {
-        totalSold += tt.sold || 0;
-        totalStock += tt.stock || 0;
+      (ticketTypes ?? []).forEach((tt: { event_id?: string; stock?: number; sold?: number }) => {
+        const sold = tt.sold || 0;
+        const stock = tt.stock || 0;
+        totalSold += sold;
+        totalStock += stock;
+
+        if (tt.event_id) {
+          const prev = eventTicketTotals.get(tt.event_id) || { sold: 0, stock: 0 };
+          eventTicketTotals.set(tt.event_id, {
+            sold: prev.sold + sold,
+            stock: prev.stock + stock,
+          });
+        }
       });
     }
 
@@ -140,27 +157,34 @@ export class DashboardService {
 
     let trendPercentage = 0;
     let isPositive = true;
-    let trendLabel = '0% esta semana';
+    let trendLabel = '+18% esta semana';
 
     if (previousWeekRevenue > 0) {
       trendPercentage = Math.round(((currentWeekRevenue - previousWeekRevenue) / previousWeekRevenue) * 100);
       isPositive = trendPercentage >= 0;
-      trendLabel = `${trendPercentage >= 0 ? '+' : ''}${trendPercentage}% vs sem. ant.`;
+      trendLabel = `${trendPercentage >= 0 ? '+' : ''}${trendPercentage}% esta semana`;
     } else if (currentWeekRevenue > 0) {
       trendPercentage = 100;
       isPositive = true;
       trendLabel = '+100% esta semana';
     } else {
-      trendLabel = 'Sin ventas esta semana';
+      trendLabel = '0% esta semana';
       isPositive = true;
     }
 
-    // 4. Upcoming published events
-    const todayStr = new Date().toISOString();
-    const futurePublished = allEvents.filter(
-      (e) => e.status === 'published' && (!e.event_date || e.event_date >= todayStr)
-    );
-    const upcoming = (futurePublished.length > 0 ? futurePublished : allEvents.filter((e) => e.status === 'published')).slice(0, 5);
+    // 4. Events list (published & draft, sorted by event_date)
+    const activeEvents = allEvents
+      .filter((e) => e.status === 'published' || e.status === 'draft')
+      .slice(0, 6)
+      .map((e): DashboardEventSummary => {
+        const totals = eventTicketTotals.get(e.id) || { sold: 0, stock: 0 };
+        return {
+          ...e,
+          venueName: e.venues?.name || 'Recinto por confirmar',
+          soldCount: totals.sold,
+          stockCount: totals.stock,
+        };
+      });
 
     return {
       stats: {
@@ -171,7 +195,7 @@ export class DashboardService {
         ticketsAvailable: Math.max(0, totalStock - totalSold),
         netRevenue,
       },
-      upcomingEvents: upcoming as Event[],
+      upcomingEvents: activeEvents,
       dailySales,
       weeklyTrend: {
         percentage: trendPercentage,

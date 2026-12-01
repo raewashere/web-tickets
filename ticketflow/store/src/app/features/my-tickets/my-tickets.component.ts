@@ -479,7 +479,7 @@ export class MyTicketsComponent implements OnInit {
     if (raw.length > 0) {
       return raw.map((o) => {
         const item = o.order_items?.[0];
-        const tierName = item?.ticket_tiers?.name || 'Acceso General';
+        const tierName = item?.ticket_types?.name || 'Acceso General';
         const qty = o.order_items?.reduce((sum, it) => sum + (it.quantity || 1), 0) || 1;
         const eventDateStr = o.events?.event_date
           ? new Date(o.events.event_date).toLocaleDateString('es-MX', {
@@ -494,16 +494,16 @@ export class MyTicketsComponent implements OnInit {
         return {
           id: o.id,
           orderNumber: `#BC-${o.id.substring(0, 4).toUpperCase()}`,
-          eventTitle: o.events?.title || 'Los Blenders — Gira Nocturna',
+          eventTitle: o.events?.name || 'Los Blenders — Gira Nocturna',
           eventFlyer: o.events?.flyer_url || 'https://lh3.googleusercontent.com/aida/ALJJyrDicC6S0rkbPtbEHHW5LVUC_26gcu-E2qGV3Zr29TpY_NonJx3LGLqjdqZYkS3mLai8ohXogXdFDyd5C6mCKCKLqB0n75SOAPw0tcursy2r8OEzsqnST48i2at7faiE1kNBHZCnIsMH3jQ54WKJodgYgTACYA2RFHN1n8JcqtyW1xKQvlpeknzsvoW8ZFVnIAvn8WtwH7RdCbqk6tUySQXPZFVRxATETndfOE4SzUOX9xAeXIAYIpN3TA',
           eventDate: eventDateStr,
-          venueName: o.events?.venue_name || 'Foro Indie Rocks!',
-          attendeeName: o.customer_name || 'Sofía Hernández',
+          venueName: o.events?.venues?.name || 'Foro Indie Rocks!',
+          attendeeName: o.guest_name || this.auth.user()?.user_metadata?.['full_name'] || 'Sofía Hernández',
           tierName: tierName,
           ticketCount: qty,
-          totalAmountFormatted: `$${Number(o.total_amount || 56).toFixed(2)} USD`,
+          totalAmountFormatted: `$${Number(o.total || 56).toFixed(2)} USD`,
           statusLabel: o.status === 'confirmed' ? 'Confirmada' : o.status,
-          publicToken: o.public_token || o.id,
+          publicToken: o.access_token || o.id,
           canRefund: this.checkCanRefund(o),
         };
       });
@@ -554,7 +554,7 @@ export class MyTicketsComponent implements OnInit {
     if (raw.length > 0) {
       return raw.map((o) => {
         const item = o.order_items?.[0];
-        const tierName = item?.ticket_tiers?.name || 'General';
+        const tierName = item?.ticket_types?.name || 'General';
         const qty = o.order_items?.reduce((sum, it) => sum + (it.quantity || 1), 0) || 1;
         const eventDateStr = o.events?.event_date
           ? new Date(o.events.event_date).toLocaleDateString('es-MX', {
@@ -567,13 +567,13 @@ export class MyTicketsComponent implements OnInit {
         return {
           id: o.id,
           orderNumber: `#BC-${o.id.substring(0, 4).toUpperCase()}`,
-          eventTitle: o.events?.title || 'Noche de Stand Up: Sin Filtro',
+          eventTitle: o.events?.name || 'Noche de Stand Up: Sin Filtro',
           eventFlyer: o.events?.flyer_url || 'https://lh3.googleusercontent.com/aida/ALJJyrDFcAiMTroYNli5ipvWuIXVizLKscnztpgfcy_OdvgA3RmZGb1Vfy0cseUvAi06spAVySyJwP7RX5IxROTHn2QhuI1UgwxCFWQc9tTIXqnxOJNl75ybAiJHxf6zTai6BdeFaFzL0IlGqIVMVXJxyFaYXKoQKWHeA-Twicdhzmkcd-Ei4TTs4rr2sXiJxS7yWoFciZhJTOUxB3NUImnTWq_5sIcABz2NPSeSXtgni_hMxs4VbOkQVA',
           eventDate: eventDateStr,
-          venueName: o.events?.venue_name || 'Teatro Varsovia · CDMX',
+          venueName: o.events?.venues?.name || 'Teatro Varsovia · CDMX',
           tierName: tierName,
           ticketCount: qty,
-          totalAmountFormatted: `$${Number(o.total_amount || 35).toFixed(2)} USD`,
+          totalAmountFormatted: `$${Number(o.total || 35).toFixed(2)} USD`,
         };
       });
     }

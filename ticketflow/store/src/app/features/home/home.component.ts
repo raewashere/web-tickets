@@ -453,16 +453,23 @@ export class HomeComponent implements OnInit {
             ? Math.min(...be.ticket_types.map((t) => t.price))
             : 0;
 
+          const venueAddr = be.venues?.address || be.address || '';
+          const totalAvailable = (be.ticket_types || []).reduce(
+            (sum, t) => sum + Math.max(0, (t.stock || 0) - (t.sold || 0) - (t.reserved || 0)),
+            0
+          );
+          const hasTickets = Boolean(be.ticket_types && be.ticket_types.length > 0);
+
           return {
             id: be.id,
             title: be.name,
             category: cat,
-            city: (be.venues?.city?.includes('Monterrey')
+            city: (venueAddr.includes('Monterrey')
               ? 'Monterrey'
-              : be.venues?.city?.includes('Guadalajara')
+              : venueAddr.includes('Guadalajara')
               ? 'Guadalajara'
               : 'CDMX') as DisplayEvent['city'],
-            searchKeywords: `${be.name} ${be.artists?.name || ''} ${be.venues?.name || ''} ${be.venues?.city || ''}`.toLowerCase(),
+            searchKeywords: `${be.name} ${be.artists?.name || ''} ${be.venues?.name || ''} ${venueAddr}`.toLowerCase(),
             imageUrl: be.flyer_url || this.allEvents[0].imageUrl,
             imageAlt: be.name,
             badgeText: 'Disponible',
@@ -472,7 +479,7 @@ export class HomeComponent implements OnInit {
             price: minPrice > 0 ? `$${minPrice.toFixed(2)} USD` : 'Cortesía',
             venue: be.venues?.name || 'Recinto Confirmado',
             accessType: 'Acceso General',
-            isSoldOut: be.status === 'sold_out',
+            isSoldOut: (hasTickets && totalAvailable <= 0) || be.status === 'cancelled',
             link: `/events/${be.id}`,
           };
         });
@@ -517,9 +524,9 @@ export class HomeComponent implements OnInit {
   }
 
   onWaitlist(ev: DisplayEvent): void {
-    this.toast.show(
+    this.toast.info(
+      'Lista de espera',
       `¡Te has anotado a la lista de espera para "${ev.title}"! Te notificaremos si se liberan boletos.`,
-      'info',
       4000
     );
   }

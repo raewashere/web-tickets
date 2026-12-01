@@ -14,6 +14,7 @@ export interface UpsertArtistDto {
   phone_number?: string | null;
   photo_url?: string | null;
   gallery_urls?: string[] | null;
+  meta_pixel_id?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -68,6 +69,7 @@ export class ArtistsService {
         phone_number: dto.phone_number || null,
         photo_url: photoUrl || null,
         gallery_urls: galleryUrls,
+        meta_pixel_id: dto.meta_pixel_id?.trim() || null,
         created_by: userId,
         updated_by: userId,
       })
@@ -111,6 +113,7 @@ export class ArtistsService {
       email: dto.email || null,
       phone_number: dto.phone_number || null,
       gallery_urls: galleryUrls,
+      meta_pixel_id: dto.meta_pixel_id?.trim() || null,
       updated_by: userId,
     };
 

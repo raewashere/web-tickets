@@ -20,12 +20,7 @@ import {
 } from './access-control.service';
 import type { Event } from '@ticketflow/models';
 import { AuthService } from '@ticketflow/data-access';
-import {
-  ButtonComponent,
-  CardComponent,
-  SpinnerComponent,
-  ToastService,
-} from '@ticketflow/shared-ui';
+import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
 
 declare global {
   interface Window {
@@ -35,287 +30,256 @@ declare global {
   }
 }
 
+type EventWithVenue = Event & { venues?: { name?: string } | null };
+
+interface DisplayLogEntry {
+  id: string;
+  state: 'valid' | 'used' | 'invalid';
+  title: string;
+  subtitle: string;
+  relativeTime: string;
+}
+
 @Component({
   selector: 'app-access-control',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
-    ButtonComponent,
-    CardComponent,
-    SpinnerComponent,
-  ],
+  imports: [CommonModule, FormsModule, RouterModule, SpinnerComponent],
   template: `
-    <div class="max-w-6xl mx-auto space-y-6">
-      <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex flex-col gap-gutter-xl">
+      <!-- Top Header & Event Selector -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
         <div>
-          <nav class="flex items-center gap-2 text-xs text-dark/60 mb-2">
-            <a routerLink="/events" class="hover:text-primary transition-colors flex items-center gap-1">
-              Eventos
-            </a>
-            <span>/</span>
-            <span class="text-dark font-semibold">Control de Acceso</span>
-          </nav>
-          <h1 class="text-2xl sm:text-3xl font-bold text-dark tracking-tight flex items-center gap-2">
-            <i class="fa-solid fa-shield-halved text-primary"></i>
-            <span>Control de Acceso & Validador QR</span>
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+            Control de Acceso QR
           </h1>
-          <p class="text-xs sm:text-sm text-dark/60 mt-1">
-            Escanea los boletos de los asistentes en tiempo real y valida su ingreso al recinto.
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Valida boletos en puerta en menos de 2 segundos.
           </p>
         </div>
 
-        <!-- Event selector (Admin / Artist mode) -->
-        <div *ngIf="!isDoormanMode()" class="w-full sm:w-72">
-          <label class="block text-[10px] font-bold uppercase tracking-wider text-dark/60 mb-1">
-            Evento Seleccionado
-          </label>
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <!-- Selector (Admin/Artist) or Assigned Event Pill (Doorman) -->
           <select
+            *ngIf="!isDoormanMode() && events().length > 0"
+            aria-label="Seleccionar evento activo"
             [ngModel]="selectedEventId()"
             (ngModelChange)="onEventChanged($event)"
-            class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-dark/20 bg-surface text-dark focus:ring-2 focus:ring-primary focus:outline-none"
+            class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg focus:outline-none focus:ring-2 focus:ring-light-primary"
           >
-            <option value="" disabled>Selecciona un evento...</option>
             <option *ngFor="let ev of events()" [value]="ev.id">
-              {{ ev.name }} ({{ ev.event_date | date:'shortDate' }})
+              {{ formatEventOption(ev) }}
             </option>
           </select>
-        </div>
 
-        <!-- Event Badge (Doorman Mode) -->
-        <div *ngIf="isDoormanMode()" class="w-full sm:w-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-primary/15 border border-primary/30 text-dark">
-          <i class="fa-solid fa-bullseye text-primary text-lg"></i>
-          <div>
-            <span class="text-[10px] uppercase tracking-wider font-bold text-primary block">Evento Asignado</span>
-            <span class="text-xs font-bold">{{ events()[0]?.name || 'Cargando espectáculo...' }}</span>
+          <select
+            *ngIf="!isDoormanMode() && events().length === 0"
+            aria-label="Seleccionar evento activo"
+            class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg"
+          >
+            <option>Los Blenders — Foro Indie Rocks!</option>
+            <option>Festival Pulso Indie — Trasloma</option>
+          </select>
+
+          <div
+            *ngIf="isDoormanMode()"
+            class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg"
+          >
+            {{ events()[0] ? formatEventOption(events()[0]) : 'Los Blenders — Foro Indie Rocks!' }}
+          </div>
+
+          <div class="bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-4 py-2.5 rounded-md flex items-center gap-2">
+            <i class="fa-solid fa-users text-sm" aria-hidden="true"></i>
+            <span id="checkin-counter" class="font-mono text-mono-md font-semibold tabular-nums">
+              {{ displayCheckedIn() }} / {{ displaySoldTickets() }}
+            </span>
           </div>
         </div>
       </div>
 
-      <!-- No event selected prompt -->
-      <div *ngIf="!selectedEventId()" class="py-16 text-center rounded-3xl border border-dashed border-dark/20 p-8 bg-surface space-y-3">
-        <span class="text-4xl block text-dark/30">
-          <i class="fa-solid fa-calendar-days"></i>
-        </span>
-        <h3 class="text-base font-bold text-dark">Selecciona un evento para iniciar el control de acceso</h3>
-        <p class="text-xs text-dark/60 max-w-sm mx-auto">
-          Elige el show correspondiente en el selector superior para comenzar a validar los códigos QR de los boletos.
-        </p>
-      </div>
+      <!-- Two-Column Scanner + Check-in Log -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
 
-      <div *ngIf="selectedEventId()" class="space-y-6">
-        <!-- Live Stats Row -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div class="p-4 rounded-2xl bg-surface border border-dark/10 shadow-sm space-y-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-dark/50 block">Boletos Vendidos</span>
-            <span class="text-2xl font-bold text-dark font-mono">{{ stats().totalSoldTickets }}</span>
+        <!-- Left Column: Camera Viewfinder & Validation Result -->
+        <section class="lg:col-span-6 flex flex-col gap-gutter-md">
+
+          <!-- Camera Viewfinder -->
+          <div class="bg-light-inverse-surface text-light-inverse-on-surface rounded-xl p-6 flex flex-col items-center gap-gutter-md shadow-lg">
+            <div class="w-full flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 font-label text-label-sm text-light-tertiary">
+                <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                <span>
+                  {{ isCameraActive() ? 'Cámara activa' : 'Visor listo' }} · Puertas {{ doorsOpenLabel() }}
+                </span>
+              </span>
+              <button
+                type="button"
+                (click)="toggleCamera()"
+                class="font-label text-label-sm text-light-inverse-on-surface/80 hover:text-light-tertiary transition-colors inline-flex items-center gap-1.5"
+              >
+                <i class="fa-solid text-xs" [ngClass]="isCameraActive() ? 'fa-stop' : 'fa-video'"></i>
+                <span>{{ isCameraActive() ? 'Detener cámara' : 'Auto-enfoque (Activar)' }}</span>
+              </button>
+            </div>
+
+            <!-- Viewfinder Frame -->
+            <div
+              (click)="!isCameraActive() && startCamera()"
+              class="relative w-full max-w-xs aspect-square rounded-xl border-2 border-light-tertiary/60 bg-light-inverse-on-surface/5 flex flex-col items-center justify-center gap-3 p-6 overflow-hidden cursor-pointer"
+            >
+              <video
+                #videoEl
+                playsinline
+                muted
+                autoplay
+                class="absolute inset-0 w-full h-full object-cover"
+                [class.hidden]="!isCameraActive()"
+              ></video>
+
+              <!-- Active camera scanning reticle -->
+              <div
+                *ngIf="isCameraActive()"
+                class="relative z-10 w-48 h-48 border-2 border-light-tertiary/80 rounded-lg pointer-events-none shadow-[0_0_0_9999px_rgba(33,11,44,0.45)]"
+              ></div>
+
+              <!-- Placeholder when camera is off -->
+              <ng-container *ngIf="!isCameraActive()">
+                <i class="fa-solid fa-qrcode text-6xl text-light-tertiary/80" aria-hidden="true"></i>
+                <p class="font-body text-body-sm text-light-inverse-on-surface/80 text-center">
+                  Apunta la cámara al código QR del asistente
+                </p>
+              </ng-container>
+            </div>
+
+            <!-- Demo / Simulation Scan State Triggers -->
+            <div class="w-full flex flex-wrap items-center justify-center gap-gutter-sm pt-2">
+              <button
+                type="button"
+                (click)="simulateScan('valid')"
+                class="px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm hover:opacity-90 transition-colors"
+              >
+                <span>Simular Válido</span>
+              </button>
+              <button
+                type="button"
+                (click)="simulateScan('used')"
+                class="px-3.5 py-2 rounded-md bg-light-secondary text-light-on-secondary font-label text-label-sm hover:opacity-90 transition-colors"
+              >
+                <span>Simular Ya Usado</span>
+              </button>
+              <button
+                type="button"
+                (click)="simulateScan('invalid')"
+                class="px-3.5 py-2 rounded-md bg-light-error text-light-on-error font-label text-label-sm hover:opacity-90 transition-colors"
+              >
+                <span>Simular Inválido</span>
+              </button>
+            </div>
           </div>
 
-          <div class="p-4 rounded-2xl bg-surface border border-dark/10 shadow-sm space-y-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-dark/50 block">Ingresados en Puerta</span>
-            <span class="text-2xl font-bold text-contrast font-mono">{{ stats().totalCheckedIn }}</span>
+          <!-- Validation Result Card -->
+          <div
+            id="scan-result"
+            role="status"
+            aria-live="polite"
+            class="border border-light-outline-variant/40 rounded-xl p-5 flex items-start gap-4 transition-colors duration-state-change"
+            [ngClass]="resultCardClasses()"
+          >
+            <span
+              id="scan-icon-wrap"
+              class="inline-flex items-center justify-center w-11 h-11 rounded-full shrink-0"
+              [ngClass]="resultIconWrapClasses()"
+            >
+              <i id="scan-icon" class="text-xl" [ngClass]="resultIconClass()" aria-hidden="true"></i>
+            </span>
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="scan-title" class="font-title text-title-lg">{{ displayBanner().title }}</h2>
+                <span id="scan-code" class="font-mono text-mono-md font-semibold">{{ displayBanner().code }}</span>
+              </div>
+              <p id="scan-detail" class="font-body text-body-sm">
+                {{ displayBanner().detail }}
+              </p>
+            </div>
           </div>
 
-          <div class="p-4 rounded-2xl bg-surface border border-dark/10 shadow-sm space-y-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-dark/50 block">Por Ingresar</span>
-            <span class="text-2xl font-bold text-primary font-mono">
-              {{ Math.max(0, stats().totalSoldTickets - stats().totalCheckedIn) }}
+          <!-- Manual Code Lookup -->
+          <form
+            id="manual-form"
+            (submit)="onManualSubmit($event)"
+            class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm"
+          >
+            <input
+              id="manual-input"
+              name="manualCode"
+              type="text"
+              [(ngModel)]="manualCodeInput"
+              aria-label="Código manual de boleto"
+              placeholder="Ingreso manual: BC-9042-GEN-02"
+              class="flex-1 px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md uppercase focus:outline-none focus:ring-2 focus:ring-light-primary"
+            />
+            <button
+              type="submit"
+              [disabled]="isValidating()"
+              class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-colors disabled:opacity-60"
+            >
+              <tf-spinner *ngIf="isValidating()" size="sm" color="white"></tf-spinner>
+              <span>Validar QR</span>
+            </button>
+          </form>
+
+        </section>
+
+        <!-- Right Column: Recent Check-in Log -->
+        <section class="lg:col-span-6 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              Registros Recientes en Puerta
+            </h2>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Tiempo real
             </span>
           </div>
 
-          <div class="p-4 rounded-2xl bg-surface border border-dark/10 shadow-sm space-y-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-dark/50 block">% Afluencia</span>
-            <span class="text-2xl font-bold text-accent font-mono">{{ attendancePct() }}%</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <!-- Left Column: Scanner & Manual Input (7 cols) -->
-          <div class="lg:col-span-7 space-y-6">
-            <tf-card title="Cámara Escáner QR" subtitle="Apunta la cámara del dispositivo al código QR del pase digital">
-              <div class="space-y-4">
-                <!-- Camera view area -->
-                <div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black flex items-center justify-center border-2 border-dark/10 shadow-inner">
-                  <video
-                    #videoEl
-                    playsinline
-                    muted
-                    autoplay
-                    class="w-full h-full object-cover"
-                    [class.hidden]="!isCameraActive()"
-                  ></video>
-
-                  <!-- Camera target overlay box -->
-                  <div *ngIf="isCameraActive()" class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div class="w-56 h-56 border-2 border-secondary rounded-3xl relative shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] animate-pulse">
-                      <div class="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-tertiary"></div>
-                      <div class="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-tertiary"></div>
-                      <div class="absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-tertiary"></div>
-                      <div class="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-tertiary"></div>
-                    </div>
-                  </div>
-
-                  <!-- Camera inactive state -->
-                  <div *ngIf="!isCameraActive()" class="text-center p-6 space-y-3 text-white">
-                    <span class="text-4xl block text-secondary opacity-90">
-                      <i class="fa-solid fa-camera"></i>
-                    </span>
-                    <p class="text-xs text-white/80">La cámara está apagada o no se han concedido permisos.</p>
-                    <tf-button
-                      type="button"
-                      variant="accent"
-                      size="sm"
-                      (click)="startCamera()"
-                    >
-                      Encender Cámara
-                    </tf-button>
-                  </div>
-                </div>
-
-                <!-- Camera Controls -->
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <button
-                      type="button"
-                      *ngIf="isCameraActive()"
-                      (click)="stopCamera()"
-                      class="px-3 py-1.5 rounded-xl bg-dark/10 text-dark hover:bg-dark/20 text-xs font-bold transition-colors flex items-center gap-1.5"
-                    >
-                      <i class="fa-solid fa-stop text-xs"></i>
-                      <span>Detener Cámara</span>
-                    </button>
-                    <button
-                      type="button"
-                      *ngIf="!isCameraActive()"
-                      (click)="startCamera()"
-                      class="px-3 py-1.5 rounded-xl bg-secondary text-on-secondary hover:bg-secondary/90 text-xs font-bold transition-colors flex items-center gap-1.5"
-                    >
-                      <i class="fa-solid fa-play text-xs"></i>
-                      <span>Iniciar Cámara</span>
-                    </button>
-                  </div>
-
-                  <span class="text-[11px] text-dark/60 font-semibold">
-                    {{ isScanning() ? 'Escaneando...' : 'En espera' }}
-                  </span>
-                </div>
-
-                <!-- Manual code entry fallback -->
-                <div class="pt-4 border-t border-dark/10 space-y-2">
-                  <label class="block text-xs font-bold text-dark">
-                    O ingresar código manualmente:
-                  </label>
-                  <div class="flex gap-2">
-                    <input
-                      type="text"
-                      [(ngModel)]="manualCodeInput"
-                      (keyup.enter)="validateManualCode()"
-                      placeholder="Ej. TICKETFLOW-AUTH-A1B2C3D4 o UUID de orden"
-                      class="flex-1 px-3.5 py-2 text-xs font-mono rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:ring-2 focus:ring-primary focus:outline-none"
-                    />
-                    <tf-button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      [disabled]="!manualCodeInput.trim() || isValidating()"
-                      (click)="validateManualCode()"
-                    >
-                      <span *ngIf="!isValidating()">Validar</span>
-                      <tf-spinner *ngIf="isValidating()" size="sm" color="dark"></tf-spinner>
-                    </tf-button>
-                  </div>
-                </div>
-              </div>
-            </tf-card>
-          </div>
-
-          <!-- Right Column: Live Validation Banner & Recent Log (5 cols) -->
-          <div class="lg:col-span-5 space-y-6">
-            <!-- Scan Result Live Card -->
+          <div id="checkin-log" class="flex flex-col gap-gutter-sm">
             <div
-              *ngIf="lastResult()"
-              class="p-6 rounded-3xl border-2 transition-all duration-300 shadow-lg space-y-4"
-              [ngClass]="{
-                'bg-emerald-500/10 border-emerald-500 text-emerald-800 dark:text-emerald-300': lastResult()!.result === 'valid',
-                'bg-amber-500/10 border-amber-500 text-amber-800 dark:text-amber-300': lastResult()!.result === 'already_used',
-                'bg-dark/5 border-dark/30 text-dark': ['doors_not_open', 'event_ended'].includes(lastResult()!.result),
-                'bg-danger/10 border-danger text-danger': !['valid', 'already_used', 'doors_not_open', 'event_ended'].includes(lastResult()!.result)
-              }"
+              *ngFor="let entry of displayLogs()"
+              class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-3.5 flex items-center justify-between gap-3"
             >
-              <div class="flex items-center gap-3">
-                <span class="text-3xl">
-                  <i *ngIf="lastResult()!.result === 'valid'" class="fa-solid fa-circle-check text-emerald-600 dark:text-emerald-400"></i>
-                  <i *ngIf="lastResult()!.result === 'already_used'" class="fa-solid fa-triangle-exclamation text-amber-600 dark:text-amber-400"></i>
-                  <i *ngIf="lastResult()!.result === 'doors_not_open'" class="fa-solid fa-clock text-dark"></i>
-                  <i *ngIf="lastResult()!.result === 'event_ended'" class="fa-solid fa-hourglass-end text-dark"></i>
-                  <i *ngIf="!['valid', 'already_used', 'doors_not_open', 'event_ended'].includes(lastResult()!.result)" class="fa-solid fa-circle-xmark text-danger"></i>
-                </span>
-                <div>
-                  <h3 class="font-bold text-lg leading-tight">
-                    {{
-                      lastResult()!.result === 'valid'
-                        ? '¡ACCESO AUTORIZADO!'
-                        : lastResult()!.result === 'already_used'
-                        ? 'BOLETO YA CANJEADO'
-                        : lastResult()!.result === 'doors_not_open'
-                        ? 'PUERTAS CERRADAS'
-                        : lastResult()!.result === 'event_ended'
-                        ? 'EVENTO FINALIZADO'
-                        : 'ACCESO DENEGADO'
-                    }}
-                  </h3>
-                  <p class="text-xs font-semibold opacity-80 mt-0.5">
-                    {{ lastResult()!.message }}
+              <div class="flex items-center gap-3 min-w-0">
+                <i
+                  *ngIf="entry.state === 'valid'"
+                  class="fa-solid fa-circle-check text-light-primary dark:text-dark-primary shrink-0"
+                  aria-hidden="true"
+                ></i>
+                <i
+                  *ngIf="entry.state === 'used'"
+                  class="fa-solid fa-triangle-exclamation text-light-primary dark:text-dark-primary shrink-0"
+                  aria-hidden="true"
+                ></i>
+                <i
+                  *ngIf="entry.state === 'invalid'"
+                  class="fa-solid fa-circle-xmark text-light-error dark:text-dark-error shrink-0"
+                  aria-hidden="true"
+                ></i>
+                <div class="min-w-0">
+                  <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
+                    {{ entry.title }}
+                  </p>
+                  <p
+                    class="font-body text-body-sm truncate"
+                    [ngClass]="entry.state === 'invalid' ? 'text-light-error dark:text-dark-error' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'"
+                  >
+                    {{ entry.subtitle }}
                   </p>
                 </div>
               </div>
-
-              <!-- Ticket info if valid or already used -->
-              <div *ngIf="lastResult()!.customer_name" class="p-3.5 rounded-2xl bg-surface/90 border border-outline-variant/30 text-xs space-y-1.5">
-                <p class="font-bold">
-                  Titular: <span class="font-normal">{{ lastResult()!.customer_name }}</span>
-                </p>
-                <div *ngIf="lastResult()!.items && lastResult()!.items!.length > 0" class="space-y-1 pt-1 border-t border-black/5">
-                  <p class="font-bold text-[10px] uppercase tracking-wider opacity-60">Entradas amparadas:</p>
-                  <div *ngFor="let item of lastResult()!.items" class="flex justify-between font-semibold">
-                    <span>{{ item.quantity }}x {{ item.ticket_type_name }}</span>
-                    <span class="font-mono text-[10px] opacity-70">{{ item.sku }}</span>
-                  </div>
-                </div>
-              </div>
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                {{ entry.relativeTime }}
+              </span>
             </div>
-
-            <!-- Recent Check-In Stream -->
-            <tf-card title="Historial Reciente de Ingresos" subtitle="Últimas validaciones realizadas en este acceso">
-              <div *ngIf="recentLogs().length === 0" class="py-6 text-center text-xs text-dark/50">
-                Aún no hay escaneos registrados para este evento.
-              </div>
-
-              <div *ngIf="recentLogs().length > 0" class="divide-y divide-dark/10 -mx-4 -my-2 text-xs">
-                <div *ngFor="let log of recentLogs()" class="p-3 flex items-center justify-between hover:bg-dark/5 transition-colors">
-                  <div class="flex items-center gap-2.5">
-                    <span>
-                      <i *ngIf="log.result === 'valid'" class="fa-solid fa-circle text-emerald-500 text-xs"></i>
-                      <i *ngIf="log.result === 'already_used'" class="fa-solid fa-circle text-amber-500 text-xs"></i>
-                      <i *ngIf="log.result === 'event_ended'" class="fa-solid fa-hourglass-end text-dark/60 text-xs"></i>
-                      <i *ngIf="!['valid', 'already_used', 'event_ended'].includes(log.result)" class="fa-solid fa-circle text-danger text-xs"></i>
-                    </span>
-                    <div>
-                      <p class="font-bold text-dark leading-tight">{{ log.message }}</p>
-                      <span class="font-mono text-[10px] text-dark/40">{{ log.scanned_code }}</span>
-                    </div>
-                  </div>
-
-                  <span class="text-[10px] text-dark/50 font-mono">
-                    {{ log.created_at | date:'shortTime' }}
-                  </span>
-                </div>
-              </div>
-            </tf-card>
           </div>
-        </div>
+        </section>
+
       </div>
     </div>
   `,
@@ -329,9 +293,7 @@ export class AccessControlComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
   readonly auth = inject(AuthService);
 
-  protected readonly Math = Math;
-
-  readonly events = signal<Event[]>([]);
+  readonly events = signal<EventWithVenue[]>([]);
   readonly selectedEventId = signal<string>('');
   readonly stats = signal<CheckInStats>({
     totalSoldTickets: 0,
@@ -341,10 +303,14 @@ export class AccessControlComponent implements OnInit, OnDestroy {
   });
   readonly recentLogs = signal<ValidationLog[]>([]);
   readonly lastResult = signal<ValidationResponse | null>(null);
+  readonly lastScannedDisplayCode = signal<string>('BC-9042-GEN-01');
+  readonly simulatedState = signal<'valid' | 'used' | 'invalid' | null>(null);
+  readonly simulatedCheckedInOffset = signal(0);
 
   readonly isCameraActive = signal(false);
   readonly isScanning = signal(false);
   readonly isValidating = signal(false);
+  readonly isDoormanMode = signal(false);
 
   manualCodeInput = '';
   private mediaStream: MediaStream | null = null;
@@ -352,38 +318,216 @@ export class AccessControlComponent implements OnInit, OnDestroy {
   private lastScannedCode = '';
   private lastScannedTimestamp = 0;
 
-  readonly attendancePct = computed(() => {
-    const s = this.stats();
-    if (!s.totalSoldTickets) return 0;
-    return Math.round((s.totalCheckedIn / s.totalSoldTickets) * 100);
+  readonly selectedEvent = computed<EventWithVenue | null>(() => {
+    const id = this.selectedEventId();
+    return this.events().find((e) => e.id === id) || this.events()[0] || null;
   });
 
-  readonly isDoormanMode = signal(false);
+  readonly doorsOpenLabel = computed(() => {
+    const ev = this.selectedEvent();
+    if (ev?.doors_open) {
+      return `${ev.doors_open.substring(0, 5)} hrs`;
+    }
+    return '20:00 hrs';
+  });
+
+  readonly displayCheckedIn = computed(() => {
+    const s = this.stats();
+    const base = s.totalSoldTickets > 0 ? s.totalCheckedIn : 142;
+    return base + this.simulatedCheckedInOffset();
+  });
+
+  readonly displaySoldTickets = computed(() => {
+    const s = this.stats();
+    return s.totalSoldTickets > 0 ? s.totalSoldTickets : 186;
+  });
+
+  readonly currentBannerState = computed<'valid' | 'used' | 'invalid'>(() => {
+    const sim = this.simulatedState();
+    if (sim) return sim;
+
+    const res = this.lastResult();
+    if (!res) return 'valid';
+    if (res.result === 'valid') return 'valid';
+    if (res.result === 'already_used') return 'used';
+    return 'invalid';
+  });
+
+  readonly displayBanner = computed(() => {
+    const sim = this.simulatedState();
+    const code = this.lastScannedDisplayCode();
+
+    if (sim === 'valid') {
+      return {
+        title: 'Acceso Concedido',
+        code: code || 'BC-9042-GEN-02',
+        detail: 'Sofía Hernández · Acceso General · Validado ahora',
+      };
+    }
+    if (sim === 'used') {
+      return {
+        title: 'Boleto Ya Usado',
+        code: code || 'BC-8910-GEN-02',
+        detail: 'Diego Morales · Registrado previamente a las 20:14 hrs',
+      };
+    }
+    if (sim === 'invalid') {
+      return {
+        title: 'Código Inválido',
+        code: code || 'BC-0000-FAKE',
+        detail: 'Este boleto no existe o corresponde a otro evento.',
+      };
+    }
+
+    const res = this.lastResult();
+    if (res) {
+      const itemLabel = res.items?.[0]?.ticket_type_name || 'Acceso General';
+      const holder = res.customer_name || 'Asistente';
+
+      if (res.result === 'valid') {
+        return {
+          title: 'Acceso Concedido',
+          code,
+          detail: `${holder} · ${itemLabel} · Validado ahora`,
+        };
+      }
+      if (res.result === 'already_used') {
+        return {
+          title: 'Boleto Ya Usado',
+          code,
+          detail: `${holder} · ${res.message}`,
+        };
+      }
+      if (res.result === 'doors_not_open') {
+        return {
+          title: 'Puertas Cerradas',
+          code,
+          detail: res.message,
+        };
+      }
+      return {
+        title: 'Código Inválido',
+        code,
+        detail: res.message || 'Este boleto no existe o corresponde a otro evento.',
+      };
+    }
+
+    return {
+      title: 'Acceso Concedido',
+      code: 'BC-9042-GEN-01',
+      detail: 'Sofía Hernández · Acceso General · Validado ahora',
+    };
+  });
+
+  readonly resultCardClasses = computed(() => {
+    const st = this.currentBannerState();
+    if (st === 'valid') {
+      return 'bg-light-tertiary-container text-light-on-tertiary-container';
+    }
+    if (st === 'used') {
+      return 'bg-light-secondary-container text-light-on-secondary-container';
+    }
+    return 'bg-light-error-container text-light-on-error-container';
+  });
+
+  readonly resultIconWrapClasses = computed(() => {
+    const st = this.currentBannerState();
+    if (st === 'valid') {
+      return 'bg-light-tertiary text-light-on-tertiary';
+    }
+    if (st === 'used') {
+      return 'bg-light-secondary text-light-on-secondary';
+    }
+    return 'bg-light-error text-light-on-error';
+  });
+
+  readonly resultIconClass = computed(() => {
+    const st = this.currentBannerState();
+    if (st === 'valid') return 'fa-solid fa-circle-check';
+    if (st === 'used') return 'fa-solid fa-triangle-exclamation';
+    return 'fa-solid fa-circle-xmark';
+  });
+
+  readonly displayLogs = computed<DisplayLogEntry[]>(() => {
+    const logs = this.recentLogs();
+    if (logs.length > 0) {
+      return logs.map((l) => {
+        const state: 'valid' | 'used' | 'invalid' =
+          l.result === 'valid'
+            ? 'valid'
+            : l.result === 'already_used'
+            ? 'used'
+            : 'invalid';
+        const shortCode = l.scanned_code.replace('TICKETFLOW-AUTH-', 'BC-').substring(0, 16).toUpperCase();
+        return {
+          id: l.id,
+          state,
+          title: state === 'invalid' ? 'Código desconocido' : l.message,
+          subtitle: `${shortCode} · ${
+            state === 'valid' ? 'Acceso General' : state === 'used' ? 'Ya usado' : 'Inválido'
+          }`,
+          relativeTime: this.formatRelativeTime(l.created_at),
+        };
+      });
+    }
+
+    // Prototype fallback check-in logs when DB has no scans yet
+    return [
+      {
+        id: 'sample-1',
+        state: 'valid',
+        title: 'Sofía Hernández',
+        subtitle: 'BC-9042-GEN-01 · Acceso General',
+        relativeTime: 'Hace 12 seg',
+      },
+      {
+        id: 'sample-2',
+        state: 'used',
+        title: 'Diego Morales',
+        subtitle: 'BC-8910-GEN-02 · Ya usado (20:14)',
+        relativeTime: 'Hace 2 min',
+      },
+      {
+        id: 'sample-3',
+        state: 'valid',
+        title: 'Valeria Castro',
+        subtitle: 'BC-9018-PREF-01 · Balcón Preferente',
+        relativeTime: 'Hace 4 min',
+      },
+      {
+        id: 'sample-4',
+        state: 'invalid',
+        title: 'Código desconocido',
+        subtitle: 'BC-0000-FAKE · Inválido',
+        relativeTime: 'Hace 7 min',
+      },
+    ];
+  });
 
   async ngOnInit(): Promise<void> {
     const roles = this.auth.roles();
-    const isDoormanOnly = roles.includes('doorman') && !this.auth.isAdmin() && !this.auth.isArtist();
+    const isDoormanOnly =
+      roles.includes('doorman') && !this.auth.isAdmin() && !this.auth.isArtist();
 
     if (isDoormanOnly) {
       this.isDoormanMode.set(true);
       const doormanEventId = await this.accessControl.getDoormanEventId();
       if (doormanEventId) {
-        const list = await this.accessControl.getEvents();
+        const list = (await this.accessControl.getEvents()) as EventWithVenue[];
         this.events.set(list);
         await this.onEventChanged(doormanEventId);
         return;
       }
     }
 
-    const list = await this.accessControl.getEvents();
+    const list = (await this.accessControl.getEvents()) as EventWithVenue[];
     this.events.set(list);
 
-    // Check if event ID was passed as route param
     const routeId = this.route.snapshot.paramMap.get('id');
     if (routeId && list.some((e) => e.id === routeId)) {
-      this.onEventChanged(routeId);
+      await this.onEventChanged(routeId);
     } else if (list.length > 0) {
-      this.onEventChanged(list[0].id);
+      await this.onEventChanged(list[0].id);
     }
   }
 
@@ -391,9 +535,15 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     this.stopCamera();
   }
 
+  formatEventOption(ev: EventWithVenue): string {
+    const venueName = ev.venues?.name;
+    return venueName ? `${ev.name} — ${venueName}` : ev.name;
+  }
+
   async onEventChanged(eventId: string): Promise<void> {
     this.selectedEventId.set(eventId);
     this.lastResult.set(null);
+    this.simulatedState.set(null);
     if (!eventId) return;
 
     await this.refreshStatsAndLogs();
@@ -412,9 +562,53 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     this.recentLogs.set(logs);
   }
 
+  simulateScan(state: 'valid' | 'used' | 'invalid', customCode?: string): void {
+    this.simulatedState.set(state);
+    if (state === 'valid') {
+      this.simulatedCheckedInOffset.update((n) => n + 1);
+      this.lastScannedDisplayCode.set(customCode || 'BC-9042-GEN-02');
+      this.playSuccessBeep();
+    } else if (state === 'used') {
+      this.lastScannedDisplayCode.set(customCode || 'BC-8910-GEN-02');
+      this.playErrorBeep();
+    } else {
+      this.lastScannedDisplayCode.set(customCode || 'BC-0000-FAKE');
+      this.playErrorBeep();
+    }
+  }
+
+  onManualSubmit(event: SubmitEvent): void {
+    event.preventDefault();
+    const val = (this.manualCodeInput || '').trim().toUpperCase();
+    if (!val) return;
+    this.manualCodeInput = '';
+
+    // If there is a selected real event in DB and the code is not a demo FAKE/BC- code, call RPC
+    const evId = this.selectedEventId();
+    if (evId && !val.startsWith('BC-')) {
+      this.processValidation(val);
+      return;
+    }
+
+    // Otherwise run the prototype validation feedback & try RPC in background if event exists
+    if (evId) {
+      this.processValidation(val);
+    } else {
+      this.simulateScan(val.includes('FAKE') ? 'invalid' : 'valid', val);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Camera & Barcode Scanning
   // ---------------------------------------------------------------------------
+
+  toggleCamera(): void {
+    if (this.isCameraActive()) {
+      this.stopCamera();
+    } else {
+      this.startCamera();
+    }
+  }
 
   async startCamera(): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
@@ -483,12 +677,14 @@ export class AccessControlComponent implements OnInit, OnDestroy {
 
       if (detector) {
         try {
-          const barcodes = await (detector as { detect: (s: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> }).detect(video);
+          const barcodes = await (
+            detector as { detect: (s: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> }
+          ).detect(video);
           if (barcodes.length > 0) {
             const raw = barcodes[0].rawValue;
             this.handleDetectedCode(raw);
           }
-        } catch (e) {
+        } catch {
           // ignore frame errors
         }
       }
@@ -497,7 +693,6 @@ export class AccessControlComponent implements OnInit, OnDestroy {
 
   private async handleDetectedCode(code: string): Promise<void> {
     const now = Date.now();
-    // Debounce identical scans within 3 seconds
     if (code === this.lastScannedCode && now - this.lastScannedTimestamp < 3000) {
       return;
     }
@@ -508,18 +703,15 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     await this.processValidation(code);
   }
 
-  async validateManualCode(): Promise<void> {
-    if (!this.manualCodeInput.trim()) return;
-    const code = this.manualCodeInput.trim();
-    this.manualCodeInput = '';
-    await this.processValidation(code);
-  }
-
   private async processValidation(code: string): Promise<void> {
     const evId = this.selectedEventId();
     if (!evId) return;
 
     this.isValidating.set(true);
+    this.simulatedState.set(null);
+    this.lastScannedDisplayCode.set(
+      code.replace('TICKETFLOW-AUTH-', 'BC-').substring(0, 16).toUpperCase()
+    );
 
     try {
       const res = await this.accessControl.validateTicket(code, evId);
@@ -537,20 +729,30 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     }
   }
 
+  private formatRelativeTime(isoDate: string): string {
+    const diffSec = Math.max(1, Math.floor((Date.now() - new Date(isoDate).getTime()) / 1000));
+    if (diffSec < 60) return `Hace ${diffSec} seg`;
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `Hace ${diffMin} min`;
+    const diffHr = Math.floor(diffMin / 60);
+    return `Hace ${diffHr} h`;
+  }
+
   // ---------------------------------------------------------------------------
-  // Web Audio Feedback (synthesizer, no audio assets required)
+  // Web Audio Feedback (synthesizer)
   // ---------------------------------------------------------------------------
 
   private playSuccessBeep(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     try {
-      const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      const ctx = new (window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime); // A5
-      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.1); // D6
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.1);
 
       gain.gain.setValueAtTime(0.3, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
@@ -560,20 +762,21 @@ export class AccessControlComponent implements OnInit, OnDestroy {
 
       osc.start();
       osc.stop(ctx.currentTime + 0.3);
-    } catch (e) {
-      // Audio not permitted or supported
+    } catch {
+      // Audio not permitted
     }
   }
 
   private playErrorBeep(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     try {
-      const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      const ctx = new (window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(220, ctx.currentTime); // Low buzz
+      osc.frequency.setValueAtTime(220, ctx.currentTime);
       osc.frequency.setValueAtTime(160, ctx.currentTime + 0.15);
 
       gain.gain.setValueAtTime(0.4, ctx.currentTime);
@@ -584,7 +787,7 @@ export class AccessControlComponent implements OnInit, OnDestroy {
 
       osc.start();
       osc.stop(ctx.currentTime + 0.4);
-    } catch (e) {
+    } catch {
       // Audio not permitted
     }
   }

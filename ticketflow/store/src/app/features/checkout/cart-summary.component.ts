@@ -11,7 +11,7 @@ import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CheckoutService } from './checkout.service';
 import { AuthService } from '@ticketflow/data-access';
-import { ToastService, SpinnerComponent, ThemeService } from '@ticketflow/shared-ui';
+import { ToastService, ThemeService } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'store-cart-summary',
@@ -20,7 +20,6 @@ import { ToastService, SpinnerComponent, ThemeService } from '@ticketflow/shared
     CommonModule,
     RouterModule,
     FormsModule,
-    SpinnerComponent,
   ],
   template: `
     <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-gutter-lg">
@@ -461,7 +460,7 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
         this.appliedCouponCode.set('BLENDERS10');
         this.couponIsSuccess.set(true);
         this.couponFeedback.set('Cupón BLENDERS10 aplicado (-10%).');
-        this.toast.show('¡Cupón BLENDERS10 aplicado (-10%)!', 'success', 3000);
+        this.toast.success('¡Cupón BLENDERS10 aplicado (-10%)!');
       } else {
         // Try server coupon validation
         const res = await this.checkout.applyCoupon(code);
@@ -471,7 +470,7 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
           this.appliedCouponCode.set(code);
           this.couponIsSuccess.set(true);
           this.couponFeedback.set(`Cupón ${code} aplicado.`);
-          this.toast.show(`¡Cupón ${code} aplicado exitosamente!`, 'success', 3000);
+          this.toast.success(`¡Cupón ${code} aplicado exitosamente!`);
         } else {
           this.discountAmount.set(0);
           this.appliedCouponCode.set(null);
@@ -509,9 +508,9 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
       this.isProcessingPayment.set(false);
       this.confirmedOrderId.set('#BC-' + Math.floor(1000 + Math.random() * 9000));
       this.paymentConfirmed.set(true);
-      this.toast.show(
-        `¡Pago procesado con éxito! Se enviaron tus ${this.totalTicketsCount()} boletos QR a ${this.buyerEmail}`,
-        'success',
+      this.toast.success(
+        '¡Pago procesado con éxito!',
+        `Se enviaron tus ${this.totalTicketsCount()} boletos QR a ${this.buyerEmail}`,
         5000
       );
     }, 1200);
@@ -519,6 +518,6 @@ export class CartSummaryComponent implements OnInit, OnDestroy {
 
   private onTimerExpired(): void {
     if (this.timerInterval) clearInterval(this.timerInterval);
-    this.toast.show('Tu tiempo de reserva ha finalizado. Los boletos se liberaron.', 'error', 4000);
+    this.toast.error('Reserva expirada', 'Tu tiempo de reserva ha finalizado. Los boletos se liberaron.', 4000);
   }
 }

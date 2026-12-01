@@ -489,7 +489,7 @@ export class EventDetailComponent implements OnInit {
           data.name,
           data.description || this.eventDescription,
           data.flyer_url || this.flyerUrl,
-          data.event_date,
+          data.event_date || '2026-12-12T20:00:00Z',
           data.venues?.name || this.venueText,
           this.venueAddress,
           data.artists?.name || this.artistName,
@@ -643,9 +643,9 @@ export class EventDetailComponent implements OnInit {
     if (typeof window === 'undefined') return;
     try {
       await navigator.clipboard.writeText(window.location.href);
-      this.toast.show('Enlace copiado al portapapeles', 'info', 2500);
+      this.toast.info('Enlace copiado al portapapeles', undefined, 2500);
     } catch {
-      this.toast.show('No se pudo copiar el enlace', 'error', 2500);
+      this.toast.error('No se pudo copiar el enlace', undefined, 2500);
     }
   }
 
@@ -725,7 +725,11 @@ export class EventDetailComponent implements OnInit {
         currency: 'USD',
       });
 
-      this.toast.show(`¡${numItems} boleto(s) reservados temporalmente por 15 minutos!`, 'success', 3500);
+      this.toast.success(
+        'Boletos reservados',
+        `¡${numItems} boleto(s) reservados temporalmente por 15 minutos!`,
+        3500
+      );
       this.router.navigate(['/checkout']);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al reservar boletos.';

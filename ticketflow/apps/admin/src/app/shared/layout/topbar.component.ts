@@ -1,85 +1,117 @@
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
-import { AuthService } from '@ticketflow/data-access';
-import { ThemeService } from '@ticketflow/shared-ui';
+import { Router, RouterModule, NavigationEnd } from '@angular/router';
+import { filter } from 'rxjs';
 
 @Component({
   selector: 'app-topbar',
   standalone: true,
   imports: [CommonModule, RouterModule],
   template: `
-    <header class="sticky top-0 z-30 flex items-center justify-between h-16 px-4 lg:px-8 bg-surface border-b border-outline-variant/30 shadow-xs text-on-surface">
-      <div class="flex items-center gap-3">
-        <!-- Hamburger button (mobile) -->
+    <header class="lg:hidden sticky top-0 z-40 bg-light-inverse-surface text-light-inverse-on-surface px-4 h-16 flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant/20">
+      <div class="flex items-center gap-2.5">
         <button
+          id="sidebar-open"
           type="button"
-          class="p-2 -ml-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-variant/40 lg:hidden"
-          (click)="toggleSidebar.emit()"
           aria-label="Abrir menú"
+          (click)="toggleSidebar.emit()"
+          class="w-10 h-10 rounded-md flex items-center justify-center hover:bg-light-inverse-on-surface/10 transition-colors"
         >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
-
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <h2 class="text-base font-semibold text-on-surface tracking-tight">Portal de Artista</h2>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right controls -->
-      <div class="flex items-center gap-4">
-        <button
-          type="button"
-          (click)="themeService.toggleTheme()"
-          class="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-variant/40 transition-colors border border-outline-variant/30 flex items-center justify-center"
-          [title]="themeService.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-          [attr.aria-label]="themeService.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-        >
-          <i class="fa-solid text-sm" [ngClass]="themeService.isDark() ? 'fa-sun text-amber-400' : 'fa-moon text-slate-600'"></i>
-        </button>
-
-        <a
-          routerLink="/artist/profile"
-          class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-surface-variant/40 transition-colors border border-outline-variant/30 text-on-surface"
-        >
-          <div class="relative w-7 h-7 flex-shrink-0">
-            <img
-              *ngIf="auth.avatarUrl()"
-              [src]="auth.avatarUrl()!"
-              [alt]="auth.user()?.email || 'Avatar'"
-              class="w-7 h-7 rounded-full object-cover ring-1 ring-primary/40 shadow-xs"
-            />
-            <div
-              *ngIf="!auth.avatarUrl()"
-              class="w-7 h-7 rounded-full bg-primary text-on-primary font-bold text-xs flex items-center justify-center"
-            >
-              {{ userInitial }}
-            </div>
-          </div>
-          <span class="text-xs font-medium text-on-surface hidden sm:inline truncate max-w-[140px]">
-            {{ auth.user()?.user_metadata?.['full_name'] || auth.user()?.email || 'Mi Perfil' }}
-          </span>
+        <a routerLink="/dashboard" class="font-headline text-title-lg text-light-inverse-on-surface">
+          Boleto<span class="text-light-tertiary">Coqueto</span>
         </a>
       </div>
+
+      <span
+        *ngIf="routeMode() === 'access-control'"
+        class="inline-flex items-center gap-1.5 bg-light-tertiary-container text-light-on-tertiary-container px-3 py-1 rounded-full font-label text-label-sm"
+      >
+        <i class="fa-solid fa-door-open text-xs" aria-hidden="true"></i>
+        <span>Puerta abierta</span>
+      </span>
+
+      <button
+        *ngIf="routeMode() === 'event-form'"
+        type="button"
+        (click)="triggerActionBtn('publish-event-btn')"
+        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
+      >
+        <span>Publicar</span>
+      </button>
+
+      <button
+        *ngIf="routeMode() === 'finances'"
+        type="button"
+        (click)="triggerActionBtn('request-payout-btn')"
+        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
+      >
+        <span>Solicitar Pago</span>
+      </button>
+
+      <a
+        *ngIf="routeMode() === 'venues'"
+        routerLink="/venues/new"
+        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
+      >
+        <span>Nuevo Recinto</span>
+      </a>
+
+      <button
+        *ngIf="routeMode() === 'artist-profile'"
+        type="button"
+        (click)="triggerActionBtn('save-profile-btn')"
+        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
+      >
+        <span>Guardar</span>
+      </button>
+
+      <a
+        *ngIf="routeMode() === 'default'"
+        routerLink="/events/new"
+        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
+      >
+        <span>Crear Evento</span>
+      </a>
     </header>
   `,
 })
 export class TopbarComponent {
-  readonly auth = inject(AuthService);
-  readonly themeService = inject(ThemeService);
-
+  private readonly router = inject(Router);
   @Output() toggleSidebar = new EventEmitter<void>();
 
-  get userInitial(): string {
-    const name =
-      this.auth.user()?.user_metadata?.['full_name'] ||
-      this.auth.user()?.email ||
-      'A';
-    return name.charAt(0).toUpperCase();
+  readonly routeMode = signal<
+    'default' | 'access-control' | 'event-form' | 'finances' | 'venues' | 'artist-profile'
+  >('default');
+
+  constructor() {
+    this.updateRouteState(this.router.url);
+    this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe((e) => this.updateRouteState(e.urlAfterRedirects));
+  }
+
+  private updateRouteState(url: string): void {
+    if (url.includes('access-control')) {
+      this.routeMode.set('access-control');
+    } else if (url.includes('/events/new') || /\/events\/[^/]+\/edit/.test(url)) {
+      this.routeMode.set('event-form');
+    } else if (url.includes('/finances')) {
+      this.routeMode.set('finances');
+    } else if (url.includes('/venues')) {
+      this.routeMode.set('venues');
+    } else if (url.includes('/artist/profile')) {
+      this.routeMode.set('artist-profile');
+    } else {
+      this.routeMode.set('default');
+    }
+  }
+
+  triggerActionBtn(id: string): void {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.click();
+    }
   }
 }

@@ -73,7 +73,7 @@ export type StoreEventItem = EventWithRelations & {
           <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
             <i class="fa-solid fa-location-dot mr-1.5 text-light-outline dark:text-dark-outline"></i>
             <span>{{ event.venues?.name || 'Recinto por confirmar' }}</span>
-            <span *ngIf="event.venues?.city"> · {{ event.venues?.city }}</span>
+            <span *ngIf="event.venues?.address"> · {{ event.venues?.address }}</span>
           </p>
         </div>
       </div>

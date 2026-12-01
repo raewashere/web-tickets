@@ -1,8 +1,10 @@
-import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '@ticketflow/data-access';
-import { BrandLogoComponent } from '@ticketflow/shared-ui';
+import { ThemeService } from '@ticketflow/shared-ui';
+import { ArtistsService } from '../../features/artists/artists.service';
+import type { ArtistWithType } from '@ticketflow/models';
 
 interface NavItem {
   label: string;
@@ -14,7 +16,7 @@ interface NavItem {
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [CommonModule, RouterModule, BrandLogoComponent],
+  imports: [CommonModule, RouterModule],
   template: `
     <!-- Mobile Backdrop -->
     <div
@@ -23,94 +25,144 @@ interface NavItem {
       (click)="closeSidebar.emit()"
     ></div>
 
-    <!-- Sidebar Container -->
+    <!-- Fixed Desktop Sidebar (256px) / Mobile Drawer -->
     <aside
-      class="fixed top-0 bottom-0 left-0 z-50 flex flex-col w-64 bg-inverse-surface text-inverse-on-surface transition-transform duration-300 ease-in-out lg:translate-x-0 border-r border-outline-variant/20"
+      id="admin-sidebar"
+      class="fixed top-0 bottom-0 left-0 z-50 w-64 shrink-0 bg-light-inverse-surface text-light-inverse-on-surface flex flex-col justify-between min-h-screen border-r border-light-outline-variant/20 transition-transform duration-300 ease-in-out lg:translate-x-0"
       [class.translate-x-0]="isOpen"
       [class.-translate-x-full]="!isOpen"
     >
-      <!-- Brand Header -->
-      <div class="flex items-center justify-between h-16 px-5 border-b border-outline-variant/20">
-        <a routerLink="/dashboard" class="flex items-center">
-          <tf-brand-logo size="sm" theme="dark" badge="Aliado Creativo"></tf-brand-logo>
-        </a>
-
-        <button
-          type="button"
-          class="p-1.5 rounded-lg text-inverse-on-surface/60 hover:text-inverse-on-surface hover:bg-inverse-on-surface/10 lg:hidden"
-          (click)="closeSidebar.emit()"
-          aria-label="Cerrar menú"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Navigation Links -->
-      <nav class="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto">
-        <a
-          *ngFor="let item of visibleNavItems"
-          [routerLink]="item.route"
-          [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-          routerLinkActive="!bg-tertiary/15 !text-tertiary border-r-4 border-tertiary font-bold"
-          class="flex items-center gap-3 px-4 py-3 rounded-lg text-inverse-on-surface/70 hover:text-inverse-on-surface hover:bg-inverse-on-surface/5 transition-all text-sm group"
-          (click)="closeSidebar.emit()"
-        >
-          <i [class]="item.icon + ' text-base group-hover:scale-110 transition-transform w-5 text-center'"></i>
-          <span>{{ item.label }}</span>
-        </a>
-      </nav>
-
-      <!-- User footer -->
-      <div class="p-4 border-t border-outline-variant/20 bg-black/20">
-        <div class="flex items-center gap-3 mb-3">
-          <div class="w-9 h-9 rounded-full bg-primary-container text-on-primary-container font-bold flex items-center justify-center border border-primary/30 text-sm overflow-hidden flex-shrink-0">
-            <img
-              *ngIf="auth.avatarUrl()"
-              [src]="auth.avatarUrl()!"
-              [alt]="auth.user()?.email || 'Avatar'"
-              class="w-full h-full object-cover"
-            />
-            <span *ngIf="!auth.avatarUrl()">{{ userInitial }}</span>
-          </div>
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-inverse-on-surface truncate">
-              {{ auth.user()?.user_metadata?.['full_name'] || auth.user()?.email || 'Validador' }}
-            </p>
-            <p class="text-xs text-inverse-on-surface/50 truncate">{{ auth.user()?.email }}</p>
-          </div>
+      <div class="flex flex-col gap-6 p-5 overflow-y-auto">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between gap-2">
+          <a routerLink="/dashboard" class="flex items-center gap-2.5" (click)="closeSidebar.emit()">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-tertiary text-light-on-tertiary">
+              <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+            </span>
+            <div>
+              <span class="font-headline text-title-lg text-light-inverse-on-surface block leading-none">
+                Boleto<span class="text-light-tertiary">Coqueto</span>
+              </span>
+              <span class="font-label text-label-sm text-light-inverse-on-surface/65">Panel Admin</span>
+            </div>
+          </a>
+          <button
+            id="sidebar-close"
+            type="button"
+            aria-label="Cerrar menú"
+            (click)="closeSidebar.emit()"
+            class="lg:hidden w-8 h-8 rounded-md flex items-center justify-center text-light-inverse-on-surface/75 hover:bg-light-inverse-on-surface/10"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
         </div>
 
-        <button
-          type="button"
-          (click)="logout()"
-          class="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-bold text-secondary bg-secondary/10 hover:bg-secondary hover:text-on-secondary border border-secondary/30 rounded-xl transition-all duration-200 group shadow-xs"
+        <!-- Navigation Links -->
+        <nav aria-label="Menú de artista" class="flex flex-col gap-1">
+          <a
+            *ngFor="let item of visibleNavItems"
+            [routerLink]="item.route"
+            [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+            routerLinkActive="!bg-light-inverse-on-surface/10 !text-light-tertiary border-r-4 border-light-tertiary"
+            class="flex items-center gap-3 px-3.5 py-2.5 rounded-md text-light-inverse-on-surface/75 hover:bg-light-inverse-on-surface/5 hover:text-light-inverse-on-surface font-label text-label-lg transition-colors"
+            (click)="closeSidebar.emit()"
+          >
+            <i [class]="item.icon + ' w-5 text-center'" aria-hidden="true"></i>
+            <span>{{ item.label }}</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Artist Identity & Theme Controls -->
+      <div class="p-5 border-t border-light-inverse-on-surface/15 flex flex-col gap-4">
+        <a
+          routerLink="/artist/profile"
+          (click)="closeSidebar.emit()"
+          class="flex items-center gap-3 group"
         >
-          <svg class="w-4 h-4 text-secondary group-hover:text-on-secondary transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-          </svg>
-          <span>Cerrar Sesión</span>
-        </button>
+          <img
+            *ngIf="artistPhotoUrl"
+            [src]="artistPhotoUrl"
+            [alt]="displayName"
+            class="w-10 h-10 rounded-full object-cover border border-light-tertiary shrink-0"
+          />
+          <div
+            *ngIf="!artistPhotoUrl"
+            class="w-10 h-10 rounded-full bg-light-tertiary text-light-on-tertiary font-bold flex items-center justify-center border border-light-tertiary shrink-0 text-sm"
+          >
+            {{ userInitial }}
+          </div>
+          <div class="min-w-0">
+            <p class="font-label text-label-lg text-light-inverse-on-surface truncate group-hover:text-light-tertiary transition-colors">
+              {{ displayName }}
+            </p>
+            <p class="font-label text-label-sm text-light-inverse-on-surface/65 truncate">
+              {{ roleSubtitle }}
+            </p>
+          </div>
+        </a>
+
+        <div class="flex items-center justify-between gap-2">
+          <button
+            id="theme-toggle"
+            type="button"
+            (click)="themeService.toggleTheme()"
+            [attr.aria-label]="themeService.isDark() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-inverse-on-surface/10 text-light-inverse-on-surface hover:bg-light-inverse-on-surface/20 transition-colors"
+          >
+            <i
+              id="theme-icon"
+              class="fa-solid"
+              [ngClass]="themeService.isDark() ? 'fa-sun text-light-tertiary' : 'fa-moon'"
+              aria-hidden="true"
+            ></i>
+          </button>
+
+          <button
+            type="button"
+            (click)="logout()"
+            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-light-inverse-on-surface/75 hover:text-light-tertiary font-label text-label-sm transition-colors"
+          >
+            <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+            <span>Cerrar Sesión</span>
+          </button>
+        </div>
       </div>
     </aside>
   `,
 })
-export class SidebarComponent {
+export class SidebarComponent implements OnInit {
   readonly auth = inject(AuthService);
+  readonly themeService = inject(ThemeService);
+  private readonly artistsService = inject(ArtistsService);
+
+  readonly artist = signal<ArtistWithType | null>(null);
 
   @Input() isOpen = false;
   @Output() closeSidebar = new EventEmitter<void>();
 
   private readonly artistNavItems: NavItem[] = [
-    { label: 'Panel Principal', route: '/dashboard', icon: 'fa-solid fa-chart-pie', exact: true },
-    { label: 'Perfil de Artista', route: '/artist/profile', icon: 'fa-solid fa-microphone-lines' },
-    { label: 'Mis Eventos', route: '/events', icon: 'fa-solid fa-calendar-days' },
-    { label: 'Finanzas & Pagos', route: '/finances', icon: 'fa-solid fa-building-columns' },
+    { label: 'Dashboard', route: '/dashboard', icon: 'fa-solid fa-chart-pie', exact: true },
+    { label: 'Mi Perfil', route: '/artist/profile', icon: 'fa-solid fa-microphone-lines' },
+    { label: 'Eventos', route: '/events', icon: 'fa-solid fa-calendar-days' },
+    { label: 'Recintos', route: '/venues', icon: 'fa-solid fa-location-dot' },
+    { label: 'Boletos y Cupones', route: '/events', icon: 'fa-solid fa-ticket', exact: true },
+    { label: 'Control de Acceso', route: '/access-control', icon: 'fa-solid fa-qrcode' },
+    { label: 'Finanzas', route: '/finances', icon: 'fa-solid fa-wallet' },
     { label: 'Reembolsos', route: '/refunds', icon: 'fa-solid fa-rotate-left' },
-    { label: 'Control de Acceso', route: '/access-control', icon: 'fa-solid fa-shield-halved' },
-    { label: 'Sedes & Lugares', route: '/venues', icon: 'fa-solid fa-location-dot' },
   ];
+
+  async ngOnInit(): Promise<void> {
+    const user = this.auth.user();
+    if (user) {
+      try {
+        const profile = await this.artistsService.getMyArtistProfile(user.id);
+        this.artist.set(profile);
+      } catch {
+        // Optional artist profile
+      }
+    }
+  }
 
   get visibleNavItems(): NavItem[] {
     const roles = this.auth.roles();
@@ -118,16 +170,32 @@ export class SidebarComponent {
     if (isDoormanOnly) {
       return this.artistNavItems.filter((item) => item.route === '/access-control');
     }
-
     return this.artistNavItems;
   }
 
-  get userInitial(): string {
-    const name =
+  get artistPhotoUrl(): string | null {
+    return this.artist()?.photo_url || this.auth.avatarUrl() || null;
+  }
+
+  get displayName(): string {
+    return (
+      this.artist()?.name ||
       this.auth.user()?.user_metadata?.['full_name'] ||
       this.auth.user()?.email ||
-      'A';
-    return name.charAt(0).toUpperCase();
+      'Los Blenders'
+    );
+  }
+
+  get roleSubtitle(): string {
+    const roles = this.auth.roles();
+    if (roles.includes('doorman') && !roles.includes('artist') && !roles.includes('admin')) {
+      return 'Control de acceso';
+    }
+    return this.artist() ? 'Artista verificado' : 'Aliado creativo';
+  }
+
+  get userInitial(): string {
+    return this.displayName.charAt(0).toUpperCase();
   }
 
   async logout(): Promise<void> {
