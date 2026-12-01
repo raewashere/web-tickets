@@ -44,7 +44,9 @@ export class DashboardService {
       console.error('Error loading events for dashboard:', eventsError);
     }
 
-    const allEvents = (events ?? []) as Array<Event & { venues?: { name?: string } | null }>;
+    const allEvents = (events ?? []) as unknown as Array<
+      Event & { venues?: { name?: string } | Array<{ name?: string }> | null }
+    >;
     const draftEvents = allEvents.filter((e) => e.status === 'draft').length;
     const publishedEvents = allEvents.filter((e) => e.status === 'published').length;
 
@@ -178,9 +180,10 @@ export class DashboardService {
       .slice(0, 6)
       .map((e): DashboardEventSummary => {
         const totals = eventTicketTotals.get(e.id) || { sold: 0, stock: 0 };
+        const venueObj = Array.isArray(e.venues) ? e.venues[0] : e.venues;
         return {
           ...e,
-          venueName: e.venues?.name || 'Recinto por confirmar',
+          venueName: venueObj?.name || 'Recinto por confirmar',
           soldCount: totals.sold,
           stockCount: totals.stock,
         };

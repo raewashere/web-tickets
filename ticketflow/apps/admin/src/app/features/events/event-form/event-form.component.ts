@@ -744,9 +744,9 @@ export class EventFormComponent implements OnInit {
     this.currentStatus.set(event.status);
     this.eventName = event.name;
     this.eventDescription = event.description || '';
-    this.selectedEventTypeId = event.event_type_id;
-    this.selectedVenueId = event.venue_id;
-    this.selectedConfigId = event.venue_configuration_id;
+    this.selectedEventTypeId = event.event_type_id || '';
+    this.selectedVenueId = event.venue_id || '';
+    this.selectedConfigId = event.venue_configuration_id || '';
     this.eventAddress =
       event.address ||
       (event.venues ? (event.venues as unknown as { address?: string }).address : '') ||
