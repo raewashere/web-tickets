@@ -75,8 +75,9 @@ updated: 2026-12-06
 | `20250127000000_ticket_transfers.sql` | ⏳ Pendiente `db push` | **Nueva (027):** Tabla `ticket_transfers`, RLS y RPCs para transferencia segura de boletos entre usuarios (`/transfer/:token`) |
 | `20250128000000_event_lineup_and_series.sql` | ⏳ Pendiente `db push` | **Nueva (028):** Tablas/columnas para `event_lineup` (múltiples artistas por evento con horarios) y `series` (eventos recurrentes) |
 | `20250129000000_offline_access_doorman_rpc.sql` | ⏳ Pendiente `db push` | **Nueva (029):** RPC `SECURITY DEFINER` `get_event_offline_access_manifest` para que porteros (`doorman` en `event_staff`), artistas y admins preparen caché offline sin ampliar RLS directo sobre `orders` |
+| `20250130000000_fix_create_order_atomic_search_path.sql` | ⏳ Pendiente `db push` | **Nueva (030 — Crítica):** Corrige `search_path = public, extensions` en `create_order_atomic` para resolver `gen_random_bytes(16)` (`pgcrypto`) y eliminar el HTTP 500 en `create-order` (cortesías y PayPal) |
 
-> ⚠️ **Acción requerida en Supabase:** Ejecutar `supabase db push` para aplicar las migraciones **027** (`ticket_transfers`), **028** (`event_lineup` + `series`) y **029** (`get_event_offline_access_manifest` para porteros) y habilitar esas features en producción.
+> ⚠️ **Acción requerida en Supabase:** Ejecutar `supabase db push` para aplicar las migraciones **027** (`ticket_transfers`), **028** (`event_lineup` + `series`), **029** (`get_event_offline_access_manifest` para porteros) y **030** (fix `search_path` de `create_order_atomic`) en producción.
 
 ### Despliegue & Producción
 
@@ -157,8 +158,8 @@ updated: 2026-12-06
 
 ## 🏗️ Pendientes de Infraestructura & Producción
 
-1. **Aplicar nuevas migraciones SQL (027, 028 y 029) en Supabase:**
-   * Ejecutar `supabase db push` para desplegar `20250127000000_ticket_transfers.sql` (`ticket_transfers`), `20250128000000_event_lineup_and_series.sql` (`event_lineup` + `series`) y `20250129000000_offline_access_doorman_rpc.sql` (`get_event_offline_access_manifest`) y activar esas features en producción.
+1. **Aplicar nuevas migraciones SQL (027, 028, 029 y 030) en Supabase:**
+   * Ejecutar `supabase db push` para desplegar `20250127000000_ticket_transfers.sql` (`ticket_transfers`), `20250128000000_event_lineup_and_series.sql` (`event_lineup` + `series`), `20250129000000_offline_access_doorman_rpc.sql` (`get_event_offline_access_manifest`) y `20250130000000_fix_create_order_atomic_search_path.sql` (fix `gen_random_bytes` en `create_order_atomic`).
 2. **PayPal Live Credentials & Webhook en PayPal Dashboard:**
    * Tras completar la prueba E2E en Sandbox, cambiar `PAYPAL_MODE=live` y actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Edge Functions Secrets y frontend.
    * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard y guardar `PAYPAL_WEBHOOK_ID` (opcional) en Secrets.

@@ -189,7 +189,7 @@ updated: 2026-12-06
 
 > Ideas y mejoras para versiones posteriores. Cuatro features clave ya fueron implementadas en código durante la sesión del 6 de diciembre de 2026.
 
-> **⚠️ Nota importante para producción (Supabase):** Las 3 nuevas migraciones SQL — **027** (`20250127000000_ticket_transfers.sql`), **028** (`20250128000000_event_lineup_and_series.sql`) y **029** (`20250129000000_offline_access_doorman_rpc.sql`) — **deben aplicarse en Supabase ejecutando `supabase db push`** para activar en producción las features de transferencia de boletos, line-up multi-artista, eventos recurrentes y preparación offline para porteros (`doorman`).
+> **⚠️ Nota importante para producción (Supabase):** Las 4 nuevas migraciones SQL — **027** (`20250127000000_ticket_transfers.sql`), **028** (`20250128000000_event_lineup_and_series.sql`), **029** (`20250129000000_offline_access_doorman_rpc.sql`) y **030** (`20250130000000_fix_create_order_atomic_search_path.sql`) — **deben aplicarse en Supabase ejecutando `supabase db push`** para activar en producción las features P4 y corregir el `search_path` de `create_order_atomic`.
 
 - [ ] Integración automatizada con PayPal Payouts API para dispersión masiva de pagos a artistas
 - [ ] PWA / Capacitor para app móvil nativa para iOS y Android
@@ -220,7 +220,7 @@ updated: 2026-12-06
 ## ✅ Completado (historial)
 
 - [x] Monorepo Nx 23 + Angular 22 + TailwindCSS configurado (3 apps: `store`, `admin`, `backoffice`) y suite de tests Jest
-- [x] Schema completo de base de datos (26 migraciones aplicadas en Supabase + 3 nuevas migraciones 027, 028 y 029 listas para `supabase db push`)
+- [x] Schema completo de base de datos (26 migraciones aplicadas en Supabase + 4 nuevas migraciones 027, 028, 029 y 030 listas para `supabase db push`)
 - [x] Auth con Google OAuth (Admin + Store)
 - [x] Configuración de URLs de redirección y Google OAuth para el dominio oficial `boletocoqueto.com`
 - [x] Verificación de upload y persistencia en los 3 buckets de Supabase Storage (`artist-photos`, `event-flyers`, `venue-maps`)

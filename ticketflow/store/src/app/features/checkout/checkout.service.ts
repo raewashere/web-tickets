@@ -80,8 +80,30 @@ export class CheckoutService {
 
   constructor() {
     this.loadCart();
+    this.loadCoupon();
     this.loadGuestInfo();
     this.loadCommissionRate();
+  }
+
+  private loadCoupon(): void {
+    try {
+      const raw = sessionStorage.getItem('tf_coupon');
+      const currentSessionId = this.cart()?.sessionId;
+      if (!raw || !currentSessionId) return;
+      const parsed = JSON.parse(raw) as {
+        sessionId?: string;
+        coupon?: Coupon;
+        discountAmount?: number;
+      };
+      if (parsed.sessionId === currentSessionId && parsed.coupon) {
+        this.appliedCoupon.set(parsed.coupon);
+        this.serverDiscount.set(Number(parsed.discountAmount ?? 0));
+      } else {
+        sessionStorage.removeItem('tf_coupon');
+      }
+    } catch (e) {
+      console.error('Error loading coupon from storage:', e);
+    }
   }
 
   loadGuestInfo(): void {
@@ -135,6 +157,7 @@ export class CheckoutService {
           ? lockedMs
           : (parsed.createdAt || Date.now()) + 15 * 60 * 1000;
         this.expiryTime.set(exp);
+        this.loadCoupon();
         return parsed;
       }
     } catch (e) {
@@ -189,7 +212,7 @@ export class CheckoutService {
 
       if (result.valid && result.couponId) {
         // Store coupon as a minimal Coupon object for display purposes
-        this.appliedCoupon.set({
+        const couponObj = {
           id:         result.couponId,
           code:       result.code ?? code,
           type:       result.type as Coupon['type'],
@@ -198,8 +221,18 @@ export class CheckoutService {
           event_id:   c.eventId,
           is_active:  true,
           uses_count: 0,
-        } as Coupon);
-        this.serverDiscount.set(result.discountAmount ?? 0);
+        } as Coupon;
+        const discountAmt = result.discountAmount ?? 0;
+        this.appliedCoupon.set(couponObj);
+        this.serverDiscount.set(discountAmt);
+        sessionStorage.setItem(
+          'tf_coupon',
+          JSON.stringify({
+            sessionId: c.sessionId,
+            coupon: couponObj,
+            discountAmount: discountAmt,
+          })
+        );
       }
 
       return result;
@@ -212,6 +245,7 @@ export class CheckoutService {
   removeCoupon(): void {
     this.appliedCoupon.set(null);
     this.serverDiscount.set(0);
+    sessionStorage.removeItem('tf_coupon');
   }
 
   // ---------------------------------------------------------------------------
@@ -312,6 +346,7 @@ export class CheckoutService {
 
   clearCart(): void {
     sessionStorage.removeItem('tf_cart');
+    sessionStorage.removeItem('tf_coupon');
     this.cart.set(null);
     this.appliedCoupon.set(null);
     this.serverDiscount.set(0);
