@@ -56,7 +56,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
             <span class="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary block">Detalles del Espectáculo</span>
             <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">{{ order()!.events?.name }}</h2>
             <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              <i class="fa-regular fa-calendar mr-1 text-light-primary dark:text-dark-primary" aria-hidden="true"></i> {{ order()!.events?.event_date | date:'fullDate' }} · {{ order()!.events?.event_date | date:'shortTime' }} hrs
+              <i class="fa-regular fa-calendar mr-1 text-light-primary dark:text-dark-primary" aria-hidden="true"></i> {{ order()!.events?.event_date | date:'fullDate' }} · {{ order()!.events?.event_date | date:'HH:mm' }} hrs
             </p>
           </div>
 

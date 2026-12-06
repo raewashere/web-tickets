@@ -163,7 +163,7 @@ import { EventWaitlistComponent } from '../event-waitlist/event-waitlist.compone
                     {{ event()!.event_date | date:'fullDate' }}
                   </span>
                   <span class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    Hora: {{ event()!.event_date | date:'shortTime' }} hrs
+                    Hora: {{ event()!.event_date | date:'HH:mm' }} hrs
                     <span *ngIf="event()!.duration_minutes"> · Duración: {{ event()!.duration_minutes }} min</span>
                   </span>
                 </div>
@@ -171,7 +171,7 @@ import { EventWaitlistComponent } from '../event-waitlist/event-waitlist.compone
                 <div class="p-4 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
                   <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant block">Apertura de Puertas</span>
                   <span class="font-mono text-title-lg font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums mt-1 block">
-                    {{ event()!.doors_open ? (event()!.doors_open | date:'shortTime') + ' hrs' : 'Por confirmar' }}
+                    {{ event()!.doors_open ? (event()!.doors_open | date:'HH:mm') + ' hrs' : 'Por confirmar' }}
                   </span>
                   <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {{ event()!.doors_open ? (event()!.doors_open | date:'mediumDate') : 'Mismo día' }}

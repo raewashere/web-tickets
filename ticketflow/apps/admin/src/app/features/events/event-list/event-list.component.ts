@@ -193,7 +193,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                 <!-- Date & Time -->
                 <p class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums mt-1 flex items-center gap-1.5">
                   <i class="fa-regular fa-calendar text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
-                  <span>{{ ev.event_date | date:'mediumDate' }} · {{ ev.event_date | date:'shortTime' }} hrs</span>
+                  <span>{{ ev.event_date | date:'mediumDate' }} · {{ ev.event_date | date:'HH:mm' }} hrs</span>
                 </p>
               </div>
 
