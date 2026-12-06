@@ -1,7 +1,9 @@
-import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Output, inject, signal, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
+import { AuthService } from '@ticketflow/data-access';
 
 @Component({
   selector: 'app-topbar',
@@ -24,94 +26,62 @@ import { filter } from 'rxjs';
         </a>
       </div>
 
-      <span
-        *ngIf="routeMode() === 'access-control'"
-        class="inline-flex items-center gap-1.5 bg-light-tertiary-container text-light-on-tertiary-container px-3 py-1 rounded-full font-label text-label-sm"
-      >
-        <i class="fa-solid fa-door-open text-xs" aria-hidden="true"></i>
-        <span>Puerta abierta</span>
-      </span>
-
-      <button
-        *ngIf="routeMode() === 'event-form'"
-        type="button"
-        (click)="triggerActionBtn('publish-event-btn')"
-        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
-      >
-        <span>Publicar</span>
-      </button>
-
-      <button
-        *ngIf="routeMode() === 'finances'"
-        type="button"
-        (click)="triggerActionBtn('request-payout-btn')"
-        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
-      >
-        <span>Solicitar Pago</span>
-      </button>
-
       <a
-        *ngIf="routeMode() === 'venues'"
+        *ngIf="quickAction() === 'new-venue'"
         routerLink="/venues/new"
-        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
+        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
       >
-        <span>Nuevo Recinto</span>
+        <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+        <span>Recinto</span>
       </a>
 
-      <button
-        *ngIf="routeMode() === 'artist-profile'"
-        type="button"
-        (click)="triggerActionBtn('save-profile-btn')"
-        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
-      >
-        <span>Guardar</span>
-      </button>
-
       <a
-        *ngIf="routeMode() === 'default'"
+        *ngIf="quickAction() === 'new-event'"
         routerLink="/events/new"
-        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 transition-opacity"
+        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
       >
-        <span>Crear Evento</span>
+        <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+        <span>Evento</span>
       </a>
     </header>
   `,
 })
 export class TopbarComponent {
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+
   @Output() toggleSidebar = new EventEmitter<void>();
 
-  readonly routeMode = signal<
-    'default' | 'access-control' | 'event-form' | 'finances' | 'venues' | 'artist-profile'
-  >('default');
+  readonly quickAction = signal<'none' | 'new-event' | 'new-venue'>('none');
 
   constructor() {
     this.updateRouteState(this.router.url);
     this.router.events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef)
+      )
       .subscribe((e) => this.updateRouteState(e.urlAfterRedirects));
   }
 
   private updateRouteState(url: string): void {
-    if (url.includes('access-control')) {
-      this.routeMode.set('access-control');
-    } else if (url.includes('/events/new') || /\/events\/[^/]+\/edit/.test(url)) {
-      this.routeMode.set('event-form');
-    } else if (url.includes('/finances')) {
-      this.routeMode.set('finances');
-    } else if (url.includes('/venues')) {
-      this.routeMode.set('venues');
-    } else if (url.includes('/artist/profile')) {
-      this.routeMode.set('artist-profile');
-    } else {
-      this.routeMode.set('default');
-    }
-  }
+    const roles = this.auth.roles();
+    const isDoormanOnly =
+      roles.includes('doorman') && !roles.includes('admin') && !roles.includes('artist');
 
-  triggerActionBtn(id: string): void {
-    const btn = document.getElementById(id);
-    if (btn) {
-      btn.click();
+    if (isDoormanOnly) {
+      this.quickAction.set('none');
+      return;
+    }
+
+    const cleanUrl = url.split('?')[0].split('#')[0];
+    if (cleanUrl === '/venues') {
+      this.quickAction.set('new-venue');
+    } else if (cleanUrl === '/dashboard' || cleanUrl === '/events') {
+      this.quickAction.set('new-event');
+    } else {
+      this.quickAction.set('none');
     }
   }
 }

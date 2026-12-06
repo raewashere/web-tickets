@@ -9,11 +9,13 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
 interface SettlementDisplayItem {
   id: string;
   title: string;
-  status: 'review' | 'available' | 'settled';
+  ticketsSold: number;
+  status: 'upcoming' | 'pending' | 'settled';
   statusLabel: string;
   grossFormatted: string;
   commissionFormatted: string;
   netFormatted: string;
+  balanceFormatted: string;
   dateLabel: string;
 }
 
@@ -31,62 +33,40 @@ interface SettlementDisplayItem {
             Finanzas y Liquidaciones
           </h1>
           <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Consulta tu saldo neto tras la comisión del 20%, historial de dispersiones y datos fiscales.
+            Consulta tu saldo neto en MXN, historial de pagos SPEI y datos bancarios y fiscales.
           </p>
         </div>
 
         <button
-          id="request-payout-btn"
           type="button"
-          (click)="requestPayout()"
-          class="hidden lg:inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+          [disabled]="isLoading()"
+          (click)="loadFinancialSummary()"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors self-start sm:self-auto disabled:opacity-50"
         >
-          <i class="fa-solid fa-money-bill-transfer text-sm" aria-hidden="true"></i>
-          <span>Solicitar Dispersión</span>
+          <i class="fa-solid fa-rotate" [class.fa-spin]="isLoading()" aria-hidden="true"></i>
+          <span>Actualizar Balances</span>
         </button>
       </div>
 
-      <!-- Payout Feedback Banner -->
-      <div
-        *ngIf="showPayoutToast()"
-        id="payout-toast"
-        class="bg-light-tertiary-container text-light-on-tertiary-container rounded-lg p-4 flex items-center justify-between gap-3"
-      >
-        <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-          <span class="font-body text-body-sm">
-            Solicitud de dispersión por <strong>{{ availableBalanceFormatted() }} USD</strong> enviada para aprobación.
-          </span>
-        </div>
-        <button
-          id="close-payout-toast"
-          type="button"
-          aria-label="Cerrar aviso"
-          (click)="showPayoutToast.set(false)"
-          class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-light-tertiary/30"
-        >
-          <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
-        </button>
-      </div>
-
-      <!-- Error or Info Feedback Banner -->
+      <!-- Error or Success Feedback Banner -->
       <div
         *ngIf="feedbackMessage()"
         class="p-4 rounded-lg flex items-center justify-between gap-3"
         [ngClass]="feedbackType() === 'success'
           ? 'bg-light-tertiary-container text-light-on-tertiary-container'
-          : 'bg-light-error-container text-light-on-error-container'"
+          : 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container'"
       >
         <div class="flex items-center gap-2.5 font-body text-body-sm">
-          <i class="fa-solid" [ngClass]="feedbackType() === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'"></i>
+          <i class="fa-solid" [ngClass]="feedbackType() === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'" aria-hidden="true"></i>
           <span>{{ feedbackMessage() }}</span>
         </div>
         <button
           type="button"
           (click)="feedbackMessage.set(null)"
           class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/10"
+          aria-label="Cerrar mensaje"
         >
-          <i class="fa-solid fa-xmark text-xs"></i>
+          <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
         </button>
       </div>
 
@@ -99,29 +79,31 @@ interface SettlementDisplayItem {
       </div>
 
       <ng-container *ngIf="!isLoading()">
-        <!-- 3-Column Balance Summary -->
-        <section aria-label="Resumen de balances" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+        <!-- 4-Column Financial KPIs -->
+        <section aria-label="Resumen de balances" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
 
           <article class="bg-light-inverse-surface text-light-inverse-on-surface rounded-xl p-5 flex flex-col gap-2 shadow-sm">
             <div class="flex items-center justify-between">
-              <span class="font-label text-label-sm text-light-inverse-on-surface/75">Disponible para retiro</span>
+              <span class="font-label text-label-sm text-light-inverse-on-surface/75">Saldo por cobrar</span>
               <i class="fa-solid fa-wallet text-light-tertiary" aria-hidden="true"></i>
             </div>
             <p class="font-mono text-headline-md font-bold text-light-tertiary tabular-nums">
-              {{ availableBalanceFormatted() }}
+              {{ balanceDueFormatted() }}
             </p>
-            <span class="font-label text-label-sm text-light-inverse-on-surface/75">USD · Listo para dispersión</span>
+            <span class="font-label text-label-sm text-light-inverse-on-surface/75">MXN · Pendiente de dispersión</span>
           </article>
 
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-5 flex flex-col gap-2">
             <div class="flex items-center justify-between">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Por liquidar (en curso)</span>
-              <i class="fa-solid fa-clock text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Neto ganado</span>
+              <i class="fa-solid fa-chart-line text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
             </div>
             <p class="font-mono text-headline-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
-              {{ inProgressBalanceFormatted() }}
+              {{ netEarningsFormatted() }}
             </p>
-            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">USD · Eventos activos</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              MXN · Tras comisión y reembolsos
+            </span>
           </article>
 
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-5 flex flex-col gap-2">
@@ -132,76 +114,172 @@ interface SettlementDisplayItem {
             <p class="font-mono text-headline-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
               {{ totalPaidFormatted() }}
             </p>
-            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">USD · Histórico neto (80%)</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              MXN · Transferido vía SPEI
+            </span>
+          </article>
+
+          <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-5 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Venta bruta</span>
+              <i class="fa-solid fa-receipt text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+            </div>
+            <p class="font-mono text-headline-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              {{ totalGrossFormatted() }}
+            </p>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Comisión: {{ totalCommissionFormatted() }} MXN
+            </span>
           </article>
 
         </section>
 
-        <!-- Two-Column: Settlement History & Bank/Tax Form -->
+        <!-- Two-Column: Settlement & Payout History + Bank/Tax Form -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
 
-          <!-- Settlement History -->
+          <!-- Left: Tabs for Events Breakdown & Payouts History -->
           <section class="lg:col-span-7 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                Historial de Liquidaciones
-              </h2>
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+              <div class="flex items-center gap-2" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  (click)="activeTab.set('events')"
+                  [class]="activeTab() === 'events'
+                    ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'
+                    : 'px-3.5 py-1.5 rounded-full font-label text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+                >
+                  Por Evento ({{ settlementRows().length }})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  (click)="activeTab.set('payouts')"
+                  [class]="activeTab() === 'payouts'
+                    ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'
+                    : 'px-3.5 py-1.5 rounded-full font-label text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+                >
+                  Historial de Pagos ({{ payouts().length }})
+                </button>
+              </div>
               <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Comisión 20%
+                Moneda: MXN
               </span>
             </div>
 
-            <div class="flex flex-col gap-gutter-sm">
+            <!-- Tab 1: Events Financial Breakdown -->
+            <div *ngIf="activeTab() === 'events'" class="flex flex-col gap-gutter-sm">
+              <div
+                *ngIf="settlementRows().length === 0"
+                class="py-12 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+                <i class="fa-solid fa-chart-simple text-3xl opacity-40 mb-2 block" aria-hidden="true"></i>
+                <p class="font-body text-body-sm">Aún no registras eventos con ventas para liquidación.</p>
+              </div>
+
               <div
                 *ngFor="let item of settlementRows()"
                 class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div class="flex flex-col gap-1">
+                <div class="flex flex-col gap-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                    <a
+                      [routerLink]="['/events', item.id]"
+                      class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-primary dark:hover:text-dark-primary hover:underline truncate"
+                    >
                       {{ item.title }}
-                    </span>
-
-                    <!-- Status Badge -->
-                    <span
-                      *ngIf="item.status === 'review'"
-                      class="inline-flex items-center bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container px-2.5 py-0.5 rounded-full font-label text-label-sm"
-                    >
-                      <span>{{ item.statusLabel }}</span>
-                    </span>
+                    </a>
 
                     <span
-                      *ngIf="item.status === 'available'"
-                      class="inline-flex items-center bg-light-tertiary-container text-light-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-label-sm"
+                      *ngIf="item.status === 'upcoming'"
+                      class="inline-flex items-center bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container px-2.5 py-0.5 rounded-full font-label text-xs"
                     >
-                      <span>{{ item.statusLabel }}</span>
+                      {{ item.statusLabel }}
+                    </span>
+
+                    <span
+                      *ngIf="item.status === 'pending'"
+                      class="inline-flex items-center bg-light-tertiary-container text-light-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-xs font-semibold"
+                    >
+                      {{ item.statusLabel }}
                     </span>
 
                     <span
                       *ngIf="item.status === 'settled'"
-                      class="inline-flex items-center gap-1 bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-2.5 py-0.5 rounded-full font-label text-label-sm"
+                      class="inline-flex items-center gap-1 bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-2.5 py-0.5 rounded-full font-label text-xs"
                     >
                       <i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i>
                       <span>{{ item.statusLabel }}</span>
                     </span>
                   </div>
-                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Bruto {{ item.grossFormatted }} · Comisión -{{ item.commissionFormatted }}
+                  <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {{ item.ticketsSold }} boletos · Bruto {{ item.grossFormatted }} · Comisión -{{ item.commissionFormatted }}
                   </p>
                 </div>
 
                 <div class="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
-                  <span
-                    class="font-mono text-mono-md font-semibold tabular-nums"
-                    [ngClass]="item.status === 'settled'
-                      ? 'text-light-on-surface dark:text-dark-on-surface'
-                      : 'text-light-primary dark:text-dark-primary'"
-                  >
-                    {{ item.netFormatted }}
+                  <span class="font-mono text-mono-md font-semibold tabular-nums text-light-primary dark:text-dark-primary">
+                    Neto: {{ item.netFormatted }} MXN
                   </span>
-                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span class="font-label text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {{ item.dateLabel }}
                   </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Payouts SPEI History -->
+            <div *ngIf="activeTab() === 'payouts'" class="flex flex-col gap-gutter-sm">
+              <div
+                *ngIf="payouts().length === 0"
+                class="py-12 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+                <i class="fa-solid fa-money-check-dollar text-3xl opacity-40 mb-2 block" aria-hidden="true"></i>
+                <p class="font-body text-body-sm">Todavía no hay pagos SPEI registrados en tu historial.</p>
+              </div>
+
+              <div
+                *ngFor="let p of payouts()"
+                class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div class="flex flex-col gap-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                      {{ p.event_name || 'Liquidación General' }}
+                    </span>
+                    <span class="inline-flex items-center gap-1 bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-2.5 py-0.5 rounded-full font-label text-xs">
+                      <i class="fa-solid fa-circle-check text-[10px]" aria-hidden="true"></i>
+                      <span>{{ payoutStatusLabel(p.status) }}</span>
+                    </span>
+                  </div>
+                  <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Ref: <span class="font-mono">{{ p.reference_code || p.id.substring(0, 8) }}</span>
+                    <span *ngIf="p.payout_method"> · {{ p.payout_method }}</span>
+                  </p>
+                  <p *ngIf="p.notes" class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant italic">
+                    {{ p.notes }}
+                  </p>
+                </div>
+
+                <div class="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
+                  <span class="font-mono text-mono-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
+                    {{ formatMxn(p.amount) }} MXN
+                  </span>
+                  <div class="flex items-center gap-3">
+                    <span class="font-label text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {{ formatShortDate(p.processed_at || p.created_at) }}
+                    </span>
+                    <a
+                      *ngIf="p.receipt_url"
+                      [href]="p.receipt_url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="font-label text-xs font-bold text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1"
+                    >
+                      <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                      <span>Comprobante</span>
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
@@ -209,18 +287,24 @@ interface SettlementDisplayItem {
 
           <!-- Bank & Tax Details Form -->
           <section class="lg:col-span-5 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
-            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Datos Bancarios y Fiscales
-            </h2>
+            <div>
+              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                Datos Bancarios y Fiscales
+              </h2>
+              <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                Cuenta para recibir tus liquidaciones vía transferencia SPEI.
+              </p>
+            </div>
 
             <form id="bank-form" (ngSubmit)="saveSettings()" class="flex flex-col gap-gutter-md">
               <label class="flex flex-col gap-1">
-                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Razón social o titular</span>
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Razón social o titular *</span>
                 <input
                   type="text"
+                  required
                   [(ngModel)]="payoutForm.bank_account_holder"
                   name="bank_account_holder"
-                  placeholder="Colectivo Sonoro Coapa S.A. de C.V."
+                  placeholder="Nombre del titular o razón social"
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
                 />
               </label>
@@ -232,50 +316,64 @@ interface SettlementDisplayItem {
                     type="text"
                     [(ngModel)]="payoutForm.tax_id"
                     name="tax_id"
-                    placeholder="CSC210415MX8"
+                    maxlength="13"
+                    placeholder="XAXX010101000"
                     class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md uppercase focus:outline-none focus:ring-2 focus:ring-light-primary"
                   />
                 </label>
 
                 <label class="flex flex-col gap-1">
-                  <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Banco</span>
+                  <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Banco *</span>
                   <input
                     type="text"
+                    required
                     [(ngModel)]="payoutForm.bank_name"
                     name="bank_name"
-                    placeholder="BBVA México"
+                    placeholder="Ej. BBVA, Santander, Banorte..."
                     class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
                   />
                 </label>
               </div>
 
               <label class="flex flex-col gap-1">
-                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">CLABE interbancaria (18 dígitos)</span>
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Régimen Fiscal</span>
                 <input
                   type="text"
+                  [(ngModel)]="payoutForm.tax_regime"
+                  name="tax_regime"
+                  placeholder="Ej. 626 - RESICO / 612 - Personas Físicas"
+                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+                />
+              </label>
+
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">CLABE interbancaria (18 dígitos) *</span>
+                <input
+                  type="text"
+                  required
                   [(ngModel)]="payoutForm.bank_account_number"
                   name="bank_account_number"
                   maxlength="18"
-                  placeholder="012180001948572014"
+                  placeholder="18 dígitos numéricos"
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary"
                 />
               </label>
 
               <label class="flex flex-col gap-1">
-                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Correo PayPal</span>
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Correo para comprobantes de liquidación</span>
                 <input
                   type="email"
                   [(ngModel)]="payoutForm.payout_email"
                   name="payout_email"
-                  placeholder="pagos@losblenders.mx"
+                  placeholder="pagos@tuproyecto.com"
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
                 />
               </label>
 
               <button
                 type="submit"
-                [disabled]="isSavingSettings()"
-                class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-colors disabled:opacity-60"
+                [disabled]="isSavingSettings() || !summary()?.artist_id"
+                class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-60"
               >
                 <tf-spinner *ngIf="isSavingSettings()" size="sm" color="white"></tf-spinner>
                 <span id="save-bank-label">
@@ -297,114 +395,78 @@ export class FinancesComponent implements OnInit {
   readonly isLoading = signal(true);
   readonly isSavingSettings = signal(false);
   readonly saveSuccessLabel = signal(false);
-  readonly showPayoutToast = signal(false);
+  readonly activeTab = signal<'events' | 'payouts'>('events');
   readonly summary = signal<ArtistFinancialSummary | null>(null);
 
   readonly feedbackMessage = signal<string | null>(null);
   readonly feedbackType = signal<'success' | 'error'>('success');
 
   payoutForm: Partial<ArtistPayoutSetting> = {
-    bank_account_holder: 'Colectivo Sonoro Coapa S.A. de C.V.',
-    tax_id: 'CSC210415MX8',
-    bank_name: 'BBVA México',
-    bank_account_number: '012180001948572014',
-    payout_email: 'pagos@losblenders.mx',
+    bank_account_holder: '',
+    tax_id: '',
+    bank_name: '',
+    bank_account_number: '',
+    payout_email: '',
     tax_regime: '',
   };
 
-  readonly availableBalanceFormatted = computed(() => {
-    const s = this.summary();
-    const val = s && (s.balance_due > 0 || s.total_gross > 0) ? s.balance_due : 4160;
-    return this.formatUsd(val);
-  });
+  readonly balanceDueFormatted = computed(() =>
+    this.formatMxn(this.summary()?.balance_due ?? 0)
+  );
 
-  readonly inProgressBalanceFormatted = computed(() => {
-    const s = this.summary();
-    if (s && s.events && s.events.length > 0) {
-      const now = Date.now();
-      const activeNet = s.events
-        .filter((ev) => !ev.event_date || new Date(ev.event_date).getTime() >= now)
-        .reduce((acc, ev) => acc + (ev.net || 0), 0);
-      if (activeNet > 0 || s.total_gross > 0) {
-        return this.formatUsd(activeNet);
-      }
-    }
-    return this.formatUsd(5260);
-  });
+  readonly netEarningsFormatted = computed(() =>
+    this.formatMxn(this.summary()?.net_earnings ?? 0)
+  );
 
-  readonly totalPaidFormatted = computed(() => {
-    const s = this.summary();
-    const val = s && (s.total_paid > 0 || s.total_gross > 0) ? s.total_paid : 18740;
-    return this.formatUsd(val);
-  });
+  readonly totalPaidFormatted = computed(() =>
+    this.formatMxn(this.summary()?.total_paid ?? 0)
+  );
+
+  readonly totalGrossFormatted = computed(() =>
+    this.formatMxn(this.summary()?.total_gross ?? 0)
+  );
+
+  readonly totalCommissionFormatted = computed(() =>
+    this.formatMxn(this.summary()?.total_commission ?? 0)
+  );
+
+  readonly payouts = computed(() => this.summary()?.payouts ?? []);
 
   readonly settlementRows = computed<SettlementDisplayItem[]>(() => {
     const s = this.summary();
-    if (s && s.events && s.events.length > 0) {
-      const now = Date.now();
-      const paidEventIds = new Set((s.payouts || []).map((p) => p.event_id).filter(Boolean));
-
-      return s.events.map((ev): SettlementDisplayItem => {
-        const isSettled = paidEventIds.has(ev.event_id);
-        const isFuture = ev.event_date ? new Date(ev.event_date).getTime() > now : false;
-
-        let status: 'review' | 'available' | 'settled' = 'available';
-        let statusLabel = 'Disponible';
-
-        if (isSettled) {
-          status = 'settled';
-          statusLabel = 'Liquidado';
-        } else if (isFuture) {
-          status = 'review';
-          statusLabel = 'En revisión';
-        }
-
-        return {
-          id: ev.event_id,
-          title: ev.event_name,
-          status,
-          statusLabel,
-          grossFormatted: this.formatUsd(ev.gross || 0),
-          commissionFormatted: this.formatUsd(ev.commission || 0),
-          netFormatted: this.formatUsd(ev.net || 0),
-          dateLabel: this.formatShortDate(ev.event_date),
-        };
-      });
+    if (!s?.events || s.events.length === 0) {
+      return [];
     }
 
-    // Prototype fallback settlements when artist has no recorded orders yet
-    return [
-      {
-        id: 'sample-1',
-        title: 'Los Blenders — Gira Nocturna',
-        status: 'review',
-        statusLabel: 'En revisión',
-        grossFormatted: '$6,575.00',
-        commissionFormatted: '$1,315.00',
-        netFormatted: '$5,260.00',
-        dateLabel: '14 Dic 2026',
-      },
-      {
-        id: 'sample-2',
-        title: 'Gira de Otoño CDMX',
-        status: 'available',
-        statusLabel: 'Disponible',
-        grossFormatted: '$5,200.00',
-        commissionFormatted: '$1,040.00',
-        netFormatted: '$4,160.00',
-        dateLabel: '28 Nov 2026',
-      },
-      {
-        id: 'sample-3',
-        title: 'Sesión Acústica Monterrey',
-        status: 'settled',
-        statusLabel: 'Liquidado',
-        grossFormatted: '$3,800.00',
-        commissionFormatted: '$760.00',
-        netFormatted: '$3,040.00',
-        dateLabel: '10 Nov 2026',
-      },
-    ];
+    const now = Date.now();
+    return s.events.map((ev): SettlementDisplayItem => {
+      const isFuture = ev.event_date ? new Date(ev.event_date).getTime() > now : false;
+      const isSettled = (ev.net || 0) > 0 && (ev.balance ?? 0) <= 0.01;
+
+      let status: 'upcoming' | 'pending' | 'settled' = 'pending';
+      let statusLabel = 'Por liquidar';
+
+      if (isSettled) {
+        status = 'settled';
+        statusLabel = 'Liquidado';
+      } else if (isFuture) {
+        status = 'upcoming';
+        statusLabel = 'En curso';
+      }
+
+      return {
+        id: ev.event_id,
+        title: ev.event_name,
+        ticketsSold: ev.tickets_sold || 0,
+        status,
+        statusLabel,
+        grossFormatted: this.formatMxn(ev.gross || 0),
+        commissionFormatted: this.formatMxn(ev.commission || 0),
+        netFormatted: this.formatMxn(ev.net || 0),
+        balanceFormatted: this.formatMxn(ev.balance || 0),
+        dateLabel: this.formatShortDate(ev.event_date),
+      };
+    });
   });
 
   async ngOnInit(): Promise<void> {
@@ -418,40 +480,65 @@ export class FinancesComponent implements OnInit {
       this.summary.set(data);
       if (data?.settings) {
         this.payoutForm = {
-          bank_account_holder:
-            data.settings.bank_account_holder || 'Colectivo Sonoro Coapa S.A. de C.V.',
-          tax_id: data.settings.tax_id || 'CSC210415MX8',
-          bank_name: data.settings.bank_name || 'BBVA México',
-          bank_account_number:
-            data.settings.bank_account_number || '012180001948572014',
-          payout_email: data.settings.payout_email || 'pagos@losblenders.mx',
+          bank_account_holder: data.settings.bank_account_holder || '',
+          tax_id: data.settings.tax_id || '',
+          bank_name: data.settings.bank_name || '',
+          bank_account_number: data.settings.bank_account_number || '',
+          payout_email: data.settings.payout_email || '',
           tax_regime: data.settings.tax_regime || '',
         };
       }
     } catch (err: unknown) {
       console.error('Error loading finances:', err);
+      const msg = err instanceof Error ? err.message : 'No se pudo cargar el resumen financiero.';
+      this.feedbackType.set('error');
+      this.feedbackMessage.set(msg);
     } finally {
       this.isLoading.set(false);
     }
   }
 
-  requestPayout(): void {
-    this.showPayoutToast.set(true);
-  }
-
   async saveSettings(): Promise<void> {
     if (this.isSavingSettings()) return;
+    this.feedbackMessage.set(null);
 
     const s = this.summary();
     if (!s?.artist_id) {
-      this.triggerSavedLabelFeedback();
+      this.feedbackType.set('error');
+      this.feedbackMessage.set('Primero debes completar tu perfil de artista antes de guardar datos bancarios.');
+      return;
+    }
+
+    const holder = (this.payoutForm.bank_account_holder || '').trim();
+    const bank = (this.payoutForm.bank_name || '').trim();
+    const clabe = (this.payoutForm.bank_account_number || '').replace(/\s+/g, '');
+
+    if (!holder || !bank || !clabe) {
+      this.feedbackType.set('error');
+      this.feedbackMessage.set('Titular, banco y CLABE interbancaria son obligatorios.');
+      return;
+    }
+
+    if (!/^\d{18}$/.test(clabe)) {
+      this.feedbackType.set('error');
+      this.feedbackMessage.set('La CLABE interbancaria debe contener exactamente 18 dígitos numéricos.');
       return;
     }
 
     this.isSavingSettings.set(true);
     try {
-      const res = await this.financesService.savePayoutSettings(s.artist_id, this.payoutForm);
+      const res = await this.financesService.savePayoutSettings(s.artist_id, {
+        ...this.payoutForm,
+        bank_account_holder: holder,
+        bank_name: bank,
+        bank_account_number: clabe,
+        tax_id: (this.payoutForm.tax_id || '').trim().toUpperCase(),
+        payout_email: (this.payoutForm.payout_email || '').trim(),
+        tax_regime: (this.payoutForm.tax_regime || '').trim(),
+      });
       if (res.success) {
+        this.feedbackType.set('success');
+        this.feedbackMessage.set('Datos bancarios y fiscales guardados correctamente.');
         this.triggerSavedLabelFeedback();
         await this.loadFinancialSummary();
       } else {
@@ -472,20 +559,35 @@ export class FinancesComponent implements OnInit {
     setTimeout(() => this.saveSuccessLabel.set(false), 2000);
   }
 
-  private formatUsd(amount: number): string {
+  payoutStatusLabel(status: string): string {
+    switch (status) {
+      case 'completed':
+        return 'Pagado';
+      case 'processing':
+        return 'En proceso';
+      case 'pending':
+        return 'Pendiente';
+      case 'cancelled':
+        return 'Cancelado';
+      default:
+        return status;
+    }
+  }
+
+  formatMxn(amount: number): string {
     return (
       '$' +
-      new Intl.NumberFormat('en-US', {
+      new Intl.NumberFormat('es-MX', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       }).format(amount || 0)
     );
   }
 
-  private formatShortDate(dateStr?: string | null): string {
-    if (!dateStr) return '14 Dic 2026';
+  formatShortDate(dateStr?: string | null): string {
+    if (!dateStr) return 'Sin fecha';
     const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return '14 Dic 2026';
+    if (isNaN(d.getTime())) return 'Sin fecha';
     const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
   }

@@ -35,17 +35,17 @@ interface CityPreset {
     SpinnerComponent,
   ],
   template: `
-    <div class="space-y-4">
+    <div class="flex flex-col gap-gutter-md">
       <!-- Venue suggestion banner if venue is selected -->
       <div
         *ngIf="selectedVenue && (selectedVenue.address || selectedVenue.latitude)"
-        class="p-3.5 rounded-xl bg-primary/10 border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+        class="p-4 rounded-lg bg-light-primary-container/60 dark:bg-dark-primary-container/50 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
-        <div class="flex items-center gap-2">
-          <i class="fa-solid fa-landmark text-primary text-base"></i>
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-landmark text-light-primary dark:text-dark-primary text-base" aria-hidden="true"></i>
           <div>
-            <span class="font-bold text-dark">Sede seleccionada: {{ selectedVenue.name }}</span>
-            <p class="text-dark/70 mt-0.5" *ngIf="selectedVenue.address">
+            <span class="font-label text-label-sm font-bold text-light-on-primary-container dark:text-dark-on-primary-container">Sede seleccionada: {{ selectedVenue.name }}</span>
+            <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5" *ngIf="selectedVenue.address">
               {{ selectedVenue.address }}
             </p>
           </div>
@@ -54,21 +54,22 @@ interface CityPreset {
         <button
           type="button"
           (click)="useVenueLocation()"
-          class="px-3 py-1.5 rounded-lg bg-primary text-surface font-semibold hover:bg-primary/90 transition-colors whitespace-nowrap self-start sm:self-auto"
+          class="px-3.5 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity whitespace-nowrap self-start sm:self-auto inline-flex items-center gap-1.5"
         >
-          <i class="fa-solid fa-copy mr-1"></i> Usar datos de la sede
+          <i class="fa-solid fa-copy text-xs" aria-hidden="true"></i>
+          <span>Usar datos de la sede</span>
         </button>
       </div>
 
       <!-- Address Input -->
       <div>
-        <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+        <label class="block font-label text-label-lg text-light-on-surface dark:text-dark-on-surface mb-1.5">
           Dirección del Evento / Recinto
         </label>
 
         <div class="relative flex items-center">
-          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-dark/40 text-sm">
-            <i class="fa-solid fa-map-pin text-primary"></i>
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-light-primary dark:text-dark-primary text-sm" aria-hidden="true">
+            <i class="fa-solid fa-map-pin"></i>
           </span>
 
           <input
@@ -76,7 +77,7 @@ interface CityPreset {
             [(ngModel)]="address"
             (ngModelChange)="onAddressManualChange()"
             placeholder="Ej. Dakota s/n, Nápoles, Benito Juárez, 03810 Ciudad de México, CDMX"
-            class="w-full pl-10 pr-12 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+            class="w-full pl-10 pr-12 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
           />
 
           <button
@@ -84,13 +85,13 @@ interface CityPreset {
             type="button"
             (click)="clearAddress()"
             title="Borrar texto"
-            class="absolute right-2 p-1.5 rounded-lg text-dark/40 hover:text-dark hover:bg-dark/5 transition-colors text-xs"
+            class="absolute right-2 p-1.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors text-xs"
           >
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
-        <p class="text-xs text-dark/50 mt-1">
+        <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
           La dirección física se almacena para que los asistentes puedan buscar el show por ubicación y llegar al recinto.
         </p>
       </div>
@@ -98,16 +99,16 @@ interface CityPreset {
       <!-- Quick City Presets for Map -->
       <div>
         <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-semibold text-dark/70">Ubicar rápidamente por ciudad:</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ubicar rápidamente por ciudad:</span>
 
           <button
             type="button"
             (click)="acquireCurrentLocation()"
             [disabled]="isLocating()"
-            class="text-xs text-primary font-bold hover:underline inline-flex items-center gap-1"
+            class="font-label text-label-sm text-light-primary dark:text-dark-primary font-bold hover:underline inline-flex items-center gap-1 disabled:opacity-50"
           >
-            <i class="fa-solid fa-location-crosshairs" *ngIf="!isLocating()"></i>
-            <tf-spinner size="sm" color="primary" *ngIf="isLocating()"></tf-spinner>
+            <i class="fa-solid fa-location-crosshairs" *ngIf="!isLocating()" aria-hidden="true"></i>
+            <tf-spinner size="sm" *ngIf="isLocating()"></tf-spinner>
             <span>Mi ubicación GPS</span>
           </button>
         </div>
@@ -117,9 +118,9 @@ interface CityPreset {
             type="button"
             *ngFor="let city of cityPresets"
             (click)="applyPreset(city)"
-            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-dark/5 text-dark/80 hover:bg-primary/20 hover:text-dark border border-dark/10 transition-colors"
+            class="px-3 py-1 rounded-md font-label text-label-sm bg-light-surface dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-primary-container/60 dark:hover:bg-dark-primary-container/50 transition-colors"
           >
-            <i class="fa-solid fa-location-dot text-primary mr-1 text-[10px]"></i> {{ city.name }}
+            <i class="fa-solid fa-location-dot text-light-primary dark:text-dark-primary mr-1 text-[10px]" aria-hidden="true"></i> {{ city.name }}
           </button>
         </div>
       </div>

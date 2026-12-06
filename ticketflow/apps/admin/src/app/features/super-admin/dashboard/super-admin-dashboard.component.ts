@@ -10,27 +10,27 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, RouterModule, SpinnerComponent],
   template: `
-    <div class="space-y-8">
+    <div class="flex flex-col gap-gutter-xl">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
-          <span class="text-[10px] font-black uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full inline-block mb-2">
+          <span class="inline-flex items-center px-3 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm font-bold uppercase tracking-wider mb-2">
             Panel de Control Central
           </span>
-          <h1 class="text-2xl sm:text-3xl font-black text-dark tracking-tight">
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Métricas Globales de la Plataforma
           </h1>
-          <p class="text-xs sm:text-sm text-dark/60 mt-1">
-            Resumen consolidado de ventas, comisiones, ocupación y usuarios en TicketFlow.
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+            Resumen consolidado de ventas, comisiones, ocupación y usuarios en BoletoCoqueto.
           </p>
         </div>
 
         <button
           type="button"
           (click)="loadMetrics()"
-          class="px-4 py-2 rounded-xl bg-white border border-dark/10 hover:bg-dark/5 text-dark font-bold text-xs shadow-sm transition flex items-center gap-2 self-start sm:self-auto"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-sm font-bold hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change self-start sm:self-auto"
         >
-          <i class="fa-solid fa-rotate-right"></i>
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
           <span>Actualizar Datos</span>
         </button>
       </div>
@@ -38,166 +38,210 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
       <!-- Loading state -->
       <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3">
         <tf-spinner size="lg"></tf-spinner>
-        <p class="text-xs text-dark/50">Cargando métricas globales...</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Cargando métricas globales...
+        </p>
       </div>
 
       <!-- Error State -->
-      <div *ngIf="errorMessage()" class="p-4 rounded-2xl bg-contrast/10 border border-contrast/20 text-contrast text-xs">
-        {{ errorMessage() }}
+      <div
+        *ngIf="errorMessage()"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container border border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm flex items-center gap-2.5"
+      >
+        <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+        <span>{{ errorMessage() }}</span>
       </div>
 
       <!-- Metrics Content -->
-      <div *ngIf="!isLoading() && metrics()" class="space-y-8">
+      <div *ngIf="!isLoading() && metrics()" class="flex flex-col gap-gutter-xl">
         <!-- Main Financial KPI Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
           <!-- GMV -->
-          <div class="p-6 rounded-2xl bg-white border border-dark/10 shadow-sm space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-dark/50 uppercase tracking-wider">Volumen Total (GMV)</span>
-              <i class="fa-solid fa-coins text-amber-500 text-lg"></i>
+          <div class="p-5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm font-bold text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
+                Volumen Total (GMV)
+              </span>
+              <span class="w-9 h-9 rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-coins" aria-hidden="true"></i>
+              </span>
             </div>
-            <p class="text-2xl sm:text-3xl font-black text-dark font-mono">
-              \${{ metrics()!.total_gmv | number:'1.2-2' }} <span class="text-xs font-normal text-dark/50">MXN</span>
+            <p class="font-mono text-headline-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              \${{ metrics()!.total_gmv | number:'1.2-2' }}
+              <span class="font-label text-label-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">MXN</span>
             </p>
-            <p class="text-[11px] text-dark/50">
-              En <strong class="text-dark font-semibold">{{ metrics()!.total_orders_count }}</strong> órdenes confirmadas
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              En <strong class="font-mono font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">{{ metrics()!.total_orders_count }}</strong> órdenes confirmadas
             </p>
           </div>
 
           <!-- Platform Commissions -->
-          <div class="p-6 rounded-2xl bg-white border border-dark/10 shadow-sm space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-dark/50 uppercase tracking-wider">Comisiones TicketFlow</span>
-              <i class="fa-solid fa-chart-line text-emerald-600 text-lg"></i>
+          <div class="p-5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm font-bold text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
+                Comisiones Plataforma
+              </span>
+              <span class="w-9 h-9 rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+              </span>
             </div>
-            <p class="text-2xl sm:text-3xl font-black text-emerald-600 font-mono">
-              \${{ metrics()!.total_platform_commission | number:'1.2-2' }} <span class="text-xs font-normal text-dark/50">MXN</span>
+            <p class="font-mono text-headline-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
+              \${{ metrics()!.total_platform_commission | number:'1.2-2' }}
+              <span class="font-label text-label-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">MXN</span>
             </p>
-            <p class="text-[11px] text-emerald-700/70 font-medium">
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Ingresos netos por comisión de servicio
             </p>
           </div>
 
           <!-- Tickets Sold -->
-          <div class="p-6 rounded-2xl bg-white border border-dark/10 shadow-sm space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-dark/50 uppercase tracking-wider">Boletos Emitidos</span>
-              <i class="fa-solid fa-ticket text-cyan-600 text-lg"></i>
+          <div class="p-5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm font-bold text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
+                Boletos Emitidos
+              </span>
+              <span class="w-9 h-9 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+              </span>
             </div>
-            <p class="text-2xl sm:text-3xl font-black text-dark font-mono">
+            <p class="font-mono text-headline-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
               {{ metrics()!.total_tickets_sold | number }}
             </p>
-            <p class="text-[11px] text-dark/50">
-              Entradas con código QR único
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Boletos con código QR único
             </p>
           </div>
 
           <!-- Active Events -->
-          <div class="p-6 rounded-2xl bg-white border border-dark/10 shadow-sm space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-dark/50 uppercase tracking-wider">Eventos Activos</span>
-              <i class="fa-solid fa-masks-theater text-indigo-600 text-lg"></i>
+          <div class="p-5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm font-bold text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
+                Eventos Activos
+              </span>
+              <span class="w-9 h-9 rounded-lg bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-masks-theater" aria-hidden="true"></i>
+              </span>
             </div>
-            <p class="text-2xl sm:text-3xl font-black text-dark font-mono">
+            <p class="font-mono text-headline-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
               {{ metrics()!.active_events_count }}
             </p>
-            <p class="text-[11px] text-dark/50">
-              De <strong class="text-dark font-semibold">{{ metrics()!.total_events_count }}</strong> eventos registrados en total
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              De <strong class="font-mono font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">{{ metrics()!.total_events_count }}</strong> eventos registrados en total
             </p>
           </div>
         </div>
 
         <!-- Ecosystem Stats: Users, Artists, Venues -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
           <!-- Venues Box -->
-          <div class="p-6 rounded-3xl bg-white border border-dark/10 shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg font-bold">
-                  <i class="fa-solid fa-location-dot"></i>
-                </div>
-                <div>
-                  <h2 class="font-black text-base text-dark">Recintos / Venues</h2>
-                  <p class="text-xs text-dark/50">Sedes registradas en la plataforma</p>
-                </div>
+          <div class="p-6 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                  Recintos / Sedes
+                </h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Sedes registradas en la plataforma
+                </p>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 pt-2">
-              <div class="p-3.5 rounded-2xl bg-dark/5 border border-dark/10">
-                <span class="text-[10px] uppercase font-bold text-dark/40 block">Totales</span>
-                <span class="text-xl font-black text-dark font-mono">{{ metrics()!.total_venues_count }}</span>
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div class="p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
+                <span class="font-label text-label-sm uppercase font-bold text-light-on-surface-variant dark:text-dark-on-surface-variant block">
+                  Totales
+                </span>
+                <span class="font-mono text-headline-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {{ metrics()!.total_venues_count }}
+                </span>
               </div>
-              <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
-                <span class="text-[10px] uppercase font-bold text-emerald-700 block">Verificados</span>
-                <span class="text-xl font-black text-emerald-800 font-mono">{{ metrics()!.verified_venues_count }}</span>
+              <div class="p-3.5 rounded-lg bg-light-primary-container/60 dark:bg-dark-primary-container/50 border border-light-primary/30 dark:border-dark-primary/30">
+                <span class="font-label text-label-sm uppercase font-bold text-light-on-primary-container dark:text-dark-on-primary-container block">
+                  Verificados
+                </span>
+                <span class="font-mono text-headline-md font-bold text-light-on-primary-container dark:text-dark-on-primary-container tabular-nums">
+                  {{ metrics()!.verified_venues_count }}
+                </span>
               </div>
             </div>
 
-            <a routerLink="/super-admin/venues">
-              <button
-                type="button"
-                class="w-full mt-2 py-2.5 rounded-xl bg-dark hover:bg-dark/90 text-white text-xs font-bold transition flex items-center justify-center gap-2"
-              >
-                <span>Auditar y Verificar Recintos</span>
-                <i class="fa-solid fa-arrow-right"></i>
-              </button>
+            <a
+              routerLink="/super-admin/venues"
+              class="w-full py-2.5 px-4 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary hover:opacity-90 font-label text-label-lg font-bold transition-opacity duration-state-change inline-flex items-center justify-center gap-2"
+            >
+              <span>Auditar y Verificar Recintos</span>
+              <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
             </a>
           </div>
 
           <!-- Artists Box -->
-          <div class="p-6 rounded-3xl bg-white border border-dark/10 shadow-sm space-y-4">
+          <div class="p-6 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-4">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-accent/20 text-accent flex items-center justify-center text-lg font-bold">
-                <i class="fa-solid fa-microphone"></i>
+              <div class="w-10 h-10 rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-microphone" aria-hidden="true"></i>
               </div>
               <div>
-                <h2 class="font-black text-base text-dark">Artistas & Creadores</h2>
-                <p class="text-xs text-dark/50">Perfiles públicos de agrupación</p>
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                  Artistas & Creadores
+                </h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Perfiles públicos de agrupación
+                </p>
               </div>
             </div>
 
-            <div class="p-4 rounded-2xl bg-dark/5 border border-dark/10 flex items-center justify-between">
-              <span class="text-xs font-bold text-dark/60">Perfiles Creados</span>
-              <span class="text-2xl font-black text-dark font-mono">{{ metrics()!.total_artists_count }}</span>
+            <div class="p-4 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex items-center justify-between">
+              <span class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Perfiles Creados
+              </span>
+              <span class="font-mono text-headline-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                {{ metrics()!.total_artists_count }}
+              </span>
             </div>
 
-            <a routerLink="/super-admin/users">
-              <button
-                type="button"
-                class="w-full mt-2 py-2.5 rounded-xl bg-dark hover:bg-dark/90 text-white text-xs font-bold transition flex items-center justify-center gap-2"
-              >
-                <span>Gestionar Creadores y Roles</span>
-                <i class="fa-solid fa-arrow-right"></i>
-              </button>
+            <a
+              routerLink="/super-admin/users"
+              class="w-full py-2.5 px-4 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary hover:opacity-90 font-label text-label-lg font-bold transition-opacity duration-state-change inline-flex items-center justify-center gap-2"
+            >
+              <span>Gestionar Creadores y Roles</span>
+              <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
             </a>
           </div>
 
           <!-- Users Box -->
-          <div class="p-6 rounded-3xl bg-white border border-dark/10 shadow-sm space-y-4">
+          <div class="p-6 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-4">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center text-lg font-bold">
-                <i class="fa-solid fa-users"></i>
+              <div class="w-10 h-10 rounded-lg bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-users" aria-hidden="true"></i>
               </div>
               <div>
-                <h2 class="font-black text-base text-dark">Usuarios Registrados</h2>
-                <p class="text-xs text-dark/50">Cuentas totales de compradores y staff</p>
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                  Usuarios Registrados
+                </h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Cuentas totales de compradores y staff
+                </p>
               </div>
             </div>
 
-            <div class="p-4 rounded-2xl bg-dark/5 border border-dark/10 flex items-center justify-between">
-              <span class="text-xs font-bold text-dark/60">Cuentas Registradas</span>
-              <span class="text-2xl font-black text-dark font-mono">{{ metrics()!.total_users_count }}</span>
+            <div class="p-4 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex items-center justify-between">
+              <span class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Cuentas Registradas
+              </span>
+              <span class="font-mono text-headline-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                {{ metrics()!.total_users_count }}
+              </span>
             </div>
 
-            <a routerLink="/super-admin/users">
-              <button
-                type="button"
-                class="w-full mt-2 py-2.5 rounded-xl bg-dark hover:bg-dark/90 text-white text-xs font-bold transition flex items-center justify-center gap-2"
-              >
-                <span>Ver Todos los Usuarios</span>
-                <i class="fa-solid fa-arrow-right"></i>
-              </button>
+            <a
+              routerLink="/super-admin/users"
+              class="w-full py-2.5 px-4 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary hover:opacity-90 font-label text-label-lg font-bold transition-opacity duration-state-change inline-flex items-center justify-center gap-2"
+            >
+              <span>Ver Todos los Usuarios</span>
+              <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
             </a>
           </div>
         </div>

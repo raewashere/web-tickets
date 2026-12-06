@@ -1,0 +1,25 @@
+{
+  "name": "BoletoCoqueto Admin — Control de Acceso",
+  "short_name": "BC Admin",
+  "description": "Portal de administración y control de acceso QR con modo offline para BoletoCoqueto.",
+  "start_url": "/access-control",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#210B2C",
+  "background_color": "#151315",
+  "lang": "es-MX",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}

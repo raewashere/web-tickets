@@ -10,12 +10,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EventStaffService } from './event-staff.service';
 import { AuthService } from '@ticketflow/data-access';
 import type { EventStaffMember, StaffInvitationWithRelations } from '@ticketflow/models';
-import {
-  ButtonComponent,
-  CardComponent,
-  BadgeComponent,
-  SpinnerComponent,
-} from '@ticketflow/shared-ui';
+import { SpinnerComponent } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'app-event-staff',
@@ -23,20 +18,18 @@ import {
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    ButtonComponent,
-    CardComponent,
     SpinnerComponent,
   ],
   template: `
-    <div class="space-y-6">
+    <div class="flex flex-col gap-gutter-md">
       <!-- Section Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
         <div>
-          <h3 class="text-lg font-bold text-dark flex items-center gap-2">
-            <i class="fa-solid fa-shield-halved text-primary"></i>
+          <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
             <span>Personal de Control de Admisión</span>
           </h3>
-          <p class="text-xs text-dark/60 mt-0.5">
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
             Invita a validadores de boletos por correo. Solo tendrán acceso al escáner para este evento específico.
           </p>
         </div>
@@ -44,23 +37,26 @@ import {
         <button
           type="button"
           (click)="showInviteForm.set(!showInviteForm())"
-          class="px-3.5 py-2 rounded-xl bg-primary text-surface font-bold text-xs hover:bg-primary/90 transition-all flex items-center gap-1.5 shadow-xs"
+          class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity self-start sm:self-auto"
         >
-          <i [class]="showInviteForm() ? 'fa-solid fa-xmark' : 'fa-solid fa-user-plus'"></i>
+          <i [class]="showInviteForm() ? 'fa-solid fa-xmark' : 'fa-solid fa-user-plus'" aria-hidden="true"></i>
           <span>{{ showInviteForm() ? 'Cancelar' : 'Invitar Validador' }}</span>
         </button>
       </div>
 
       <!-- Invite Form Drawer / Card -->
-      <tf-card *ngIf="showInviteForm()">
-        <form [formGroup]="inviteForm" (ngSubmit)="onSendInvite()" class="space-y-4">
-          <div class="flex items-center justify-between border-b border-dark/10 pb-3">
-            <h4 class="text-sm font-bold text-dark">Nueva Invitación para Validación de Accesos</h4>
-            <span class="text-[11px] text-dark/50 font-mono">Rol: Doorman</span>
+      <div
+        *ngIf="showInviteForm()"
+        class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4"
+      >
+        <form [formGroup]="inviteForm" (ngSubmit)="onSendInvite()" class="flex flex-col gap-4">
+          <div class="flex items-center justify-between border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 pb-3">
+            <h4 class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Nueva Invitación para Validación de Accesos</h4>
+            <span class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">Rol: Doorman</span>
           </div>
 
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Correo Electrónico del Validador *
             </label>
             <div class="flex flex-col sm:flex-row gap-2">
@@ -68,140 +64,138 @@ import {
                 type="email"
                 formControlName="email"
                 placeholder="validador@ejemplo.com"
-                class="flex-1 px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary text-xs transition-all"
+                class="flex-1 px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
               />
-              <tf-button
+              <button
                 type="submit"
-                variant="primary"
-                size="md"
                 [disabled]="inviteForm.invalid || isInviting()"
+                class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-50"
               >
-                <span *ngIf="!isInviting()"><i class="fa-solid fa-paper-plane mr-1.5"></i> Enviar Invitación</span>
-                <tf-spinner *ngIf="isInviting()" size="sm" color="surface"></tf-spinner>
-              </tf-button>
+                <span *ngIf="!isInviting()" class="inline-flex items-center gap-1.5"><i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i> Enviar Invitación</span>
+                <tf-spinner *ngIf="isInviting()" size="sm" color="white"></tf-spinner>
+              </button>
             </div>
             <p
               *ngIf="inviteForm.get('email')?.touched && inviteForm.get('email')?.invalid"
-              class="text-xs text-danger mt-1"
+              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
             >
               Ingresa un correo electrónico válido.
             </p>
           </div>
 
-          <p class="text-[11px] text-dark/60 bg-dark/5 p-3 rounded-xl leading-relaxed flex items-start gap-2">
-            <i class="fa-solid fa-circle-info text-secondary mt-0.5 flex-shrink-0"></i>
+          <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant bg-light-surface-container dark:bg-dark-surface-container p-3 rounded-md border border-light-outline-variant/50 dark:border-dark-outline-variant/50 leading-relaxed flex items-start gap-2">
+            <i class="fa-solid fa-circle-info text-light-primary dark:text-dark-primary mt-0.5 shrink-0" aria-hidden="true"></i>
             <span>Al invitar al validador, se generará un enlace único. La persona podrá registrarse o iniciar sesión con Google/Correo para aceptar y acceder inmediatamente a la pantalla de escaneo de este evento.</span>
           </p>
         </form>
-      </tf-card>
+      </div>
 
       <!-- Alert Message -->
       <div
         *ngIf="feedbackMessage()"
-        class="p-4 rounded-2xl text-xs font-semibold flex items-center justify-between"
+        class="p-3.5 rounded-lg font-body text-body-sm flex items-center justify-between gap-2"
         [ngClass]="{
-          'bg-contrast/10 text-contrast border border-contrast/30': feedbackType() === 'success',
-          'bg-danger/10 text-danger border border-danger/30': feedbackType() === 'error'
+          'bg-light-tertiary-container text-light-on-tertiary-container': feedbackType() === 'success',
+          'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container': feedbackType() === 'error'
         }"
       >
         <span>{{ feedbackMessage() }}</span>
-        <button type="button" (click)="feedbackMessage.set(null)" class="text-xs font-bold opacity-60 hover:opacity-100">
-          <i class="fa-solid fa-xmark"></i>
+        <button type="button" (click)="feedbackMessage.set(null)" class="text-xs font-bold opacity-70 hover:opacity-100 px-1">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
       </div>
 
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-12 flex flex-col items-center justify-center gap-2">
-        <tf-spinner size="md" color="primary"></tf-spinner>
-        <span class="text-xs text-dark/50">Cargando personal asignado...</span>
+        <tf-spinner size="md"></tf-spinner>
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando personal asignado...</span>
       </div>
 
       <!-- Staff Lists -->
-      <div *ngIf="!isLoading()" class="space-y-6">
+      <div *ngIf="!isLoading()" class="flex flex-col gap-gutter-md">
         <!-- 1. Active / Accepted Staff -->
-        <tf-card>
-          <div class="space-y-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-bold text-dark">Validadores Activos</span>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-secondary/20 text-secondary font-bold">
-                  {{ staffList().length }}
+        <div class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Validadores Activos</span>
+              <span class="font-mono text-xs px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-bold tabular-nums">
+                {{ staffList().length }}
+              </span>
+            </div>
+          </div>
+
+          <div *ngIf="staffList().length === 0" class="py-6 text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No hay validadores activos para este evento aún.
+          </div>
+
+          <div *ngIf="staffList().length > 0" class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+            <div
+              *ngFor="let member of staffList()"
+              class="py-3 flex items-center justify-between gap-4 first:pt-0 last:pb-0"
+            >
+              <div>
+                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                  {{ member.profiles?.display_name || 'Validador' }}
+                </p>
+                <p class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">ID: {{ member.user_id.substring(0, 8) }}</p>
+              </div>
+
+              <button
+                type="button"
+                (click)="onRevokeStaff(member.id)"
+                class="px-3 py-1.5 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Pending Invitations -->
+        <div
+          *ngIf="pendingInvitations().length > 0"
+          class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 space-y-3"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Invitaciones Pendientes</span>
+              <span class="font-mono text-xs px-2 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-bold tabular-nums">
+                {{ pendingInvitations().length }}
+              </span>
+            </div>
+          </div>
+
+          <div class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+            <div
+              *ngFor="let inv of pendingInvitations()"
+              class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 first:pt-0 last:pb-0"
+            >
+              <div>
+                <span class="font-mono text-mono-md font-semibold text-light-on-surface dark:text-dark-on-surface block">{{ inv.email }}</span>
+                <span class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  Expira: {{ inv.expires_at | date:'dd/MM/yyyy' }}
                 </span>
               </div>
-            </div>
 
-            <div *ngIf="staffList().length === 0" class="py-6 text-center text-dark/40 text-xs">
-              No hay validadores activos para este evento aún.
-            </div>
-
-            <div *ngIf="staffList().length > 0" class="divide-y divide-dark/10">
-              <div
-                *ngFor="let member of staffList()"
-                class="py-3 flex items-center justify-between gap-4 text-xs"
-              >
-                <div>
-                  <p class="font-bold text-dark">
-                    {{ member.profiles?.display_name || 'Validador' }}
-                  </p>
-                  <p class="text-[11px] text-dark/50">ID: {{ member.user_id.substring(0, 8) }}</p>
-                </div>
-
+              <div class="flex items-center gap-2">
                 <button
                   type="button"
-                  (click)="onRevokeStaff(member.id)"
-                  class="px-3 py-1 rounded-lg hover:bg-danger/10 text-danger font-bold text-xs transition-colors"
+                  (click)="copyInviteLink(inv.token)"
+                  class="px-3 py-1.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm hover:bg-light-primary-container/50 transition-colors inline-flex items-center gap-1"
                 >
-                  Remover
+                  <i class="fa-regular fa-copy" aria-hidden="true"></i> Copiar Enlace
+                </button>
+                <button
+                  type="button"
+                  (click)="onRevokeInvite(inv.id)"
+                  class="px-3 py-1.5 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity"
+                >
+                  Cancelar
                 </button>
               </div>
             </div>
           </div>
-        </tf-card>
-
-        <!-- 2. Pending Invitations -->
-        <tf-card *ngIf="pendingInvitations().length > 0">
-          <div class="space-y-4">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-bold text-dark">Invitaciones Pendientes</span>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-tertiary/20 text-tertiary font-bold">
-                  {{ pendingInvitations().length }}
-                </span>
-              </div>
-            </div>
-
-            <div class="divide-y divide-dark/10">
-              <div
-                *ngFor="let inv of pendingInvitations()"
-                class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-              >
-                <div>
-                  <span class="font-bold text-dark block font-mono">{{ inv.email }}</span>
-                  <span class="text-[10px] text-dark/50">
-                    Expira: {{ inv.expires_at | date:'dd/MM/yyyy' }}
-                  </span>
-                </div>
-
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    (click)="copyInviteLink(inv.token)"
-                    class="px-2.5 py-1 rounded-lg bg-dark/5 hover:bg-dark/10 text-dark font-bold text-[11px] transition-colors flex items-center gap-1"
-                  >
-                    <i class="fa-regular fa-copy text-secondary"></i> Copiar Enlace
-                  </button>
-                  <button
-                    type="button"
-                    (click)="onRevokeInvite(inv.id)"
-                    class="px-2.5 py-1 rounded-lg hover:bg-danger/10 text-danger font-bold text-[11px] transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </tf-card>
+        </div>
       </div>
     </div>
   `,

@@ -1,41 +1,49 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
 @Component({
   selector: 'app-super-admin-layout',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RouterModule],
   template: `
-    <div class="space-y-6">
+    <div class="flex flex-col gap-gutter-lg">
       <!-- Super-Admin Tab Navigation Bar -->
-      <div class="border-b border-dark/10 pb-2">
-        <nav class="flex items-center gap-2 sm:gap-4 overflow-x-auto text-xs sm:text-sm">
+      <div class="border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
+        <nav aria-label="Navegación Super-Admin" class="flex items-center gap-2 sm:gap-3 overflow-x-auto">
           <a
             routerLink="/super-admin"
             [routerLinkActiveOptions]="{ exact: true }"
-            routerLinkActive="bg-dark text-white font-black shadow-sm"
-            class="px-4 py-2 rounded-xl text-dark/70 hover:text-dark hover:bg-dark/5 font-bold transition whitespace-nowrap flex items-center gap-2"
+            routerLinkActive
+            #metricsRla="routerLinkActive"
+            [class]="metricsRla.isActive
+              ? 'px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold shadow-sm transition-colors duration-state-change whitespace-nowrap inline-flex items-center gap-2'
+              : 'px-4 py-2 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant font-label text-label-lg transition-colors duration-state-change whitespace-nowrap inline-flex items-center gap-2'"
           >
-            <i class="fa-solid fa-chart-pie"></i>
+            <i class="fa-solid fa-chart-pie" aria-hidden="true"></i>
             <span>Métricas Globales</span>
           </a>
 
           <a
             routerLink="/super-admin/venues"
-            routerLinkActive="bg-dark text-white font-black shadow-sm"
-            class="px-4 py-2 rounded-xl text-dark/70 hover:text-dark hover:bg-dark/5 font-bold transition whitespace-nowrap flex items-center gap-2"
+            routerLinkActive
+            #venuesRla="routerLinkActive"
+            [class]="venuesRla.isActive
+              ? 'px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold shadow-sm transition-colors duration-state-change whitespace-nowrap inline-flex items-center gap-2'
+              : 'px-4 py-2 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant font-label text-label-lg transition-colors duration-state-change whitespace-nowrap inline-flex items-center gap-2'"
           >
-            <i class="fa-solid fa-location-dot"></i>
+            <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
             <span>Moderar Recintos</span>
           </a>
 
           <a
             routerLink="/super-admin/users"
-            routerLinkActive="bg-dark text-white font-black shadow-sm"
-            class="px-4 py-2 rounded-xl text-dark/70 hover:text-dark hover:bg-dark/5 font-bold transition whitespace-nowrap flex items-center gap-2"
+            routerLinkActive
+            #usersRla="routerLinkActive"
+            [class]="usersRla.isActive
+              ? 'px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold shadow-sm transition-colors duration-state-change whitespace-nowrap inline-flex items-center gap-2'
+              : 'px-4 py-2 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant font-label text-label-lg transition-colors duration-state-change whitespace-nowrap inline-flex items-center gap-2'"
           >
-            <i class="fa-solid fa-users-gear"></i>
+            <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
             <span>Gestionar Usuarios & Roles</span>
           </a>
         </nav>

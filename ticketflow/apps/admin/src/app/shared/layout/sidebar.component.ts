@@ -146,13 +146,13 @@ export class SidebarComponent implements OnInit {
     { label: 'Mi Perfil', route: '/artist/profile', icon: 'fa-solid fa-microphone-lines' },
     { label: 'Eventos', route: '/events', icon: 'fa-solid fa-calendar-days' },
     { label: 'Recintos', route: '/venues', icon: 'fa-solid fa-location-dot' },
-    { label: 'Boletos y Cupones', route: '/events', icon: 'fa-solid fa-ticket', exact: true },
     { label: 'Control de Acceso', route: '/access-control', icon: 'fa-solid fa-qrcode' },
     { label: 'Finanzas', route: '/finances', icon: 'fa-solid fa-wallet' },
     { label: 'Reembolsos', route: '/refunds', icon: 'fa-solid fa-rotate-left' },
   ];
 
   async ngOnInit(): Promise<void> {
+    await this.auth.waitForAuthReady();
     const user = this.auth.user();
     if (user) {
       try {
@@ -180,9 +180,9 @@ export class SidebarComponent implements OnInit {
   get displayName(): string {
     return (
       this.artist()?.name ||
-      this.auth.user()?.user_metadata?.['full_name'] ||
+      (this.auth.user()?.user_metadata?.['full_name'] as string) ||
       this.auth.user()?.email ||
-      'Los Blenders'
+      'Mi Cuenta'
     );
   }
 
@@ -191,7 +191,7 @@ export class SidebarComponent implements OnInit {
     if (roles.includes('doorman') && !roles.includes('artist') && !roles.includes('admin')) {
       return 'Control de acceso';
     }
-    return this.artist() ? 'Artista verificado' : 'Aliado creativo';
+    return this.artist()?.artist_types?.name || this.auth.user()?.email || 'Portal de Artista';
   }
 
   get userInitial(): string {

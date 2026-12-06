@@ -14,15 +14,6 @@ import { AuthService } from '@ticketflow/data-access';
 import type { ArtistType, ArtistWithType } from '@ticketflow/models';
 import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
 
-const DEFAULT_AVATAR_URL =
-  'https://lh3.googleusercontent.com/aida/ALJJyrCXDt1QV1bgAGA29SBWwMNjVDKXv95mSTzbRwEcwSLZOWuuZ21kl8vMECTJ_MnTtQ1BU8RfDB1b1dmDFmKIh5U48u-SuihSgpB-oasUDxLlIOytE7knOPulDk3tdaySINGC-unm7MLabIXuxaJbLF6WV1dn_J5EbwOpNpLlQXMlWIin_ME8_j76OcDE452ycLREaKo45RuVXXa3Yo8IB9Fdx8a7iyKPkg2ECLTvm5Jo_aVuqIeSXMmKKQEOUwg';
-
-const DEFAULT_GALLERY_URLS = [
-  'https://lh3.googleusercontent.com/aida/ALJJyrCxylyEqorBjDdDuRJQYRTOonmhgrYG8GiACVwIe0xNpYvvnYSi4iSukxJB_VMbmEo7BC0yAHNB9ax3ImD8yBelWxw-8FYhtjHmL_PIyq99Iq3ryqvV624mZXq7eHyube8ooi7z0jhcapiZICEDGSnjqvPbSSBWlLJOvpFeZRStHyeitncTd87cE0HNjCm7wnESDTQGb31BVRP1kDr2aXVOxrxFywNZSUzraQT87MOro4bu8b_x',
-  'https://lh3.googleusercontent.com/aida/ALJJyrAYyM9noYSfd43JFLqIr_t9BgygAppvMU9ZFJxAVmaO-HQrH0nyAJNvm911xBQ8sVWN5xnWFLKdKbzINZ8Aw_DcRlFMvtNN2SFXnrNzeeNWVV9F2UOM14x4m6x_r-8j5YAHmYsRD84Uj9NdJbYLtx4li_1biZzHQXdsovuFQfWZqsjariN3KH8fhQwP17UNKY0_1FIebS5zyOp1AYFvGaaVdwS0QsPMIn0p9TzxDsthKZjTAfb-2rQVjg',
-  'https://lh3.googleusercontent.com/aida/ALJJyrCrRz__kLpc_ANyUtjQbNpoitMd_AM3nP9feB4x-o7HYP5kB5OhjgPVJWBEGCy1b696xXSz4CQjPOk2tauQsJ1UFByDvkhK1b7NjRjHq3FVKvhODg9ABsNLzMgv_y5SX10YKmJpH2BpC59gLqrhYLfWu5tU1zmr3kw3KAX8uzYSv2pCVmwTsHVrF9c_1kAlJE8a_kxMtC3YHWMy6qru_ezYGmSysPvXOwL2BVK3OMWmObi5W8OCxOg',
-];
-
 @Component({
   selector: 'app-artist-detail',
   standalone: true,
@@ -44,14 +35,28 @@ const DEFAULT_GALLERY_URLS = [
         <button
           id="save-profile-btn"
           type="button"
-          [disabled]="isSaving()"
+          [disabled]="isSaving() || isLoading()"
           (click)="saveProfile()"
-          class="hidden lg:inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change disabled:opacity-60"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity disabled:opacity-60 self-start sm:self-auto"
         >
           <tf-spinner *ngIf="isSaving()" size="sm"></tf-spinner>
           <span id="save-profile-label">
             {{ saveSuccessLabel() ? '¡Perfil guardado!' : (isSaving() ? 'Guardando...' : 'Guardar Perfil') }}
           </span>
+        </button>
+      </div>
+
+      <!-- Error Alert -->
+      <div
+        *ngIf="errorMessage()"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm flex items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" (click)="errorMessage.set(null)" class="text-xs font-bold underline">
+          Cerrar
         </button>
       </div>
 
@@ -70,20 +75,25 @@ const DEFAULT_GALLERY_URLS = [
         <section class="lg:col-span-7 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
           <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
             <img
-              [src]="photoPreviewUrl()"
-              [alt]="'Foto de perfil de ' + artistName"
+              *ngIf="photoPreviewUrl()"
+              [src]="photoPreviewUrl()!"
+              [alt]="'Foto de perfil de ' + (artistName || 'artista')"
               class="w-20 h-20 rounded-full object-cover border-2 border-light-secondary shrink-0"
             />
+            <div
+              *ngIf="!photoPreviewUrl()"
+              class="w-20 h-20 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center font-headline text-2xl font-bold border-2 border-light-secondary shrink-0"
+            >
+              {{ (artistName || 'A').charAt(0).toUpperCase() }}
+            </div>
+
             <div class="flex flex-col gap-1.5">
-              <div class="flex items-center gap-2">
-                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                  {{ artistName || 'Los Blenders' }}
-                </h2>
-                <span class="inline-flex items-center gap-1 bg-light-tertiary-container text-light-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-label-sm">
-                  <i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i>
-                  <span>Verificado</span>
-                </span>
-              </div>
+              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                {{ artistName || 'Completa tu nombre artístico' }}
+              </h2>
+              <p *ngIf="artist()?.artist_types?.name" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {{ artist()?.artist_types?.name }}
+              </p>
               <input
                 #avatarInput
                 type="file"
@@ -91,49 +101,51 @@ const DEFAULT_GALLERY_URLS = [
                 class="hidden"
                 (change)="onAvatarPicked($event)"
               />
-              <button
-                type="button"
-                (click)="triggerAvatarPicker()"
-                class="self-start px-3.5 py-1.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm hover:bg-light-primary-container/50 transition-colors"
-              >
-                <span>Cambiar foto</span>
-              </button>
+              <div class="flex items-center gap-2 mt-1">
+                <button
+                  type="button"
+                  (click)="triggerAvatarPicker()"
+                  class="px-3.5 py-1.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm hover:bg-light-primary-container/50 transition-colors"
+                >
+                  {{ photoPreviewUrl() ? 'Cambiar foto' : 'Subir foto' }}
+                </button>
+                <button
+                  *ngIf="photoPreviewUrl()"
+                  type="button"
+                  (click)="removeAvatar()"
+                  class="px-3 py-1.5 rounded-md text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container/40 transition-colors"
+                >
+                  Quitar
+                </button>
+              </div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
             <label class="flex flex-col gap-1">
-              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Nombre artístico</span>
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Nombre artístico *</span>
               <input
                 type="text"
                 [(ngModel)]="artistName"
                 name="artistName"
-                placeholder="Los Blenders"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+                required
+                minlength="2"
+                placeholder="Ej. Banda o proyecto artístico"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
             </label>
 
             <label class="flex flex-col gap-1">
-              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Tipo de artista</span>
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Tipo de artista *</span>
               <select
-                *ngIf="artistTypes().length > 0"
                 [(ngModel)]="selectedArtistTypeId"
                 name="artistTypeId"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
               >
+                <option value="">Selecciona una categoría</option>
                 <option *ngFor="let t of artistTypes()" [value]="t.id">
                   {{ t.name }}
                 </option>
-              </select>
-              <select
-                *ngIf="artistTypes().length === 0"
-                name="artistTypeFallback"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
-              >
-                <option>Músico / Banda</option>
-                <option>Comediante (Stand Up)</option>
-                <option>Teatro / Artes Escénicas</option>
-                <option>Conferencista</option>
               </select>
             </label>
           </div>
@@ -141,10 +153,11 @@ const DEFAULT_GALLERY_URLS = [
           <label class="flex flex-col gap-1">
             <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Biografía</span>
             <textarea
-              rows="3"
+              rows="4"
               [(ngModel)]="artistDescription"
               name="artistDescription"
-              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+              placeholder="Cuéntale a tu público sobre tu trayectoria, estilo y proyectos..."
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
             ></textarea>
           </label>
 
@@ -163,41 +176,49 @@ const DEFAULT_GALLERY_URLS = [
               <button
                 type="button"
                 (click)="triggerGalleryPicker()"
-                class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
+                class="font-label text-label-sm font-semibold text-light-primary dark:text-dark-primary hover:underline"
               >
-                <span>+ Agregar foto</span>
+                + Agregar fotos
               </button>
             </div>
-            <div class="grid grid-cols-3 gap-gutter-sm">
+
+            <div *ngIf="galleryDisplayUrls().length > 0" class="grid grid-cols-3 gap-gutter-sm">
               <div
                 *ngFor="let url of galleryDisplayUrls(); let idx = index"
-                class="relative group rounded-md overflow-hidden"
+                class="relative group rounded-md overflow-hidden border border-light-outline-variant/60 dark:border-dark-outline-variant/60"
               >
                 <img
                   [src]="url"
                   alt="Foto de galería del artista"
-                  class="w-full h-24 object-cover rounded-md"
+                  (click)="lightboxPhoto.set(url)"
+                  class="w-full h-24 object-cover cursor-pointer group-hover:scale-105 transition-transform duration-200"
                 />
                 <button
-                  *ngIf="galleryDisplayUrls().length > 1"
                   type="button"
                   (click)="removeGalleryItem(idx)"
                   aria-label="Eliminar foto de galería"
-                  class="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-light-inverse-surface/80 text-light-inverse-on-surface flex items-center justify-center text-xs transition-opacity"
+                  class="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-light-inverse-surface/85 text-light-inverse-on-surface flex items-center justify-center text-xs transition-opacity"
                 >
-                  <i class="fa-solid fa-xmark"></i>
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
               </div>
+            </div>
+
+            <div
+              *ngIf="galleryDisplayUrls().length === 0"
+              class="p-6 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant"
+            >
+              Aún no has subido fotos a tu galería pública.
             </div>
           </div>
         </section>
 
-        <!-- Right Column: Contact & Meta Pixel Tracking -->
+        <!-- Right Column: Contact, Fiscal Data & Meta Pixel -->
         <section class="lg:col-span-5 flex flex-col gap-gutter-lg">
 
           <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
             <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Contacto y Redes
+              Contacto y Booking
             </h2>
 
             <label class="flex flex-col gap-1">
@@ -206,8 +227,8 @@ const DEFAULT_GALLERY_URLS = [
                 type="email"
                 [(ngModel)]="artistEmail"
                 name="artistEmail"
-                placeholder="booking@losblenders.mx"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+                placeholder="contacto@tuproyecto.com"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
             </label>
 
@@ -217,10 +238,53 @@ const DEFAULT_GALLERY_URLS = [
                 type="tel"
                 [(ngModel)]="artistPhone"
                 name="artistPhone"
-                placeholder="+52 55 4192 8830"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface font-mono text-mono-md focus:outline-none focus:ring-2 focus:ring-light-primary"
+                placeholder="+52 55 0000 0000"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
             </label>
+          </div>
+
+          <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
+            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              Datos Fiscales (Opcional)
+            </h2>
+
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Razón Social / Nombre Fiscal</span>
+              <input
+                type="text"
+                [(ngModel)]="legalName"
+                name="legalName"
+                placeholder="Razón social o nombre completo"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+              />
+            </label>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">RFC</span>
+                <input
+                  type="text"
+                  [(ngModel)]="taxId"
+                  name="taxId"
+                  maxlength="13"
+                  placeholder="XAXX010101000"
+                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md uppercase focus:outline-none focus:ring-2 focus:ring-light-primary"
+                />
+              </label>
+
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Código Postal</span>
+                <input
+                  type="text"
+                  [(ngModel)]="postalCode"
+                  name="postalCode"
+                  maxlength="5"
+                  placeholder="06700"
+                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary"
+                />
+              </label>
+            </div>
           </div>
 
           <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
@@ -232,16 +296,16 @@ const DEFAULT_GALLERY_URLS = [
             </div>
 
             <label class="flex flex-col gap-1">
-              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Meta Pixel ID</span>
+              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Meta Pixel ID (14-17 dígitos)</span>
               <input
                 type="text"
                 [(ngModel)]="metaPixelId"
                 name="metaPixelId"
-                placeholder="148290384712904"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface font-mono text-mono-md tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary"
+                placeholder="Ej. 123456789012345"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
               <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Mide conversiones de tus campañas en Instagram y Facebook.
+                Opcional. Mide conversiones de tus campañas en Instagram y Facebook.
               </span>
             </label>
           </div>
@@ -250,6 +314,25 @@ const DEFAULT_GALLERY_URLS = [
 
       </div>
 
+    </div>
+
+    <!-- Gallery Lightbox Modal -->
+    <div
+      *ngIf="lightboxPhoto()"
+      (click)="lightboxPhoto.set(null)"
+      class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div class="relative max-w-3xl w-full flex flex-col items-center" (click)="$event.stopPropagation()">
+        <button
+          type="button"
+          (click)="lightboxPhoto.set(null)"
+          aria-label="Cerrar vista previa"
+          class="self-end mb-2 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center"
+        >
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+        <img [src]="lightboxPhoto()!" alt="Foto ampliada" class="max-h-[80vh] w-auto rounded-lg object-contain shadow-2xl" />
+      </div>
     </div>
   `,
 })
@@ -266,64 +349,71 @@ export class ArtistDetailComponent implements OnInit {
   readonly isLoading = signal(true);
   readonly isSaving = signal(false);
   readonly saveSuccessLabel = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly lightboxPhoto = signal<string | null>(null);
 
-  readonly photoPreviewUrl = signal<string>(DEFAULT_AVATAR_URL);
-  readonly existingGalleryUrls = signal<string[]>([...DEFAULT_GALLERY_URLS]);
+  readonly photoPreviewUrl = signal<string | null>(null);
+  readonly existingGalleryUrls = signal<string[]>([]);
   readonly pendingGalleryPreviews = signal<string[]>([]);
   private selectedPhotoFile: File | null = null;
   private pendingGalleryFiles: File[] = [];
 
-  // Form fields initialized with prototype values
-  artistName = 'Los Blenders';
+  artistName = '';
   selectedArtistTypeId = '';
-  artistDescription =
-    'Con más de una década en la escena independiente mexicana, Los Blenders han llevado su sonido crudo y melódico de los foros de la CDMX a festivales internacionales.';
-  artistEmail = 'booking@losblenders.mx';
-  artistPhone = '+52 55 4192 8830';
-  metaPixelId = '148290384712904';
+  artistDescription = '';
+  artistEmail = '';
+  artistPhone = '';
+  metaPixelId = '';
+  legalName = '';
+  taxId = '';
+  postalCode = '';
 
   galleryDisplayUrls(): string[] {
     return [...this.existingGalleryUrls(), ...this.pendingGalleryPreviews()];
   }
 
   async ngOnInit(): Promise<void> {
+    await this.auth.waitForAuthReady();
     await this.loadProfile();
   }
 
   async loadProfile(): Promise<void> {
     this.isLoading.set(true);
+    this.errorMessage.set(null);
+
     try {
       const user = this.auth.user();
       const [types, profile] = await Promise.all([
-        this.artistsService.getArtistTypes().catch(() => []),
-        user ? this.artistsService.getMyArtistProfile(user.id).catch(() => null) : Promise.resolve(null),
+        this.artistsService.getArtistTypes(),
+        user ? this.artistsService.getMyArtistProfile(user.id) : Promise.resolve(null),
       ]);
 
       this.artistTypes.set(types);
-      if (types.length > 0) {
-        this.selectedArtistTypeId = types[0].id;
-      }
 
       if (profile) {
         this.artist.set(profile);
-        this.artistName = profile.name || 'Los Blenders';
-        this.selectedArtistTypeId = profile.artist_type_id || (types[0]?.id ?? '');
-        this.artistDescription =
-          profile.description ||
-          'Con más de una década en la escena independiente mexicana, Los Blenders han llevado su sonido crudo y melódico de los foros de la CDMX a festivales internacionales.';
-        this.artistEmail = profile.email || user?.email || 'booking@losblenders.mx';
-        this.artistPhone = profile.phone_number || '+52 55 4192 8830';
-        this.metaPixelId = profile.meta_pixel_id || '148290384712904';
-
-        if (profile.photo_url) {
-          this.photoPreviewUrl.set(profile.photo_url);
-        }
-        if (profile.gallery_urls && profile.gallery_urls.length > 0) {
-          this.existingGalleryUrls.set([...profile.gallery_urls]);
+        this.artistName = profile.name || '';
+        this.selectedArtistTypeId = profile.artist_type_id || '';
+        this.artistDescription = profile.description || '';
+        this.artistEmail = profile.email || '';
+        this.artistPhone = profile.phone_number || '';
+        this.metaPixelId = profile.meta_pixel_id || '';
+        this.legalName = profile.legal_name || '';
+        this.taxId = profile.tax_id || '';
+        this.postalCode = profile.postal_code || '';
+        this.photoPreviewUrl.set(profile.photo_url || null);
+        this.existingGalleryUrls.set(profile.gallery_urls ? [...profile.gallery_urls] : []);
+      } else {
+        this.artist.set(null);
+        this.artistEmail = user?.email || '';
+        if (types.length > 0 && !this.selectedArtistTypeId) {
+          this.selectedArtistTypeId = types[0].id;
         }
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Error loading artist profile:', err);
+      const msg = err instanceof Error ? err.message : 'No se pudo cargar el perfil del artista.';
+      this.errorMessage.set(msg);
     } finally {
       this.isLoading.set(false);
     }
@@ -344,6 +434,14 @@ export class ArtistDetailComponent implements OnInit {
       this.photoPreviewUrl.set(reader.result as string);
     };
     reader.readAsDataURL(file);
+  }
+
+  removeAvatar(): void {
+    this.selectedPhotoFile = null;
+    this.photoPreviewUrl.set(null);
+    if (this.avatarInput?.nativeElement) {
+      this.avatarInput.nativeElement.value = '';
+    }
   }
 
   triggerGalleryPicker(): void {
@@ -381,15 +479,33 @@ export class ArtistDetailComponent implements OnInit {
 
   async saveProfile(): Promise<void> {
     if (this.isSaving()) return;
+    this.errorMessage.set(null);
 
     const user = this.auth.user();
     if (!user) {
-      this.triggerSavedFeedback();
+      this.errorMessage.set('Debes iniciar sesión para guardar tu perfil.');
       return;
     }
 
-    if (!this.artistName.trim()) {
-      this.toast.error('Nombre requerido', 'Ingresa el nombre artístico.');
+    if (this.artistName.trim().length < 2) {
+      this.errorMessage.set('Ingresa un nombre artístico de al menos 2 caracteres.');
+      return;
+    }
+
+    if (this.artistTypes().length > 0 && !this.selectedArtistTypeId) {
+      this.errorMessage.set('Selecciona un tipo de artista.');
+      return;
+    }
+
+    const emailTrim = this.artistEmail.trim();
+    if (emailTrim && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      this.errorMessage.set('El correo electrónico de contacto no tiene un formato válido.');
+      return;
+    }
+
+    const pixelTrim = this.metaPixelId.trim();
+    if (pixelTrim && !/^\d{14,17}$/.test(pixelTrim)) {
+      this.errorMessage.set('El Meta Pixel ID debe contener entre 14 y 17 dígitos numéricos.');
       return;
     }
 
@@ -399,14 +515,14 @@ export class ArtistDetailComponent implements OnInit {
       name: this.artistName.trim(),
       artist_type_id: this.selectedArtistTypeId || null,
       description: this.artistDescription.trim() || null,
-      email: this.artistEmail.trim() || null,
+      email: emailTrim || null,
       phone_number: this.artistPhone.trim() || null,
-      photo_url: this.photoPreviewUrl(),
+      photo_url: this.selectedPhotoFile ? this.artist()?.photo_url ?? null : this.photoPreviewUrl(),
       gallery_urls: this.existingGalleryUrls(),
-      meta_pixel_id: this.metaPixelId.trim() || null,
-      legal_name: this.artist()?.legal_name || null,
-      tax_id: this.artist()?.tax_id || null,
-      postal_code: this.artist()?.postal_code || null,
+      meta_pixel_id: pixelTrim || null,
+      legal_name: this.legalName.trim() || null,
+      tax_id: this.taxId.trim().toUpperCase() || null,
+      postal_code: this.postalCode.trim() || null,
     };
 
     try {
@@ -432,10 +548,12 @@ export class ArtistDetailComponent implements OnInit {
       this.pendingGalleryFiles = [];
       this.pendingGalleryPreviews.set([]);
 
+      this.toast.success('Perfil guardado', 'Tus cambios se guardaron correctamente.');
       this.triggerSavedFeedback();
       await this.loadProfile();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'No se pudo guardar el perfil.';
+      this.errorMessage.set(msg);
       this.toast.error('Error al guardar', msg);
     } finally {
       this.isSaving.set(false);

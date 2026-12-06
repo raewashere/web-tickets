@@ -19,10 +19,7 @@ import {
 import { TicketsService, UpsertCouponDto } from '../tickets.service';
 import { AuthService } from '@ticketflow/data-access';
 import type { Coupon, CouponType, TicketType } from '@ticketflow/models';
-import {
-  ButtonComponent,
-  SpinnerComponent,
-} from '@ticketflow/shared-ui';
+import { SpinnerComponent } from '@ticketflow/shared-ui';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
 @Component({
@@ -31,70 +28,65 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    ButtonComponent,
     SpinnerComponent,
     RouterModule,
   ],
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark/60 backdrop-blur-sm">
-      <div class="bg-surface rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-dark/10">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+      <div class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant">
         <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-dark/10 bg-surface">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
           <div>
-            <h3 class="text-lg font-bold text-dark">
+            <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
               {{ coupon ? 'Editar Cupón de Descuento' : 'Nuevo Cupón o Cortesía' }}
             </h3>
-            <p class="text-xs text-dark/60 mt-0.5">
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
               Crea códigos promocionales porcentuales, fijos o pases 100% cortesía.
             </p>
           </div>
           <button
             type="button"
             (click)="onCancel()"
-            class="text-dark/40 hover:text-dark p-1.5 rounded-lg transition-colors"
+            class="w-8 h-8 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center transition-colors"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
         <!-- Form Body -->
-        <form [formGroup]="couponForm" (ngSubmit)="onSubmit()" class="p-6 space-y-4">
+        <form [formGroup]="couponForm" (ngSubmit)="onSubmit()" class="p-6 flex flex-col gap-4">
           <!-- Error alert -->
           <div
             *ngIf="errorMessage()"
-            class="p-3 rounded-xl bg-contrast/10 border border-contrast/20 text-contrast text-xs flex items-center gap-2"
+            class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-2"
           >
-            <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-            </svg>
+            <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
             <span>{{ errorMessage() }}</span>
           </div>
 
           <!-- Code -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
                 Código Promocional *
               </label>
               <button
                 type="button"
                 (click)="autoGenerateCode()"
-                class="text-xs text-primary hover:underline font-semibold flex items-center gap-1"
+                class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline font-semibold inline-flex items-center gap-1"
               >
-                <i class="fa-solid fa-dice"></i> Generar Código
+                <i class="fa-solid fa-dice text-xs" aria-hidden="true"></i> Generar Código
               </button>
             </div>
             <input
               type="text"
               formControlName="code"
               placeholder="Ej. PRENSA-2026, VIP10, AMIGOS50"
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark uppercase font-mono placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md uppercase"
             />
             <p
               *ngIf="couponForm.get('code')?.touched && couponForm.get('code')?.invalid"
-              class="text-xs text-contrast mt-1"
+              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
             >
               El código es obligatorio (mínimo 3 caracteres).
             </p>
@@ -104,13 +96,13 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Coupon Type -->
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Tipo de Descuento *
               </label>
               <select
                 formControlName="type"
                 (change)="onTypeChange()"
-                class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
               >
                 <option value="percentage">Porcentaje (%)</option>
                 <option value="fixed">Monto Fijo ($ MXN)</option>
@@ -122,15 +114,15 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
             <!-- 2x1 explanation -->
             <div
               *ngIf="couponForm.get('type')?.value === 'bogo'"
-              class="p-3 rounded-xl bg-secondary/15 border border-secondary/30 text-xs text-dark flex items-start gap-2"
+              class="p-3 rounded-lg bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-body text-xs flex items-start gap-2"
             >
-              <i class="fa-solid fa-gift text-secondary mt-0.5"></i>
+              <i class="fa-solid fa-gift mt-0.5 shrink-0" aria-hidden="true"></i>
               <span>Por cada 2 boletos del mismo tipo, 1 es gratis (ej. 4 boletos → paga 2).</span>
             </div>
 
             <!-- Value (conditional) -->
             <div *ngIf="couponForm.get('type')?.value !== 'courtesy' && couponForm.get('type')?.value !== 'bogo'">
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 {{ couponForm.get('type')?.value === 'percentage' ? 'Porcentaje (%) *' : 'Monto Fijo ($ MXN) *' }}
               </label>
               <input
@@ -140,33 +132,33 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
                 step="any"
                 formControlName="value"
                 [placeholder]="couponForm.get('type')?.value === 'percentage' ? 'Ej. 25' : 'Ej. 150'"
-                class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
               />
             </div>
           </div>
 
           <!-- Ticket Type / SKU association -->
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5 flex items-center gap-1.5">
-              <i class="fa-solid fa-ticket text-secondary"></i> Aplicar a Tipo de Boleto (por SKU)
+            <label class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5 flex items-center gap-1.5">
+              <i class="fa-solid fa-ticket text-light-primary dark:text-dark-primary" aria-hidden="true"></i> Aplicar a Tipo de Boleto (por SKU)
             </label>
             <select
               formControlName="ticket_sku"
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
             >
               <option value="">Todos los tipos de boleto (Sin restricción de SKU)</option>
               <option *ngFor="let tt of ticketTypes()" [value]="tt.sku">
                 {{ tt.name }} (SKU: {{ tt.sku }}) — \${{ tt.price | number:'1.2-2' }} MXN
               </option>
             </select>
-            <p class="text-[11px] text-dark/50 mt-1">
+            <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
               Si seleccionas un tipo de boleto específico, el descuento o cortesía se aplicará únicamente a los boletos con ese SKU.
             </p>
           </div>
 
           <!-- Max Uses -->
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Límite Máximo de Usos (dejar vacío para ilimitado)
             </label>
             <input
@@ -175,7 +167,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
               step="1"
               formControlName="max_uses"
               placeholder="Ilimitado"
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
             />
           </div>
 
@@ -183,66 +175,64 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Valid From -->
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Válido Desde *
               </label>
               <input
                 type="datetime-local"
                 formControlName="valid_from"
-                class="w-full px-4 py-2 rounded-xl border border-dark/20 bg-surface text-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-xs transition-all"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
               />
             </div>
 
             <!-- Valid Until -->
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Válido Hasta (opcional)
               </label>
               <input
                 type="datetime-local"
                 formControlName="valid_until"
-                class="w-full px-4 py-2 rounded-xl border border-dark/20 bg-surface text-dark focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-xs transition-all"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
               />
             </div>
           </div>
 
           <!-- Active checkbox -->
-          <div class="flex items-center gap-3 p-3 rounded-xl bg-dark/5 border border-dark/10">
+          <div class="flex items-center gap-3 p-3 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
             <input
               type="checkbox"
               id="is_active"
               formControlName="is_active"
-              class="w-4 h-4 rounded text-primary focus:ring-primary border-dark/30 cursor-pointer"
+              class="w-4 h-4 rounded text-light-primary focus:ring-light-primary border-light-outline-variant cursor-pointer"
             />
-            <label for="is_active" class="text-xs font-semibold text-dark cursor-pointer select-none">
+            <label for="is_active" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer select-none">
               Cupón activo y disponible para canjear en taquilla
             </label>
           </div>
 
           <!-- Footer Actions -->
-          <div class="flex items-center justify-end gap-3 pt-3 border-t border-dark/10">
-            <tf-button
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <button
               type="button"
-              variant="secondary"
-              size="md"
               (click)="onCancel()"
               [disabled]="isSubmitting()"
+              class="px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-50"
             >
               Cancelar
-            </tf-button>
+            </button>
 
-            <tf-button
+            <button
               type="submit"
-              variant="primary"
-              size="md"
               [disabled]="couponForm.invalid || isSubmitting()"
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
             >
               <span *ngIf="!isSubmitting()">{{ coupon ? 'Guardar Cambios' : 'Crear Cupón' }}</span>
-              <span *ngIf="isSubmitting()" class="flex items-center gap-2">
-                <tf-spinner size="sm" color="dark"></tf-spinner>
+              <span *ngIf="isSubmitting()" class="inline-flex items-center gap-2">
+                <tf-spinner size="sm" color="white"></tf-spinner>
                 <span>Guardando...</span>
               </span>
-            </tf-button>
+            </button>
           </div>
         </form>
       </div>

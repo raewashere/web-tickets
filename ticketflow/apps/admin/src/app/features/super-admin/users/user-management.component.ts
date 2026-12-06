@@ -10,42 +10,45 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, FormsModule, SpinnerComponent],
   template: `
-    <div class="space-y-6">
+    <div class="flex flex-col gap-gutter-lg">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
-          <span class="text-[10px] font-black uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full inline-block mb-2">
+          <span class="inline-flex items-center px-3 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm font-bold uppercase tracking-wider mb-2">
             Administración de Usuarios
           </span>
-          <h1 class="text-2xl sm:text-3xl font-black text-dark tracking-tight">
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Gestión Global de Usuarios y Roles
           </h1>
-          <p class="text-xs sm:text-sm text-dark/60 mt-1">
-            Asigna o revoca manualmente permisos de Super-Admin, Artista, Doorman o Comprador.
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+            Asigna o revoca manualmente permisos de Super-Admin, Artista, Portero o Comprador.
           </p>
         </div>
 
         <button
           type="button"
           (click)="loadUsers()"
-          class="px-4 py-2 rounded-xl bg-white border border-dark/10 hover:bg-dark/5 text-dark font-bold text-xs shadow-sm transition flex items-center gap-2 self-start sm:self-auto"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-sm font-bold hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change self-start sm:self-auto"
         >
-          <i class="fa-solid fa-rotate-right"></i>
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
           <span>Actualizar Cuentas</span>
         </button>
       </div>
 
       <!-- Filters & Search Bar -->
-      <div class="p-4 rounded-2xl bg-white border border-dark/10 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col md:flex-row items-center justify-between gap-4">
         <!-- Search Input -->
         <div class="w-full md:max-w-md relative">
           <input
             type="text"
             [(ngModel)]="searchQuery"
+            aria-label="Buscar por correo o nombre de usuario"
             placeholder="Buscar por correo o nombre de usuario..."
-            class="w-full pl-10 pr-4 py-2 rounded-xl border border-dark/20 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            class="w-full pl-10 pr-4 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
           />
-          <span class="absolute left-3.5 top-2.5 text-dark/40 text-sm"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <span class="absolute left-3.5 top-2.5 text-light-outline dark:text-dark-outline text-sm">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          </span>
         </div>
 
         <!-- Role Filter Tabs -->
@@ -53,66 +56,67 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
           <button
             type="button"
             (click)="selectedRoleFilter.set('all')"
-            [class.bg-dark]="selectedRoleFilter() === 'all'"
-            [class.text-white]="selectedRoleFilter() === 'all'"
-            [class.bg-dark/5]="selectedRoleFilter() !== 'all'"
-            [class.text-dark]="selectedRoleFilter() !== 'all'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [class]="selectedRoleFilter() === 'all'
+              ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary transition-colors duration-state-change'
+              : 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-semibold bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90 transition-colors duration-state-change'"
           >
             Todos ({{ users().length }})
           </button>
           <button
             type="button"
             (click)="selectedRoleFilter.set('admin')"
-            [class.bg-contrast]="selectedRoleFilter() === 'admin'"
-            [class.text-white]="selectedRoleFilter() === 'admin'"
-            [class.bg-dark/5]="selectedRoleFilter() !== 'admin'"
-            [class.text-dark]="selectedRoleFilter() !== 'admin'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [class]="selectedRoleFilter() === 'admin'
+              ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error transition-colors duration-state-change'
+              : 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-semibold bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90 transition-colors duration-state-change'"
           >
             Admins
           </button>
           <button
             type="button"
             (click)="selectedRoleFilter.set('artist')"
-            [class.bg-accent]="selectedRoleFilter() === 'artist'"
-            [class.text-white]="selectedRoleFilter() === 'artist'"
-            [class.bg-dark/5]="selectedRoleFilter() !== 'artist'"
-            [class.text-dark]="selectedRoleFilter() !== 'artist'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [class]="selectedRoleFilter() === 'artist'
+              ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-tertiary text-light-on-tertiary transition-colors duration-state-change'
+              : 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-semibold bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90 transition-colors duration-state-change'"
           >
             Artistas
           </button>
           <button
             type="button"
             (click)="selectedRoleFilter.set('doorman')"
-            [class.bg-primary]="selectedRoleFilter() === 'doorman'"
-            [class.text-white]="selectedRoleFilter() === 'doorman'"
-            [class.bg-dark/5]="selectedRoleFilter() !== 'doorman'"
-            [class.text-dark]="selectedRoleFilter() !== 'doorman'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [class]="selectedRoleFilter() === 'doorman'
+              ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-secondary text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary transition-colors duration-state-change'
+              : 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-semibold bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90 transition-colors duration-state-change'"
           >
-            Doormen
+            Porteros
           </button>
         </div>
       </div>
 
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg" color="primary"></tf-spinner>
-        <span class="text-xs text-dark/60 font-medium">Cargando directorio de usuarios...</span>
+        <tf-spinner size="lg"></tf-spinner>
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Cargando directorio de usuarios...
+        </span>
       </div>
 
       <!-- Error State -->
-      <div *ngIf="errorMessage()" class="p-4 rounded-2xl bg-contrast/10 border border-contrast/20 text-contrast text-xs">
-        {{ errorMessage() }}
+      <div
+        *ngIf="errorMessage()"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container border border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm flex items-center gap-2.5"
+      >
+        <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+        <span>{{ errorMessage() }}</span>
       </div>
 
       <!-- Users Table Card -->
-      <div *ngIf="!isLoading() && filteredUsers().length > 0" class="bg-white rounded-2xl border border-dark/10 shadow-sm overflow-hidden">
+      <div
+        *ngIf="!isLoading() && filteredUsers().length > 0"
+        class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden"
+      >
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm">
-            <thead class="bg-dark/5 border-b border-dark/10 text-dark/60 font-bold uppercase text-[10px] tracking-wider">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-light-surface-container-high dark:bg-dark-surface-container-high border-b border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm font-bold uppercase tracking-wider">
               <tr>
                 <th class="py-3.5 px-4 sm:px-6">Usuario</th>
                 <th class="py-3.5 px-4">Roles Activos</th>
@@ -120,12 +124,15 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                 <th class="py-3.5 px-4 sm:px-6 text-right">Acción</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-dark/10">
-              <tr *ngFor="let u of filteredUsers()" class="hover:bg-dark/[0.02] transition">
+            <tbody class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+              <tr
+                *ngFor="let u of filteredUsers()"
+                class="hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change"
+              >
                 <!-- Name & Avatar -->
                 <td class="py-4 px-4 sm:px-6">
                   <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-dark/5 border border-dark/10 overflow-hidden flex items-center justify-center font-black text-xs text-dark shrink-0">
+                    <div class="w-9 h-9 rounded-full bg-light-primary-container dark:bg-dark-primary-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden flex items-center justify-center font-label text-label-sm font-bold text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">
                       <img
                         *ngIf="u.avatar_url"
                         [src]="u.avatar_url"
@@ -137,8 +144,12 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                       </span>
                     </div>
                     <div>
-                      <p class="font-bold text-dark leading-tight">{{ u.display_name || 'Sin nombre asignado' }}</p>
-                      <p class="text-[11px] text-dark/50 font-mono">{{ u.email }}</p>
+                      <p class="font-body text-body-sm font-bold text-light-on-surface dark:text-dark-on-surface leading-tight">
+                        {{ u.display_name || 'Sin nombre asignado' }}
+                      </p>
+                      <p class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {{ u.email }}
+                      </p>
                     </div>
                   </div>
                 </td>
@@ -148,25 +159,25 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                   <div class="flex flex-wrap gap-1.5">
                     <span
                       *ngIf="u.roles.includes('admin')"
-                      class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-contrast/15 text-contrast border border-contrast/20"
+                      class="px-2.5 py-0.5 rounded-full font-label text-label-sm font-bold uppercase tracking-wider bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container"
                     >
                       Admin
                     </span>
                     <span
                       *ngIf="u.roles.includes('artist')"
-                      class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-accent/15 text-accent border border-accent/20"
+                      class="px-2.5 py-0.5 rounded-full font-label text-label-sm font-bold uppercase tracking-wider bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container"
                     >
                       Artista
                     </span>
                     <span
                       *ngIf="u.roles.includes('doorman')"
-                      class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary/15 text-primary border border-primary/20"
+                      class="px-2.5 py-0.5 rounded-full font-label text-label-sm font-bold uppercase tracking-wider bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container"
                     >
-                      Doorman
+                      Portero
                     </span>
                     <span
                       *ngIf="u.roles.includes('customer') || u.roles.length === 0"
-                      class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-dark/5 text-dark/70"
+                      class="px-2.5 py-0.5 rounded-full font-label text-label-sm bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
                     >
                       Comprador
                     </span>
@@ -175,7 +186,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
 
                 <!-- Registered Date -->
                 <td class="py-4 px-4">
-                  <span class="text-xs text-dark/60">
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                     {{ u.created_at | date:'mediumDate' }}
                   </span>
                 </td>
@@ -185,9 +196,9 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                   <button
                     type="button"
                     (click)="openRoleModal(u)"
-                    class="px-3 py-1.5 rounded-lg bg-dark/5 hover:bg-dark/10 text-dark font-bold text-xs transition border border-dark/10 flex items-center gap-1.5 ml-auto"
+                    class="px-3.5 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface-container-low hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm font-bold transition-colors duration-state-change border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center gap-1.5 ml-auto"
                   >
-                    <i class="fa-solid fa-gear"></i>
+                    <i class="fa-solid fa-gear" aria-hidden="true"></i>
                     <span>Gestionar Roles</span>
                   </button>
                 </td>
@@ -198,10 +209,17 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
       </div>
 
       <!-- Empty State -->
-      <div *ngIf="!isLoading() && filteredUsers().length === 0" class="p-12 text-center bg-white rounded-2xl border border-dashed border-dark/20 space-y-2">
-        <i class="fa-solid fa-users text-3xl text-dark/40 block mb-2"></i>
-        <h3 class="font-bold text-dark text-base">No se encontraron usuarios</h3>
-        <p class="text-xs text-dark/50">Prueba cambiando los términos del buscador o el filtro de rol.</p>
+      <div
+        *ngIf="!isLoading() && filteredUsers().length === 0"
+        class="p-12 text-center bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant space-y-2"
+      >
+        <i class="fa-solid fa-users text-3xl text-light-outline dark:text-dark-outline block mb-2" aria-hidden="true"></i>
+        <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+          No se encontraron usuarios
+        </h3>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Prueba cambiando los términos del buscador o el filtro de rol.
+        </p>
       </div>
 
       <!-- Role Management Modal -->
@@ -211,89 +229,106 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
         (click)="closeRoleModal()"
       >
         <div
-          class="bg-white rounded-3xl max-w-lg w-full shadow-2xl p-6 sm:p-8 space-y-6 relative"
+          class="bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant rounded-xl max-w-lg w-full shadow-2xl p-6 sm:p-8 space-y-6 relative"
           (click)="$event.stopPropagation()"
         >
           <button
             type="button"
             (click)="closeRoleModal()"
-            class="absolute top-4 right-4 w-8 h-8 rounded-full bg-dark/5 hover:bg-dark/10 text-dark flex items-center justify-center text-sm font-bold transition"
+            aria-label="Cerrar modal de roles"
+            class="absolute top-4 right-4 w-8 h-8 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant hover:opacity-80 text-light-on-surface dark:text-dark-on-surface flex items-center justify-center text-sm font-bold transition-opacity"
           >
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
 
           <!-- Modal Header -->
           <div class="space-y-1">
-            <span class="text-[10px] font-bold text-primary uppercase tracking-wider block">Permisos de Acceso</span>
-            <h2 class="text-xl font-black text-dark">
+            <span class="font-label text-label-sm font-bold text-light-primary dark:text-dark-primary uppercase tracking-wider block">
+              Permisos de Acceso
+            </span>
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
               Roles de {{ selectedUserForRole()!.display_name || selectedUserForRole()!.email }}
             </h2>
-            <p class="text-xs text-dark/50 font-mono">{{ selectedUserForRole()!.email }}</p>
+            <p class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {{ selectedUserForRole()!.email }}
+            </p>
           </div>
 
           <!-- Roles Checkbox List -->
-          <div class="space-y-3 border-y border-dark/10 py-4">
+          <div class="space-y-3 border-y border-light-outline-variant dark:border-dark-outline-variant py-4">
             <!-- Admin -->
-            <label class="flex items-center justify-between p-3.5 rounded-2xl border border-dark/10 hover:border-contrast/40 transition cursor-pointer bg-dark/[0.01]">
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 hover:border-light-error dark:hover:border-dark-error transition-colors cursor-pointer">
               <div class="space-y-0.5">
-                <span class="font-bold text-dark text-sm flex items-center gap-1.5">
-                  <i class="fa-solid fa-bolt text-contrast"></i> Super-Administrador (admin)
+                <span class="font-label text-label-lg font-bold text-light-on-surface dark:text-dark-on-surface flex items-center gap-1.5">
+                  <i class="fa-solid fa-bolt text-light-error dark:text-dark-error" aria-hidden="true"></i>
+                  <span>Super-Administrador (admin)</span>
                 </span>
-                <p class="text-xs text-dark/50">Acceso total a métricas, moderación de recintos y gestión de usuarios.</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Acceso total a métricas, moderación de recintos y gestión de usuarios.
+                </p>
               </div>
               <input
                 type="checkbox"
                 [checked]="hasRole(selectedUserForRole()!, 'admin')"
                 (change)="toggleRole(selectedUserForRole()!, 'admin', $event)"
-                class="w-5 h-5 rounded text-contrast focus:ring-contrast/40"
+                class="w-5 h-5 rounded accent-light-primary dark:accent-dark-primary focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary shrink-0"
               />
             </label>
 
             <!-- Artist -->
-            <label class="flex items-center justify-between p-3.5 rounded-2xl border border-dark/10 hover:border-accent/40 transition cursor-pointer bg-dark/[0.01]">
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 hover:border-light-tertiary dark:hover:border-dark-tertiary transition-colors cursor-pointer">
               <div class="space-y-0.5">
-                <span class="font-bold text-dark text-sm flex items-center gap-1.5">
-                  <i class="fa-solid fa-microphone text-accent"></i> Artista / Creador (artist)
+                <span class="font-label text-label-lg font-bold text-light-on-surface dark:text-dark-on-surface flex items-center gap-1.5">
+                  <i class="fa-solid fa-microphone text-light-on-tertiary-container dark:text-dark-tertiary" aria-hidden="true"></i>
+                  <span>Artista / Creador (artist)</span>
                 </span>
-                <p class="text-xs text-dark/50">Creación de eventos, tipos de boletos, cupones y recintos.</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Creación de eventos, localidades, cupones y recintos.
+                </p>
               </div>
               <input
                 type="checkbox"
                 [checked]="hasRole(selectedUserForRole()!, 'artist')"
                 (change)="toggleRole(selectedUserForRole()!, 'artist', $event)"
-                class="w-5 h-5 rounded text-accent focus:ring-accent/40"
+                class="w-5 h-5 rounded accent-light-primary dark:accent-dark-primary focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary shrink-0"
               />
             </label>
 
             <!-- Doorman -->
-            <label class="flex items-center justify-between p-3.5 rounded-2xl border border-dark/10 hover:border-primary/40 transition cursor-pointer bg-dark/[0.01]">
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 hover:border-light-secondary dark:hover:border-dark-secondary transition-colors cursor-pointer">
               <div class="space-y-0.5">
-                <span class="font-bold text-dark text-sm flex items-center gap-1.5">
-                  <i class="fa-solid fa-shield-halved text-primary"></i> Control de Acceso (doorman)
+                <span class="font-label text-label-lg font-bold text-light-on-surface dark:text-dark-on-surface flex items-center gap-1.5">
+                  <i class="fa-solid fa-shield-halved text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+                  <span>Control de Acceso (doorman)</span>
                 </span>
-                <p class="text-xs text-dark/50">Validación y escaneo de códigos QR en puertas de eventos asignados.</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Validación y escaneo de códigos QR en puertas de eventos asignados.
+                </p>
               </div>
               <input
                 type="checkbox"
                 [checked]="hasRole(selectedUserForRole()!, 'doorman')"
                 (change)="toggleRole(selectedUserForRole()!, 'doorman', $event)"
-                class="w-5 h-5 rounded text-primary focus:ring-primary/40"
+                class="w-5 h-5 rounded accent-light-primary dark:accent-dark-primary focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary shrink-0"
               />
             </label>
 
             <!-- Customer -->
-            <label class="flex items-center justify-between p-3.5 rounded-2xl border border-dark/10 hover:border-dark/30 transition cursor-pointer bg-dark/[0.01]">
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 hover:border-light-primary dark:hover:border-dark-primary transition-colors cursor-pointer">
               <div class="space-y-0.5">
-                <span class="font-bold text-dark text-sm flex items-center gap-1.5">
-                  <i class="fa-solid fa-ticket text-dark"></i> Comprador (customer)
+                <span class="font-label text-label-lg font-bold text-light-on-surface dark:text-dark-on-surface flex items-center gap-1.5">
+                  <i class="fa-solid fa-ticket text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true"></i>
+                  <span>Comprador (customer)</span>
                 </span>
-                <p class="text-xs text-dark/50">Rol base para compra de boletos en la tienda.</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Rol base para compra de boletos en la tienda.
+                </p>
               </div>
               <input
                 type="checkbox"
                 [checked]="hasRole(selectedUserForRole()!, 'customer')"
                 (change)="toggleRole(selectedUserForRole()!, 'customer', $event)"
-                class="w-5 h-5 rounded text-dark focus:ring-dark/40"
+                class="w-5 h-5 rounded accent-light-primary dark:accent-dark-primary focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary shrink-0"
               />
             </label>
           </div>
@@ -303,7 +338,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
             <button
               type="button"
               (click)="closeRoleModal()"
-              class="px-5 py-2.5 rounded-xl bg-dark text-white font-bold text-xs hover:bg-dark/90 transition shadow-sm"
+              class="px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold hover:opacity-90 transition-opacity duration-state-change"
             >
               Listo / Cerrar
             </button>

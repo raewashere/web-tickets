@@ -159,7 +159,7 @@ export class DashboardService {
 
     let trendPercentage = 0;
     let isPositive = true;
-    let trendLabel = '+18% esta semana';
+    let trendLabel = '0% esta semana';
 
     if (previousWeekRevenue > 0) {
       trendPercentage = Math.round(((currentWeekRevenue - previousWeekRevenue) / previousWeekRevenue) * 100);

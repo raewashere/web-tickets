@@ -9,12 +9,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { VenuesService } from '../venues.service';
 import { VenueConfigFormComponent } from '../venue-config-form/venue-config-form.component';
 import type { VenueWithConfigurations, VenueConfiguration } from '@ticketflow/models';
-import {
-  ButtonComponent,
-  CardComponent,
-  BadgeComponent,
-  SpinnerComponent,
-} from '@ticketflow/shared-ui';
+import { SpinnerComponent } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'app-venue-detail',
@@ -22,113 +17,129 @@ import {
   imports: [
     CommonModule,
     RouterModule,
-    ButtonComponent,
-    CardComponent,
-    BadgeComponent,
     SpinnerComponent,
     VenueConfigFormComponent,
   ],
   template: `
-    <div class="max-w-6xl mx-auto space-y-6">
+    <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
       <!-- Breadcrumbs & Actions -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
-          <nav class="flex items-center gap-2 text-xs text-dark/60 mb-2">
-            <a routerLink="/venues" class="hover:text-primary transition-colors flex items-center gap-1">
+          <nav class="flex items-center gap-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mb-2">
+            <a routerLink="/venues" class="hover:text-light-primary dark:hover:text-dark-primary transition-colors flex items-center gap-1">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
               </svg>
               Sedes
             </a>
             <span>/</span>
-            <span class="text-dark font-semibold">{{ venue()?.name || 'Cargando...' }}</span>
+            <span class="text-light-on-surface dark:text-dark-on-surface font-semibold">{{ venue()?.name || 'Cargando...' }}</span>
           </nav>
 
-          <div class="flex items-center gap-3">
-            <h1 class="text-2xl sm:text-3xl font-bold text-dark tracking-tight">
+          <div class="flex flex-wrap items-center gap-3">
+            <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
               {{ venue()?.name }}
             </h1>
-            <tf-badge *ngIf="venue()?.verified" variant="primary">
-              <i class="fa-solid fa-check mr-1 text-[10px]"></i> Verificada
-            </tf-badge>
+            <span
+              *ngIf="venue()?.verified"
+              class="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm"
+            >
+              <i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i> Verificada
+            </span>
           </div>
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex items-center gap-3" *ngIf="venue()">
-          <a [routerLink]="['/venues', venue()!.id, 'edit']">
-            <tf-button variant="secondary" size="sm">
-              <i class="fa-solid fa-pen mr-1.5"></i> Editar Sede
-            </tf-button>
+        <div class="flex flex-wrap items-center gap-2.5" *ngIf="venue()">
+          <a
+            [routerLink]="['/venues', venue()!.id, 'edit']"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm font-semibold hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/30 transition-colors"
+          >
+            <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+            <span>Editar Sede</span>
           </a>
-          <tf-button variant="danger" size="sm" (click)="onDeleteVenue()" [disabled]="isDeletingVenue()">
-            <i class="fa-solid fa-trash mr-1.5"></i> Eliminar
-          </tf-button>
+          <button
+            type="button"
+            (click)="onDeleteVenue()"
+            [disabled]="isDeletingVenue()"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+          >
+            <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
+            <span>Eliminar</span>
+          </button>
         </div>
       </div>
 
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg" color="primary"></tf-spinner>
-        <p class="text-sm text-dark/60">Cargando información del recinto...</p>
+        <tf-spinner size="lg"></tf-spinner>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando información del recinto...</p>
       </div>
 
       <!-- Error State -->
       <div
         *ngIf="errorMessage()"
-        class="p-4 rounded-xl bg-danger/10 border border-danger/30 text-danger text-sm flex items-center gap-3"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-3"
       >
-        <i class="fa-solid fa-circle-exclamation text-danger text-base shrink-0"></i>
+        <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
         <span>{{ errorMessage() }}</span>
       </div>
 
       <!-- Main Content -->
-      <div *ngIf="!isLoading() && venue()" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div *ngIf="!isLoading() && venue()" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-start">
         <!-- Left Column: Venue Info & Floor Plan -->
-        <div class="space-y-6 lg:col-span-1">
+        <div class="flex flex-col gap-gutter-lg lg:col-span-1">
           <!-- Location Details Card -->
-          <tf-card title="Ubicación y Datos">
-            <div class="space-y-4 text-sm text-dark/80">
+          <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              Ubicación y Datos
+            </h2>
+
+            <div class="space-y-4">
               <div *ngIf="venue()!.address" class="space-y-1">
-                <span class="text-xs font-bold text-dark uppercase tracking-wider">Dirección:</span>
-                <p class="text-xs text-dark/80 flex items-start gap-1.5">
-                  <i class="fa-solid fa-map-pin text-primary mt-0.5"></i>
+                <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant block">Dirección:</span>
+                <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface flex items-start gap-1.5">
+                  <i class="fa-solid fa-map-pin text-light-primary dark:text-dark-primary mt-0.5" aria-hidden="true"></i>
                   <span>{{ venue()!.address }}</span>
                 </p>
               </div>
 
-              <div *ngIf="venue()!.latitude && venue()!.longitude" class="space-y-2">
-                <div class="flex items-center justify-between text-xs text-dark/60">
-                  <span>Coordenadas GPS:</span>
-                  <span class="font-mono">{{ venue()!.latitude }}, {{ venue()!.longitude }}</span>
+              <div *ngIf="venue()!.latitude && venue()!.longitude" class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Coordenadas GPS:</span>
+                  <span class="font-mono text-xs text-light-on-surface dark:text-dark-on-surface tabular-nums">{{ venue()!.latitude }}, {{ venue()!.longitude }}</span>
                 </div>
                 <a
                   [href]="'https://www.google.com/maps?q=' + venue()!.latitude + ',' + venue()!.longitude"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-dark/5 hover:bg-dark/10 text-xs font-semibold text-dark transition-colors"
+                  class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm font-semibold hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/30 transition-colors"
                 >
-                  <i class="fa-solid fa-location-dot text-primary"></i>
+                  <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
                   <span>Ver en Google Maps</span>
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
                 </a>
               </div>
 
-              <div *ngIf="!venue()!.latitude || !venue()!.longitude" class="text-xs text-dark/50 italic">
+              <div *ngIf="!venue()!.latitude || !venue()!.longitude" class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant italic">
                 Sin coordenadas registradas.
               </div>
 
-              <div class="pt-3 border-t border-dark/10 text-xs text-dark/50 space-y-1">
+              <div class="pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums space-y-1">
                 <div>Registrado: {{ venue()!.created_at | date:'mediumDate' }}</div>
                 <div *ngIf="venue()!.updated_at">Actualizado: {{ venue()!.updated_at | date:'mediumDate' }}</div>
               </div>
             </div>
-          </tf-card>
+          </section>
 
           <!-- Floor Plan / Map Card -->
-          <tf-card title="Plano / Croquis">
+          <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4">
+            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              Plano / Croquis
+            </h2>
+
             <div *ngIf="venue()!.map_url" class="space-y-3">
-              <div class="rounded-xl overflow-hidden border border-dark/10 bg-dark/5 aspect-video relative group">
+              <div class="rounded-lg overflow-hidden border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface dark:bg-dark-surface-container-low aspect-video relative">
                 <img
                   [src]="venue()!.map_url"
                   [alt]="'Plano de ' + venue()!.name"
@@ -139,105 +150,117 @@ import {
                 [href]="venue()!.map_url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-xs text-primary hover:underline font-semibold flex items-center gap-1.5 justify-center"
+                class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline font-semibold flex items-center gap-1.5 justify-center"
               >
                 <span>Ver plano en tamaño completo</span>
-                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
               </a>
             </div>
 
-            <div *ngIf="!venue()!.map_url" class="py-8 text-center text-dark/40 text-xs">
-              <div class="text-3xl mb-1 text-dark/30">
-                <i class="fa-regular fa-map"></i>
+            <div *ngIf="!venue()!.map_url" class="py-8 text-center text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-body-sm">
+              <div class="text-3xl mb-1.5 text-light-outline dark:text-dark-outline">
+                <i class="fa-regular fa-map" aria-hidden="true"></i>
               </div>
               <span>No se ha subido un plano o croquis para esta sede.</span>
             </div>
-          </tf-card>
+          </section>
         </div>
 
         <!-- Right Column: Venue Configurations (Aforos) -->
-        <div class="lg:col-span-2 space-y-6">
-          <tf-card>
-            <div class="flex items-center justify-between pb-4 mb-4 border-b border-dark/10">
-              <div>
-                <h3 class="text-lg font-bold text-dark">Configuraciones de Aforo</h3>
-                <p class="text-xs text-dark/60 mt-0.5">
-                  Variantes de capacidad para diferentes tipos de montaje o espectáculos.
+        <section class="lg:col-span-2 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <div>
+              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Configuraciones de Aforo</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                Variantes de capacidad para diferentes tipos de montaje o espectáculos.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              (click)="openConfigModal()"
+              class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity self-start sm:self-auto"
+            >
+              <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+              <span>Agregar Aforo</span>
+            </button>
+          </div>
+
+          <!-- Configurations List -->
+          <div *ngIf="configurations().length > 0" class="flex flex-col gap-gutter-sm">
+            <div
+              *ngFor="let cfg of configurations()"
+              class="p-4 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ cfg.name }}</h4>
+                  <span
+                    *ngIf="cfg.is_default"
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
+                  >
+                    Predeterminado
+                  </span>
+                </div>
+                <p *ngIf="cfg.description" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {{ cfg.description }}
                 </p>
               </div>
 
-              <tf-button
-                variant="primary"
-                size="sm"
-                (click)="openConfigModal()"
-              >
-                <i class="fa-solid fa-plus mr-1"></i> Agregar Aforo
-              </tf-button>
-            </div>
-
-            <!-- Configurations List -->
-            <div *ngIf="configurations().length > 0" class="divide-y divide-dark/10">
-              <div
-                *ngFor="let cfg of configurations()"
-                class="py-4 flex items-center justify-between gap-4 first:pt-0 last:pb-0"
-              >
-                <div class="space-y-1">
-                  <div class="flex items-center gap-2">
-                    <h4 class="font-bold text-sm text-dark">{{ cfg.name }}</h4>
-                    <tf-badge *ngIf="cfg.is_default" variant="primary">Predeterminado</tf-badge>
-                  </div>
-                  <p *ngIf="cfg.description" class="text-xs text-dark/60">
-                    {{ cfg.description }}
-                  </p>
+              <div class="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                <!-- Capacity Counter -->
+                <div class="text-left sm:text-right">
+                  <span class="font-label text-[10px] uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant block">Capacidad</span>
+                  <span class="font-mono text-mono-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
+                    {{ (cfg.capacity || 0) | number }} personas
+                  </span>
                 </div>
 
-                <div class="flex items-center gap-4">
-                  <!-- Capacity Counter -->
-                  <div class="text-right">
-                    <span class="text-[10px] uppercase font-bold text-dark/50 block">Capacidad</span>
-                    <span class="font-mono font-bold text-sm text-dark">
-                      {{ (cfg.capacity || 0) | number }} personas
-                    </span>
-                  </div>
-
-                  <!-- Actions -->
-                  <div class="flex items-center gap-1">
-                    <button
-                      type="button"
-                      (click)="editConfig(cfg)"
-                      title="Editar configuración"
-                      class="p-2 rounded-lg text-dark/60 hover:text-dark hover:bg-dark/10 transition-colors text-xs"
-                    >
-                      <i class="fa-solid fa-pen-to-square"></i>
-                    </button>
-                    <button
-                      type="button"
-                      (click)="deleteConfig(cfg)"
-                      title="Eliminar configuración"
-                      class="p-2 rounded-lg text-danger/60 hover:text-danger hover:bg-danger/10 transition-colors text-xs"
-                    >
-                      <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                  </div>
+                <!-- Actions -->
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    (click)="editConfig(cfg)"
+                    title="Editar configuración"
+                    class="p-2 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface hover:opacity-90 transition-opacity text-xs"
+                  >
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="deleteConfig(cfg)"
+                    title="Eliminar configuración"
+                    class="p-2 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container hover:opacity-90 transition-opacity text-xs"
+                  >
+                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                  </button>
                 </div>
               </div>
             </div>
+          </div>
 
-            <!-- Empty State for Configurations -->
-            <div *ngIf="configurations().length === 0" class="py-12 text-center text-dark/60">
-              <div class="text-4xl mb-2 text-dark/30">
-                <i class="fa-solid fa-shapes"></i>
-              </div>
-              <h4 class="text-sm font-bold text-dark">No hay configuraciones de aforo</h4>
-              <p class="text-xs text-dark/50 max-w-sm mx-auto mt-1 mb-4">
-                Define al menos una capacidad (ej. "Aforo Completo") para poder asignar esta sede a tus eventos.
-              </p>
-              <tf-button variant="primary" size="sm" (click)="openConfigModal()">
-                <i class="fa-solid fa-plus mr-1"></i> Crear Primera Configuración
-              </tf-button>
+          <!-- Empty State for Configurations -->
+          <div
+            *ngIf="configurations().length === 0"
+            class="py-12 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-2"
+          >
+            <div class="text-4xl text-light-outline dark:text-dark-outline">
+              <i class="fa-solid fa-shapes" aria-hidden="true"></i>
             </div>
-          </tf-card>
-        </div>
+            <h4 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">No hay configuraciones de aforo</h4>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-sm">
+              Define al menos una capacidad (ej. "Aforo Completo") para poder asignar esta sede a tus eventos.
+            </p>
+            <button
+              type="button"
+              (click)="openConfigModal()"
+              class="mt-2 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity"
+            >
+              <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+              <span>Crear Primera Configuración</span>
+            </button>
+          </div>
+        </section>
       </div>
 
       <!-- Config Form Modal -->

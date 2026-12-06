@@ -22,65 +22,23 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
 interface DisplayVenueCard {
   id: string;
   name: string;
-  address: string;
-  coordsLabel: string;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  coordsLabel: string | null;
   mapUrl: string | null;
   verified: boolean;
   configs: Array<{ label: string }>;
-  isSample?: boolean;
 }
 
 interface DisplayStaffRow {
   id: string;
-  type: 'staff' | 'invite' | 'sample';
+  type: 'staff' | 'invite';
   name: string;
   emailOrSubtitle: string;
   eventName: string;
   status: 'active' | 'pending';
 }
-
-const SAMPLE_VENUES: DisplayVenueCard[] = [
-  {
-    id: 'sample-venue-1',
-    name: 'Foro Indie Rocks!',
-    address: 'Zacatecas 39, Roma Norte, CDMX',
-    coordsLabel: '19.4195, -99.1628',
-    mapUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrDgUiWDrVcDMdaZPUeZbct3hZBXIsOQuSVBvt-Q5wSKbu4p17KNP4LnCgl3Vw7no5o8uQ7OzRpB2wPUgZn-iPUWeVMHQPvwACAGQO1zL4PqD36wI6WvlWVB7taR2jBexwDA086u6MNbTh1HqUaU7Dqsz1EpCHLVDipvUlnqhrruumZpuThiCrdIzHiGwns6FJHy-Lj0Dm27HfXBxwD8hJPk_FeMuKStdfCzPYCbLPG1msTXelLFEAqt',
-    verified: true,
-    configs: [{ label: 'Pie · 650' }, { label: 'Sillas · 320' }],
-    isSample: true,
-  },
-  {
-    id: 'sample-venue-2',
-    name: 'Bajo Circuito',
-    address: 'Circuito Interior, Condesa, CDMX',
-    coordsLabel: '19.4132, -99.1764',
-    mapUrl: null,
-    verified: false,
-    configs: [{ label: 'Foro Íntimo · 120' }],
-    isSample: true,
-  },
-];
-
-const SAMPLE_STAFF: DisplayStaffRow[] = [
-  {
-    id: 'sample-staff-1',
-    type: 'sample',
-    name: 'Carlos Ramírez',
-    emailOrSubtitle: 'carlos.puerta@boletocoqueto.com',
-    eventName: 'Los Blenders — Gira Nocturna',
-    status: 'active',
-  },
-  {
-    id: 'sample-staff-2',
-    type: 'sample',
-    name: 'Mariana López',
-    emailOrSubtitle: 'mariana.staff@boletocoqueto.com',
-    eventName: 'Los Blenders — Gira Nocturna',
-    status: 'pending',
-  },
-];
 
 @Component({
   selector: 'app-venue-list',
@@ -102,11 +60,25 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
 
         <a
           routerLink="/venues/new"
-          class="hidden lg:inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity self-start sm:self-auto"
         >
           <i class="fa-solid fa-plus text-sm" aria-hidden="true"></i>
           <span>Nuevo Recinto</span>
         </a>
+      </div>
+
+      <!-- Error Alert -->
+      <div
+        *ngIf="errorMessage()"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" (click)="loadAll()" class="text-xs font-bold underline shrink-0">
+          Reintentar
+        </button>
       </div>
 
       <!-- Loading State -->
@@ -120,13 +92,49 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
       <ng-container *ngIf="!isLoading()">
         <!-- Venues Grid -->
         <section aria-label="Recintos configurados" class="flex flex-col gap-gutter-md">
-          <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-            Recintos y Configuraciones de Aforo
-          </h2>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              Recintos y Configuraciones de Aforo ({{ filteredVenues().length }})
+            </h2>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+            <div class="relative w-full sm:w-72">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-light-outline dark:text-dark-outline text-xs" aria-hidden="true">
+                <i class="fa-solid fa-magnifying-glass"></i>
+              </span>
+              <input
+                type="search"
+                [ngModel]="searchQuery()"
+                (ngModelChange)="searchQuery.set($event)"
+                name="venueSearch"
+                placeholder="Buscar recinto o dirección..."
+                aria-label="Buscar recinto"
+                class="w-full pl-9 pr-3.5 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+              />
+            </div>
+          </div>
+
+          <div
+            *ngIf="filteredVenues().length === 0"
+            class="py-12 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-3"
+          >
+            <i class="fa-solid fa-location-dot text-3xl text-light-outline dark:text-dark-outline" aria-hidden="true"></i>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {{ venues().length === 0
+                ? 'Aún no hay recintos registrados.'
+                : 'Ningún recinto coincide con tu búsqueda.' }}
+            </p>
+            <a
+              *ngIf="venues().length === 0"
+              routerLink="/venues/new"
+              class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm font-bold"
+            >
+              Registrar Primer Recinto
+            </a>
+          </div>
+
+          <div *ngIf="filteredVenues().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
             <article
-              *ngFor="let v of displayVenues()"
+              *ngFor="let v of filteredVenues()"
               class="h-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden flex flex-col justify-between"
             >
               <div>
@@ -169,38 +177,46 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
                   <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
                     {{ v.name }}
                   </h3>
-                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <p *ngIf="v.address" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     <i class="fa-solid fa-location-dot mr-1.5" aria-hidden="true"></i>{{ v.address }}
                   </p>
-                  <span class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">
-                    {{ v.coordsLabel }}
-                  </span>
+                  <a
+                    *ngIf="v.coordsLabel && v.lat !== null && v.lng !== null"
+                    [href]="'https://www.google.com/maps/search/?api=1&query=' + v.lat + ',' + v.lng"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="font-mono text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline tabular-nums inline-flex items-center gap-1 self-start"
+                  >
+                    <span>{{ v.coordsLabel }}</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                  </a>
 
-                  <div class="flex flex-wrap gap-2 pt-1">
+                  <div *ngIf="v.configs.length > 0" class="flex flex-wrap gap-2 pt-1">
                     <span
                       *ngFor="let cfg of v.configs"
                       class="px-2.5 py-1 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
                     >
-                      <span>{{ cfg.label }}</span>
+                      {{ cfg.label }}
                     </span>
                   </div>
+                  <p *ngIf="v.configs.length === 0" class="text-xs italic text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">
+                    Sin configuraciones de aforo definidas aún.
+                  </p>
                 </div>
               </div>
 
-              <footer class="px-5 pb-4 pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-end">
+              <footer class="px-5 pb-4 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-end gap-2">
                 <a
-                  *ngIf="!v.isSample"
-                  [routerLink]="v.verified ? ['/venues', v.id] : ['/venues', v.id, 'edit']"
-                  class="px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-lg hover:bg-light-primary-container/50 transition-colors"
+                  [routerLink]="['/venues', v.id]"
+                  class="px-3.5 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm font-semibold hover:bg-light-primary-container/50 transition-colors"
                 >
-                  <span>{{ v.verified ? 'Editar Aforos' : 'Editar Sede' }}</span>
+                  Ver / Aforos
                 </a>
                 <a
-                  *ngIf="v.isSample"
-                  routerLink="/venues/new"
-                  class="px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-lg hover:bg-light-primary-container/50 transition-colors"
+                  [routerLink]="['/venues', v.id, 'edit']"
+                  class="px-3.5 py-2 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm font-semibold hover:opacity-90 transition-opacity"
                 >
-                  <span>{{ v.verified ? 'Editar Aforos' : 'Editar Sede' }}</span>
+                  Editar Sede
                 </a>
               </footer>
             </article>
@@ -218,14 +234,31 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
             </p>
           </div>
 
-          <!-- Invite Form -->
-          <form id="invite-form" (submit)="onInviteSubmit($event)" class="grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end">
+          <!-- Notice if no events yet -->
+          <div
+            *ngIf="artistEvents().length === 0"
+            class="p-4 rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <span>Crea al menos un evento para poder invitar y asignar porteros.</span>
+            <a routerLink="/events/new" class="font-label font-bold text-light-primary dark:text-dark-primary hover:underline shrink-0">
+              Crear Evento
+            </a>
+          </div>
+
+          <!-- Invite Form (only when real events exist) -->
+          <form
+            *ngIf="artistEvents().length > 0"
+            id="invite-form"
+            (submit)="onInviteSubmit($event)"
+            class="grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end"
+          >
             <label class="md:col-span-5 flex flex-col gap-1">
               <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Correo del portero</span>
               <input
                 id="staff-email"
                 name="staffEmail"
                 type="email"
+                required
                 [(ngModel)]="inviteEmail"
                 placeholder="portero@correo.mx"
                 class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
@@ -235,7 +268,6 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
             <label class="md:col-span-4 flex flex-col gap-1">
               <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Evento asignado</span>
               <select
-                *ngIf="artistEvents().length > 0"
                 id="staff-event"
                 name="staffEvent"
                 [(ngModel)]="selectedEventId"
@@ -245,23 +277,13 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
                   {{ ev.name }}
                 </option>
               </select>
-              <select
-                *ngIf="artistEvents().length === 0"
-                id="staff-event"
-                name="staffEventFallback"
-                [(ngModel)]="sampleEventName"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
-              >
-                <option value="Los Blenders — Gira Nocturna">Los Blenders — Gira Nocturna</option>
-                <option value="Noche Acústica Roma">Noche Acústica Roma</option>
-              </select>
             </label>
 
             <div class="md:col-span-3">
               <button
                 type="submit"
-                [disabled]="isInviting()"
-                class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-colors disabled:opacity-60"
+                [disabled]="isInviting() || !inviteEmail.trim() || !selectedEventId"
+                class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 <tf-spinner *ngIf="isInviting()" size="sm" color="white"></tf-spinner>
                 <i *ngIf="!isInviting()" class="fa-solid fa-user-plus text-sm" aria-hidden="true"></i>
@@ -270,10 +292,18 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
             </div>
           </form>
 
+          <!-- Empty Staff State -->
+          <div
+            *ngIf="artistEvents().length > 0 && realStaffRows().length === 0"
+            class="py-8 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+          >
+            Aún no has asignado ni invitado porteros a tus eventos.
+          </div>
+
           <!-- Staff List -->
-          <div id="staff-list" class="flex flex-col gap-gutter-sm">
+          <div *ngIf="realStaffRows().length > 0" id="staff-list" class="flex flex-col gap-gutter-sm">
             <div
-              *ngFor="let row of displayStaff()"
+              *ngFor="let row of realStaffRows()"
               class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div class="flex flex-col gap-1">
@@ -302,7 +332,7 @@ const SAMPLE_STAFF: DisplayStaffRow[] = [
               <button
                 type="button"
                 (click)="onRemoveStaffRow(row)"
-                class="self-start sm:self-center px-3.5 py-1.5 rounded-md bg-light-error-container text-light-on-error-container font-label text-label-sm hover:opacity-90 transition-colors"
+                class="self-start sm:self-center px-3.5 py-1.5 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity"
               >
                 <span>{{ row.status === 'active' ? 'Revocar' : 'Cancelar' }}</span>
               </button>
@@ -324,68 +354,74 @@ export class VenueListComponent implements OnInit {
 
   readonly isLoading = signal(true);
   readonly isInviting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly searchQuery = signal('');
   readonly venues = signal<VenueWithConfigurations[]>([]);
   readonly artistEvents = signal<EventWithRelations[]>([]);
   readonly realStaffRows = signal<DisplayStaffRow[]>([]);
-  readonly localSampleStaff = signal<DisplayStaffRow[]>([...SAMPLE_STAFF]);
 
   inviteEmail = '';
   selectedEventId = '';
-  sampleEventName = 'Los Blenders — Gira Nocturna';
 
   readonly displayVenues = computed<DisplayVenueCard[]>(() => {
-    const list = this.venues();
-    if (list.length > 0) {
-      return list.map((v): DisplayVenueCard => {
-        const lat = v.latitude !== null && v.latitude !== undefined ? Number(v.latitude).toFixed(4) : '19.4195';
-        const lng = v.longitude !== null && v.longitude !== undefined ? Number(v.longitude).toFixed(4) : '-99.1628';
-        const configs =
-          v.venue_configurations && v.venue_configurations.length > 0
-            ? v.venue_configurations.map((c) => ({
-                label: c.capacity ? `${c.name} · ${c.capacity}` : c.name,
-              }))
-            : [{ label: 'General · 200' }];
+    return this.venues().map((v): DisplayVenueCard => {
+      const hasCoords =
+        v.latitude !== null &&
+        v.latitude !== undefined &&
+        v.longitude !== null &&
+        v.longitude !== undefined;
+      const configs = (v.venue_configurations || []).map((c) => ({
+        label: c.capacity ? `${c.name} · ${c.capacity}` : c.name,
+      }));
 
-        return {
-          id: v.id,
-          name: v.name,
-          address: v.address || 'Ciudad de México, CDMX',
-          coordsLabel: `${lat}, ${lng}`,
-          mapUrl: v.map_url || null,
-          verified: Boolean(v.verified),
-          configs,
-        };
-      });
-    }
-
-    return SAMPLE_VENUES;
+      return {
+        id: v.id,
+        name: v.name,
+        address: v.address || null,
+        lat: hasCoords ? Number(v.latitude) : null,
+        lng: hasCoords ? Number(v.longitude) : null,
+        coordsLabel: hasCoords
+          ? `${Number(v.latitude).toFixed(4)}, ${Number(v.longitude).toFixed(4)}`
+          : null,
+        mapUrl: v.map_url || null,
+        verified: Boolean(v.verified),
+        configs,
+      };
+    });
   });
 
-  readonly displayStaff = computed<DisplayStaffRow[]>(() => {
-    const real = this.realStaffRows();
-    if (real.length > 0) {
-      return real;
-    }
-    return this.localSampleStaff();
+  readonly filteredVenues = computed<DisplayVenueCard[]>(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    if (!q) return this.displayVenues();
+    return this.displayVenues().filter(
+      (v) =>
+        v.name.toLowerCase().includes(q) ||
+        (v.address && v.address.toLowerCase().includes(q))
+    );
   });
 
   async ngOnInit(): Promise<void> {
+    await this.auth.waitForAuthReady();
     await this.loadAll();
   }
 
   async loadAll(): Promise<void> {
     this.isLoading.set(true);
+    this.errorMessage.set(null);
+
     try {
       const user = this.auth.user();
       let artistId: string | undefined;
       if (user) {
-        const profile = await this.artistsService.getMyArtistProfile(user.id).catch(() => null);
+        const profile = await this.artistsService.getMyArtistProfile(user.id);
         artistId = profile?.id;
       }
 
       const [venuesData, eventsData] = await Promise.all([
-        this.venuesService.getVenues().catch(() => []),
-        this.eventsService.getMyEvents(artistId).catch(() => []),
+        this.venuesService.getVenues(),
+        artistId || this.auth.isAdmin()
+          ? this.eventsService.getMyEvents(artistId)
+          : Promise.resolve([]),
       ]);
 
       this.venues.set(venuesData);
@@ -396,6 +432,10 @@ export class VenueListComponent implements OnInit {
       }
 
       await this.loadStaffAcrossEvents(eventsData);
+    } catch (err: unknown) {
+      console.error('Error loading venues/staff:', err);
+      const msg = err instanceof Error ? err.message : 'No se pudieron cargar los recintos y el personal.';
+      this.errorMessage.set(msg);
     } finally {
       this.isLoading.set(false);
     }
@@ -408,44 +448,44 @@ export class VenueListComponent implements OnInit {
     }
 
     const rows: DisplayStaffRow[] = [];
-    const targetEvents = events.slice(0, 6);
+    await Promise.all(
+      events.map(async (ev) => {
+        try {
+          const [staffMembers, invitations] = await Promise.all([
+            this.staffService.getEventStaff(ev.id).catch(() => []),
+            this.staffService.getEventInvitations(ev.id).catch(() => []),
+          ]);
 
-    for (const ev of targetEvents) {
-      try {
-        const [staffMembers, invitations] = await Promise.all([
-          this.staffService.getEventStaff(ev.id).catch(() => []),
-          this.staffService.getEventInvitations(ev.id).catch(() => []),
-        ]);
-
-        for (const m of staffMembers) {
-          if (m.status === 'accepted') {
-            rows.push({
-              id: m.id,
-              type: 'staff',
-              name: m.profiles?.display_name || 'Portero Asignado',
-              emailOrSubtitle: `ID ${m.user_id.substring(0, 8)}`,
-              eventName: ev.name,
-              status: 'active',
-            });
+          for (const m of staffMembers) {
+            if (m.status === 'accepted') {
+              rows.push({
+                id: m.id,
+                type: 'staff',
+                name: m.profiles?.display_name || 'Portero Asignado',
+                emailOrSubtitle: `ID ${m.user_id.substring(0, 8)}`,
+                eventName: ev.name,
+                status: 'active',
+              });
+            }
           }
-        }
 
-        for (const inv of invitations) {
-          if (inv.status === 'pending') {
-            rows.push({
-              id: inv.id,
-              type: 'invite',
-              name: inv.email.split('@')[0],
-              emailOrSubtitle: inv.email,
-              eventName: ev.name,
-              status: 'pending',
-            });
+          for (const inv of invitations) {
+            if (inv.status === 'pending') {
+              rows.push({
+                id: inv.id,
+                type: 'invite',
+                name: inv.email.split('@')[0],
+                emailOrSubtitle: inv.email,
+                eventName: ev.name,
+                status: 'pending',
+              });
+            }
           }
+        } catch {
+          // ignore individual event errors
         }
-      } catch {
-        // ignore individual event errors
-      }
-    }
+      })
+    );
 
     this.realStaffRows.set(rows);
   }
@@ -453,47 +493,24 @@ export class VenueListComponent implements OnInit {
   async onInviteSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const email = (this.inviteEmail || '').trim().toLowerCase();
-    if (!email) return;
+    if (!email || !this.selectedEventId) return;
 
-    // If there are real events in DB, persist invitation via EventStaffService
-    if (this.artistEvents().length > 0 && this.selectedEventId) {
-      this.isInviting.set(true);
-      try {
-        const userId = this.auth.user()?.id;
-        await this.staffService.inviteStaff(this.selectedEventId, email, userId);
-        this.inviteEmail = '';
-        this.toast.success('Invitación enviada', `Se envió acceso de portero a ${email}.`);
-        await this.loadStaffAcrossEvents(this.artistEvents());
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'No se pudo enviar la invitación.';
-        this.toast.error('Error al invitar', msg);
-      } finally {
-        this.isInviting.set(false);
-      }
-      return;
+    this.isInviting.set(true);
+    try {
+      const userId = this.auth.user()?.id;
+      await this.staffService.inviteStaff(this.selectedEventId, email, userId);
+      this.inviteEmail = '';
+      this.toast.success('Invitación enviada', `Se envió acceso de portero a ${email}.`);
+      await this.loadStaffAcrossEvents(this.artistEvents());
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo enviar la invitación.';
+      this.toast.error('Error al invitar', msg);
+    } finally {
+      this.isInviting.set(false);
     }
-
-    // Prototype fallback when no real events exist yet
-    this.localSampleStaff.update((list) => [
-      {
-        id: `sample-${Date.now()}`,
-        type: 'sample',
-        name: email,
-        emailOrSubtitle: email,
-        eventName: this.sampleEventName,
-        status: 'pending',
-      },
-      ...list,
-    ]);
-    this.inviteEmail = '';
   }
 
   async onRemoveStaffRow(row: DisplayStaffRow): Promise<void> {
-    if (row.type === 'sample') {
-      this.localSampleStaff.update((list) => list.filter((r) => r.id !== row.id));
-      return;
-    }
-
     try {
       if (row.type === 'staff') {
         await this.staffService.revokeStaff(row.id);

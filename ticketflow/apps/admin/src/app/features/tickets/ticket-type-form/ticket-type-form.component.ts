@@ -19,10 +19,7 @@ import {
 import { TicketsService, UpsertTicketTypeDto } from '../tickets.service';
 import { AuthService } from '@ticketflow/data-access';
 import type { TicketTypeWithAvailability, TicketType } from '@ticketflow/models';
-import {
-  ButtonComponent,
-  SpinnerComponent,
-} from '@ticketflow/shared-ui';
+import { SpinnerComponent } from '@ticketflow/shared-ui';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
 @Component({
@@ -31,50 +28,45 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    ButtonComponent,
     SpinnerComponent,
     RouterModule,
   ],
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark/60 backdrop-blur-sm">
-      <div class="bg-surface rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-dark/10">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+      <div class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant">
         <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-dark/10 bg-surface">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
           <div>
-            <h3 class="text-lg font-bold text-dark">
+            <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
               {{ ticket ? 'Editar Tipo de Boleto' : 'Nuevo Tipo de Boleto' }}
             </h3>
-            <p class="text-xs text-dark/60 mt-0.5">
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
               Define la tarifa, SKU, aforo y descripción para esta localidad.
             </p>
           </div>
           <button
             type="button"
             (click)="onCancel()"
-            class="text-dark/40 hover:text-dark p-1.5 rounded-lg transition-colors"
+            class="w-8 h-8 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center transition-colors"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
         <!-- Body Form -->
-        <form [formGroup]="ticketForm" (ngSubmit)="onSubmit()" class="p-6 space-y-4">
+        <form [formGroup]="ticketForm" (ngSubmit)="onSubmit()" class="p-6 flex flex-col gap-4">
           <!-- Error alert -->
           <div
             *ngIf="errorMessage()"
-            class="p-3 rounded-xl bg-contrast/10 border border-contrast/20 text-contrast text-xs flex items-center gap-2"
+            class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-2"
           >
-            <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-            </svg>
+            <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
             <span>{{ errorMessage() }}</span>
           </div>
 
           <!-- Name -->
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Nombre de la Localidad *
             </label>
             <input
@@ -82,11 +74,11 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
               formControlName="name"
               (input)="onNameChange()"
               placeholder="Ej. VIP Front Row, Preferente A, General"
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
             />
             <p
               *ngIf="ticketForm.get('name')?.touched && ticketForm.get('name')?.invalid"
-              class="text-xs text-contrast mt-1"
+              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
             >
               El nombre del boleto es obligatorio.
             </p>
@@ -95,26 +87,26 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
           <!-- SKU -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
                 Código SKU único *
               </label>
               <button
                 type="button"
                 (click)="autoSuggestSku()"
-                class="text-xs text-primary hover:underline font-semibold flex items-center gap-1"
+                class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline font-semibold inline-flex items-center gap-1"
               >
-                <i class="fa-solid fa-wand-magic-sparkles"></i> Sugerir SKU
+                <i class="fa-solid fa-wand-magic-sparkles text-xs" aria-hidden="true"></i> Sugerir SKU
               </button>
             </div>
             <input
               type="text"
               formControlName="sku"
               placeholder="Ej. VIP-01, GEN-100"
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark uppercase font-mono placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md uppercase"
             />
             <p
               *ngIf="ticketForm.get('sku')?.touched && ticketForm.get('sku')?.invalid"
-              class="text-xs text-contrast mt-1"
+              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
             >
               El SKU es obligatorio y debe ser único para este show.
             </p>
@@ -124,7 +116,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Price -->
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Precio de Venta ($ MXN) *
               </label>
               <input
@@ -133,13 +125,13 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
                 step="0.01"
                 formControlName="price"
                 placeholder="500.00"
-                class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
               />
             </div>
 
             <!-- Stock -->
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Boletos Disponibles (Stock) *
               </label>
               <input
@@ -149,30 +141,31 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
                 step="1"
                 formControlName="stock"
                 placeholder="100"
-                class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
               />
               <!-- Venue capacity helper -->
-              <div *ngIf="venueCapacity !== null" class="mt-1.5 p-2 rounded-lg bg-dark/5 text-[11px] space-y-0.5">
-                <div class="flex justify-between text-dark/70">
+              <div *ngIf="venueCapacity !== null" class="mt-2 p-2.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 font-body text-[11px] space-y-0.5">
+                <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   <span>Aforo total del recinto:</span>
-                  <span class="font-mono font-bold">{{ venueCapacity }}</span>
+                  <span class="font-mono font-bold tabular-nums">{{ venueCapacity }}</span>
                 </div>
-                <div class="flex justify-between text-dark/70">
+                <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   <span>Asignados en otras localidades:</span>
-                  <span class="font-mono font-bold">{{ usedStock }}</span>
+                  <span class="font-mono font-bold tabular-nums">{{ usedStock }}</span>
                 </div>
                 <div
-                  class="flex justify-between font-bold pt-1 border-t border-dark/10"
-                  [class.text-emerald-700]="(remainingCapacity ?? 0) > 0"
-                  [class.text-contrast]="(remainingCapacity ?? 0) <= 0"
+                  class="flex justify-between font-bold pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60"
+                  [ngClass]="(remainingCapacity ?? 0) > 0
+                    ? 'text-light-primary dark:text-dark-primary'
+                    : 'text-light-error dark:text-dark-error'"
                 >
                   <span>Disponibles para esta localidad:</span>
-                  <span class="font-mono">{{ remainingCapacity }}</span>
+                  <span class="font-mono tabular-nums">{{ remainingCapacity }}</span>
                 </div>
               </div>
               <p
                 *ngIf="ticketForm.get('stock')?.errors?.['max']"
-                class="text-xs text-contrast mt-1 font-semibold"
+                class="font-body text-xs text-light-error dark:text-dark-error mt-1 font-semibold"
               >
                 El stock supera la capacidad disponible del recinto (máx. {{ remainingCapacity }} boletos).
               </p>
@@ -180,71 +173,69 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
           </div>
 
           <!-- Live Commission Calculation Box -->
-          <div class="p-3.5 rounded-xl bg-accent/15 border border-accent/30 space-y-1.5 text-xs text-dark">
-            <div class="flex items-center justify-between">
-              <span class="text-dark/70">Precio base al comprador:</span>
-              <span class="font-mono font-bold">\${{ getCommission().basePrice | number:'1.2-2' }}</span>
+          <div class="p-4 rounded-lg bg-light-primary-container/60 dark:bg-dark-primary-container/50 border border-light-outline-variant/70 dark:border-dark-outline-variant/70 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="font-body">Precio base al comprador:</span>
+              <span class="font-mono font-bold tabular-nums text-light-on-surface dark:text-dark-on-surface">\${{ getCommission().basePrice | number:'1.2-2' }}</span>
             </div>
-            <div class="flex items-center justify-between text-contrast">
-              <span>Comisión de plataforma (20%):</span>
-              <span class="font-mono font-bold">-\${{ getCommission().commissionAmount | number:'1.2-2' }}</span>
+            <div class="flex items-center justify-between text-light-error dark:text-dark-error">
+              <span class="font-body">Comisión de plataforma (20%):</span>
+              <span class="font-mono font-bold tabular-nums">-\${{ getCommission().commissionAmount | number:'1.2-2' }}</span>
             </div>
-            <div class="pt-1.5 border-t border-dark/10 flex items-center justify-between font-extrabold text-sm text-dark">
-              <span>Neto recibido por el artista:</span>
-              <span class="font-mono text-dark">\${{ getCommission().netToArtist | number:'1.2-2' }}</span>
+            <div class="pt-1.5 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between font-bold text-sm">
+              <span class="font-label text-light-on-primary-container dark:text-dark-on-primary-container">Neto recibido por el artista:</span>
+              <span class="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">\${{ getCommission().netToArtist | number:'1.2-2' }}</span>
             </div>
           </div>
 
           <!-- Description -->
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-dark mb-1.5">
+            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Beneficios / Qué incluye (opcional)
             </label>
             <textarea
               formControlName="description"
               rows="2"
               placeholder="Ej. Acceso preferencial, foto con el artista, póster de regalo..."
-              class="w-full px-4 py-2 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-xs transition-all resize-none"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm resize-none"
             ></textarea>
           </div>
 
           <!-- Active checkbox -->
-          <div class="flex items-center gap-3 p-3 rounded-xl bg-dark/5 border border-dark/10">
+          <div class="flex items-center gap-3 p-3 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
             <input
               type="checkbox"
               id="is_active"
               formControlName="is_active"
-              class="w-4 h-4 rounded text-primary focus:ring-primary border-dark/30 cursor-pointer"
+              class="w-4 h-4 rounded text-light-primary focus:ring-light-primary border-light-outline-variant cursor-pointer"
             />
-            <label for="is_active" class="text-xs font-semibold text-dark cursor-pointer select-none">
+            <label for="is_active" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer select-none">
               Habilitado para la venta en taquilla pública
             </label>
           </div>
 
           <!-- Footer Actions -->
-          <div class="flex items-center justify-end gap-3 pt-3 border-t border-dark/10">
-            <tf-button
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <button
               type="button"
-              variant="secondary"
-              size="md"
               (click)="onCancel()"
               [disabled]="isSubmitting()"
+              class="px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-50"
             >
               Cancelar
-            </tf-button>
+            </button>
 
-            <tf-button
+            <button
               type="submit"
-              variant="primary"
-              size="md"
               [disabled]="ticketForm.invalid || isSubmitting()"
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
             >
               <span *ngIf="!isSubmitting()">{{ ticket ? 'Guardar Cambios' : 'Crear Boleto' }}</span>
-              <span *ngIf="isSubmitting()" class="flex items-center gap-2">
-                <tf-spinner size="sm" color="dark"></tf-spinner>
+              <span *ngIf="isSubmitting()" class="inline-flex items-center gap-2">
+                <tf-spinner size="sm" color="white"></tf-spinner>
                 <span>Guardando...</span>
               </span>
-            </tf-button>
+            </button>
           </div>
         </form>
       </div>

@@ -19,10 +19,7 @@ import {
 import { VenuesService } from '../venues.service';
 import { AuthService } from '@ticketflow/data-access';
 import type { VenueConfiguration } from '@ticketflow/models';
-import {
-  ButtonComponent,
-  SpinnerComponent,
-} from '@ticketflow/shared-ui';
+import { SpinnerComponent } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'app-venue-config-form',
@@ -30,60 +27,55 @@ import {
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    ButtonComponent,
     SpinnerComponent,
   ],
   template: `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-dark/60 backdrop-blur-sm">
-      <div class="bg-surface rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-dark/10">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+      <div class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant">
         <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-dark/10 bg-surface">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
           <div>
-            <h3 class="text-lg font-bold text-dark">
+            <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
               {{ config ? 'Editar Configuración de Aforo' : 'Nueva Configuración de Aforo' }}
             </h3>
-            <p class="text-xs text-dark/60 mt-0.5">
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
               Define la capacidad y distribución de los asistentes para este recinto.
             </p>
           </div>
           <button
             type="button"
             (click)="onCancel()"
-            class="text-dark/40 hover:text-dark p-1.5 rounded-lg transition-colors"
+            class="w-8 h-8 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center transition-colors"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
 
         <!-- Body -->
-        <form [formGroup]="configForm" (ngSubmit)="onSubmit()" class="p-6 space-y-5">
+        <form [formGroup]="configForm" (ngSubmit)="onSubmit()" class="p-6 flex flex-col gap-4">
           <!-- Error alert -->
           <div
             *ngIf="errorMessage()"
-            class="p-3 rounded-xl bg-contrast/10 border border-contrast/20 text-contrast text-xs flex items-center gap-2"
+            class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-2"
           >
-            <svg class="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-            </svg>
+            <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
             <span>{{ errorMessage() }}</span>
           </div>
 
           <!-- Name -->
           <div>
-            <label class="block text-xs font-semibold text-dark uppercase tracking-wider mb-1.5">
+            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Nombre de la configuración *
             </label>
             <input
               type="text"
               formControlName="name"
               placeholder="Ej. General de Pie, Aforo Completo, Modo Teatro"
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
             />
             <p
               *ngIf="configForm.get('name')?.touched && configForm.get('name')?.invalid"
-              class="text-xs text-contrast mt-1"
+              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
             >
               El nombre es obligatorio.
             </p>
@@ -91,7 +83,7 @@ import {
 
           <!-- Capacity -->
           <div>
-            <label class="block text-xs font-semibold text-dark uppercase tracking-wider mb-1.5">
+            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Capacidad máxima (personas) *
             </label>
             <input
@@ -100,11 +92,11 @@ import {
               step="1"
               formControlName="capacity"
               placeholder="Ej. 1500"
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
             />
             <p
               *ngIf="configForm.get('capacity')?.touched && configForm.get('capacity')?.invalid"
-              class="text-xs text-contrast mt-1"
+              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
             >
               Ingresa una capacidad válida (mínimo 1 persona).
             </p>
@@ -112,54 +104,52 @@ import {
 
           <!-- Description -->
           <div>
-            <label class="block text-xs font-semibold text-dark uppercase tracking-wider mb-1.5">
+            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Descripción o Detalles (opcional)
             </label>
             <textarea
               formControlName="description"
               rows="3"
               placeholder="Ej. Todo el aforo en planta baja de pie, sin gradas laterales..."
-              class="w-full px-4 py-2.5 rounded-xl border border-dark/20 bg-surface text-dark placeholder-dark/40 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-sm transition-all resize-none"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm resize-none"
             ></textarea>
           </div>
 
           <!-- Default Checkbox -->
-          <div class="flex items-center gap-3 p-3.5 rounded-xl bg-dark/5 border border-dark/10">
+          <div class="flex items-center gap-3 p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
             <input
               type="checkbox"
               id="is_default"
               formControlName="is_default"
-              class="w-4 h-4 rounded text-primary focus:ring-primary border-dark/30 cursor-pointer"
+              class="w-4 h-4 rounded text-light-primary focus:ring-light-primary border-light-outline-variant cursor-pointer"
             />
-            <label for="is_default" class="text-xs font-medium text-dark cursor-pointer select-none">
+            <label for="is_default" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer select-none">
               Marcar como configuración predeterminada de esta sede
             </label>
           </div>
 
           <!-- Footer Actions -->
-          <div class="flex items-center justify-end gap-3 pt-3 border-t border-dark/10">
-            <tf-button
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <button
               type="button"
-              variant="secondary"
-              size="md"
               (click)="onCancel()"
               [disabled]="isSubmitting()"
+              class="px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-50"
             >
               Cancelar
-            </tf-button>
+            </button>
 
-            <tf-button
+            <button
               type="submit"
-              variant="primary"
-              size="md"
               [disabled]="configForm.invalid || isSubmitting()"
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
             >
               <span *ngIf="!isSubmitting()">{{ config ? 'Guardar Cambios' : 'Crear Configuración' }}</span>
-              <span *ngIf="isSubmitting()" class="flex items-center gap-2">
-                <tf-spinner size="sm" color="dark"></tf-spinner>
+              <span *ngIf="isSubmitting()" class="inline-flex items-center gap-2">
+                <tf-spinner size="sm" color="white"></tf-spinner>
                 <span>Guardando...</span>
               </span>
-            </tf-button>
+            </button>
           </div>
         </form>
       </div>

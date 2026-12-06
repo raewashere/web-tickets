@@ -10,17 +10,17 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, FormsModule, SpinnerComponent],
   template: `
-    <div class="space-y-6">
+    <div class="flex flex-col gap-gutter-lg">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
-          <span class="text-[10px] font-black uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full inline-block mb-2">
+          <span class="inline-flex items-center px-3 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm font-bold uppercase tracking-wider mb-2">
             Moderación Central
           </span>
-          <h1 class="text-2xl sm:text-3xl font-black text-dark tracking-tight">
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Verificación de Recintos y Sedes
           </h1>
-          <p class="text-xs sm:text-sm text-dark/60 mt-1">
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
             Audita los recintos registrados por los artistas y activa el sello oficial de verificación.
           </p>
         </div>
@@ -28,58 +28,55 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
         <button
           type="button"
           (click)="loadVenues()"
-          class="px-4 py-2 rounded-xl bg-white border border-dark/10 hover:bg-dark/5 text-dark font-bold text-xs shadow-sm transition flex items-center gap-2 self-start sm:self-auto"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-sm font-bold hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors duration-state-change self-start sm:self-auto"
         >
-          <i class="fa-solid fa-rotate-right"></i>
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
           <span>Actualizar Recintos</span>
         </button>
       </div>
 
       <!-- Filters & Search Bar -->
-      <div class="p-4 rounded-2xl bg-white border border-dark/10 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col md:flex-row items-center justify-between gap-4">
         <!-- Search Input -->
         <div class="w-full md:max-w-md relative">
           <input
             type="text"
             [(ngModel)]="searchQuery"
+            aria-label="Buscar por nombre de recinto o correo del creador"
             placeholder="Buscar por nombre de recinto o correo del creador..."
-            class="w-full pl-10 pr-4 py-2 rounded-xl border border-dark/20 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            class="w-full pl-10 pr-4 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
           />
-          <span class="absolute left-3.5 top-2.5 text-dark/40 text-sm"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <span class="absolute left-3.5 top-2.5 text-light-outline dark:text-dark-outline text-sm">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          </span>
         </div>
 
         <!-- Filter tabs -->
-        <div class="flex items-center gap-2 w-full md:w-auto">
+        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             type="button"
             (click)="selectedFilter.set('all')"
-            [class.bg-dark]="selectedFilter() === 'all'"
-            [class.text-white]="selectedFilter() === 'all'"
-            [class.bg-dark/5]="selectedFilter() !== 'all'"
-            [class.text-dark]="selectedFilter() !== 'all'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [class]="selectedFilter() === 'all'
+              ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary transition-colors duration-state-change'
+              : 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-semibold bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90 transition-colors duration-state-change'"
           >
             Todos ({{ venues().length }})
           </button>
           <button
             type="button"
             (click)="selectedFilter.set('pending')"
-            [class.bg-amber-500]="selectedFilter() === 'pending'"
-            [class.text-white]="selectedFilter() === 'pending'"
-            [class.bg-amber-50]="selectedFilter() !== 'pending'"
-            [class.text-amber-800]="selectedFilter() !== 'pending'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [class]="selectedFilter() === 'pending'
+              ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-tertiary text-light-on-tertiary transition-colors duration-state-change'
+              : 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-semibold bg-light-tertiary-container/70 dark:bg-dark-tertiary-container/70 text-light-on-tertiary-container dark:text-dark-on-tertiary-container border border-light-tertiary/40 dark:border-dark-tertiary/40 hover:opacity-90 transition-colors duration-state-change'"
           >
             Por Verificar ({{ pendingCount() }})
           </button>
           <button
             type="button"
             (click)="selectedFilter.set('verified')"
-            [class.bg-emerald-600]="selectedFilter() === 'verified'"
-            [class.text-white]="selectedFilter() === 'verified'"
-            [class.bg-emerald-50]="selectedFilter() !== 'verified'"
-            [class.text-emerald-800]="selectedFilter() !== 'verified'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [class]="selectedFilter() === 'verified'
+              ? 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-bold bg-light-secondary text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary transition-colors duration-state-change'
+              : 'px-3.5 py-1.5 rounded-full font-label text-label-sm font-semibold bg-light-secondary-container/70 dark:bg-dark-secondary-container/70 text-light-on-secondary-container dark:text-dark-on-secondary-container border border-light-secondary/40 dark:border-dark-secondary/40 hover:opacity-90 transition-colors duration-state-change'"
           >
             Verificados ({{ verifiedCount() }})
           </button>
@@ -88,20 +85,29 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
 
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg" color="primary"></tf-spinner>
-        <span class="text-xs text-dark/60 font-medium">Cargando recintos y estadísticas...</span>
+        <tf-spinner size="lg"></tf-spinner>
+        <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Cargando recintos y estadísticas...
+        </span>
       </div>
 
       <!-- Error State -->
-      <div *ngIf="errorMessage()" class="p-4 rounded-2xl bg-contrast/10 border border-contrast/20 text-contrast text-xs">
-        {{ errorMessage() }}
+      <div
+        *ngIf="errorMessage()"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container border border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm flex items-center gap-2.5"
+      >
+        <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+        <span>{{ errorMessage() }}</span>
       </div>
 
       <!-- Venues Table Card -->
-      <div *ngIf="!isLoading() && filteredVenues().length > 0" class="bg-white rounded-2xl border border-dark/10 shadow-sm overflow-hidden">
+      <div
+        *ngIf="!isLoading() && filteredVenues().length > 0"
+        class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden"
+      >
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm">
-            <thead class="bg-dark/5 border-b border-dark/10 text-dark/60 font-bold uppercase text-[10px] tracking-wider">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-light-surface-container-high dark:bg-dark-surface-container-high border-b border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm font-bold uppercase tracking-wider">
               <tr>
                 <th class="py-3.5 px-4 sm:px-6">Recinto / Sede</th>
                 <th class="py-3.5 px-4">Capacidad / Zonas</th>
@@ -112,20 +118,30 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                 <th class="py-3.5 px-4 sm:px-6 text-right">Acción</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-dark/10">
-              <tr *ngFor="let venue of filteredVenues()" class="hover:bg-dark/[0.02] transition">
+            <tbody class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+              <tr
+                *ngFor="let venue of filteredVenues()"
+                class="hover:bg-light-surface-variant/40 dark:hover:bg-dark-surface-variant/40 transition-colors duration-state-change"
+              >
                 <!-- Name & Verification Badge -->
                 <td class="py-4 px-4 sm:px-6">
                   <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
-                      <i class="fa-solid fa-location-dot"></i>
+                    <div class="w-9 h-9 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center text-sm shrink-0">
+                      <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
                     </div>
                     <div>
-                      <div class="font-extrabold text-dark flex items-center gap-1.5">
+                      <div class="font-body text-body-sm font-bold text-light-on-surface dark:text-dark-on-surface flex items-center gap-1.5">
                         <span>{{ venue.name }}</span>
-                        <i *ngIf="venue.verified" class="fa-solid fa-check text-emerald-600 text-xs" title="Recinto Verificado"></i>
+                        <i
+                          *ngIf="venue.verified"
+                          class="fa-solid fa-check text-light-primary dark:text-dark-primary text-xs"
+                          title="Recinto Verificado"
+                          aria-hidden="true"
+                        ></i>
                       </div>
-                      <span class="text-[11px] text-dark/40 font-mono">ID: {{ venue.id.substring(0, 8) }}</span>
+                      <span class="font-mono text-label-sm text-light-outline dark:text-dark-outline tabular-nums">
+                        ID: {{ venue.id.substring(0, 8) }}
+                      </span>
                     </div>
                   </div>
                 </td>
@@ -133,10 +149,10 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                 <!-- Capacity & Configs -->
                 <td class="py-4 px-4">
                   <div class="space-y-0.5">
-                    <p class="font-bold text-dark">
+                    <p class="font-mono text-mono-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
                       {{ venue.total_capacity > 0 ? (venue.total_capacity | number) + ' pers.' : 'Sin aforo' }}
                     </p>
-                    <p class="text-[11px] text-dark/50">
+                    <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       {{ venue.configurations_count }} {{ venue.configurations_count === 1 ? 'configuración' : 'configuraciones' }}
                     </p>
                   </div>
@@ -144,7 +160,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
 
                 <!-- Events Count -->
                 <td class="py-4 px-4">
-                  <span class="inline-block px-2.5 py-1 rounded-full bg-dark/5 text-dark font-bold text-xs font-mono">
+                  <span class="inline-block px-2.5 py-1 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-mono text-label-sm font-bold tabular-nums">
                     {{ venue.events_count }} {{ venue.events_count === 1 ? 'show' : 'shows' }}
                   </span>
                 </td>
@@ -156,20 +172,20 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                       [href]="'https://www.google.com/maps/dir/?api=1&destination=' + venue.latitude + ',' + venue.longitude"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="text-primary hover:underline font-bold text-xs flex items-center gap-1.5"
+                      class="text-light-primary dark:text-dark-primary hover:underline font-label text-label-sm font-bold inline-flex items-center gap-1.5"
                     >
-                      <i class="fa-solid fa-map-location-dot"></i>
-                      <span>Google Maps <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></span>
+                      <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+                      <span>Google Maps <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i></span>
                     </a>
                   </div>
-                  <span *ngIf="!venue.latitude && !venue.longitude" class="text-dark/40 text-xs">
+                  <span *ngIf="!venue.latitude && !venue.longitude" class="font-body text-body-sm text-light-outline dark:text-dark-outline">
                     Sin coordenadas
                   </span>
                 </td>
 
                 <!-- Creator Email -->
                 <td class="py-4 px-4">
-                  <span class="text-xs text-dark/70 font-medium">
+                  <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {{ venue.creator_email || '—' }}
                   </span>
                 </td>
@@ -178,15 +194,15 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                 <td class="py-4 px-4 text-center">
                   <span
                     *ngIf="venue.verified"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-light-primary/30 dark:border-dark-primary/30 font-label text-label-sm font-bold"
                   >
-                    <i class="fa-solid fa-circle-check"></i> Verificado
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Verificado
                   </span>
                   <span
                     *ngIf="!venue.verified"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container border border-light-tertiary/40 dark:border-dark-tertiary/40 font-label text-label-sm font-bold"
                   >
-                    <i class="fa-solid fa-clock"></i> Pendiente
+                    <i class="fa-solid fa-clock" aria-hidden="true"></i> Pendiente
                   </span>
                 </td>
 
@@ -196,11 +212,9 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                     type="button"
                     (click)="toggleVerification(venue)"
                     [disabled]="updatingVenueId() === venue.id"
-                    [class.bg-emerald-600]="!venue.verified"
-                    [class.hover:bg-emerald-700]="!venue.verified"
-                    [class.bg-rose-600]="venue.verified"
-                    [class.hover:bg-rose-700]="venue.verified"
-                    class="px-3 py-1.5 rounded-lg text-white font-bold text-xs shadow-sm transition disabled:opacity-50"
+                    [class]="venue.verified
+                      ? 'px-3.5 py-1.5 rounded-md bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-sm font-bold hover:opacity-90 transition-opacity duration-state-change disabled:opacity-50'
+                      : 'px-3.5 py-1.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm font-bold hover:opacity-90 transition-opacity duration-state-change disabled:opacity-50'"
                   >
                     <span *ngIf="updatingVenueId() === venue.id">Guardando...</span>
                     <span *ngIf="updatingVenueId() !== venue.id">
@@ -215,10 +229,17 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
       </div>
 
       <!-- Empty State -->
-      <div *ngIf="!isLoading() && filteredVenues().length === 0" class="p-12 text-center bg-white rounded-2xl border border-dashed border-dark/20 space-y-2">
-        <i class="fa-solid fa-location-dot text-3xl text-dark/40 block mb-2"></i>
-        <h3 class="font-bold text-dark text-base">No se encontraron recintos</h3>
-        <p class="text-xs text-dark/50">Prueba cambiando los términos del buscador o el filtro de estado.</p>
+      <div
+        *ngIf="!isLoading() && filteredVenues().length === 0"
+        class="p-12 text-center bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant space-y-2"
+      >
+        <i class="fa-solid fa-location-dot text-3xl text-light-outline dark:text-dark-outline block mb-2" aria-hidden="true"></i>
+        <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+          No se encontraron recintos
+        </h3>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Prueba cambiando los términos del buscador o el filtro de estado.
+        </p>
       </div>
     </div>
   `,

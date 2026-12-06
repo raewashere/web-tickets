@@ -4,13 +4,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { EventStaffService } from '../../events/event-staff/event-staff.service';
 import { AuthService } from '@ticketflow/data-access';
 import type { StaffInvitationWithRelations } from '@ticketflow/models';
-import {
-  ButtonComponent,
-  CardComponent,
-  BadgeComponent,
-  SpinnerComponent,
-  BrandLogoComponent,
-} from '@ticketflow/shared-ui';
+import { SpinnerComponent } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'app-accept-invite',
@@ -18,107 +12,129 @@ import {
   imports: [
     CommonModule,
     RouterModule,
-    ButtonComponent,
-    CardComponent,
-    BadgeComponent,
     SpinnerComponent,
-    BrandLogoComponent,
   ],
   template: `
-    <div class="min-h-screen bg-surface flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <tf-brand-logo
-          variant="stacked"
-          size="lg"
-          badge="Control de Admisión"
-          [verified]="true"
-        ></tf-brand-logo>
-      </div>
+    <div class="min-h-screen bg-light-inverse-surface text-light-inverse-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-body antialiased flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+      <!-- Brand Mark Above Card -->
+      <a routerLink="/login" class="mb-6 flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-tertiary text-light-on-tertiary">
+          <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+        </span>
+        <div>
+          <span class="font-headline text-headline-md tracking-tight text-light-inverse-on-surface block leading-none">
+            Boleto<span class="text-light-tertiary">Coqueto</span>
+          </span>
+          <span class="font-label text-label-sm text-light-inverse-on-surface/70">Control de Admisión</span>
+        </div>
+      </a>
 
-      <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+      <main class="w-full max-w-md">
         <!-- Loading State -->
-        <tf-card *ngIf="isLoading()" class="py-12 flex flex-col items-center justify-center gap-3 text-center">
-          <tf-spinner size="lg" color="primary"></tf-spinner>
-          <span class="text-xs text-dark/60">Verificando invitación...</span>
-        </tf-card>
+        <div
+          *ngIf="isLoading()"
+          class="bg-light-surface text-light-on-surface dark:bg-dark-surface-container dark:text-dark-on-surface rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-8 shadow-xl flex flex-col items-center justify-center gap-3 text-center"
+        >
+          <tf-spinner size="lg"></tf-spinner>
+          <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Verificando invitación...</span>
+        </div>
 
         <!-- Error State -->
-        <tf-card *ngIf="!isLoading() && errorMessage()" class="space-y-4 text-center">
-          <i class="fa-solid fa-triangle-exclamation text-4xl text-danger block mb-2"></i>
-          <h3 class="text-base font-bold text-dark">{{ errorMessage() }}</h3>
-          <p class="text-xs text-dark/60">
+        <div
+          *ngIf="!isLoading() && errorMessage()"
+          class="bg-light-surface text-light-on-surface dark:bg-dark-surface-container dark:text-dark-on-surface rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-6 sm:p-8 shadow-xl flex flex-col items-center gap-4 text-center"
+        >
+          <i class="fa-solid fa-triangle-exclamation text-4xl text-light-error dark:text-dark-error" aria-hidden="true"></i>
+          <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">{{ errorMessage() }}</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Comunícate con el organizador del evento para solicitar una nueva invitación.
           </p>
-          <a routerLink="/login" class="inline-block mt-2">
-            <tf-button variant="secondary" size="md">Ir al Inicio de Sesión</tf-button>
+          <a
+            routerLink="/login"
+            class="mt-1 inline-flex items-center justify-center px-5 py-2.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-lg hover:bg-light-primary-container/50 transition-colors"
+          >
+            Ir al Inicio de Sesión
           </a>
-        </tf-card>
+        </div>
 
         <!-- Invitation Details & Action Card -->
-        <tf-card *ngIf="!isLoading() && invitation() && !errorMessage()" class="space-y-6">
+        <div
+          *ngIf="!isLoading() && invitation() && !errorMessage()"
+          class="bg-light-surface text-light-on-surface dark:bg-dark-surface-container dark:text-dark-on-surface rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-6 sm:p-8 shadow-xl flex flex-col gap-gutter-lg"
+        >
           <!-- Event Header Strip -->
-          <div class="space-y-2 text-center pb-4 border-b border-dark/10">
-            <tf-badge variant="primary">Invitación de Personal</tf-badge>
-            <h2 class="text-xl font-bold text-dark leading-tight">
+          <div class="space-y-2 text-center pb-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <span class="inline-flex items-center px-3 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm">
+              Invitación de Personal
+            </span>
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface leading-tight">
               {{ invitation()!.events?.name || 'Evento Oficial' }}
             </h2>
-            <p class="text-xs text-dark/60" *ngIf="invitation()!.events?.event_date">
-              <i class="fa-regular fa-calendar mr-1"></i> {{ invitation()!.events?.event_date | date:'EEEE d MMMM y, HH:mm' }} hrs
+            <p class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" *ngIf="invitation()!.events?.event_date">
+              <i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i> {{ invitation()!.events?.event_date | date:'EEEE d MMMM y, HH:mm' }} hrs
             </p>
           </div>
 
           <!-- Description -->
-          <div class="bg-dark/5 p-4 rounded-2xl text-xs text-dark/80 space-y-2 leading-relaxed">
-            <p class="font-bold text-dark">Rol: Control de Admisión (Doorman)</p>
-            <p>
+          <div class="bg-light-surface-container dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 p-4 rounded-lg space-y-1.5">
+            <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Rol: Control de Admisión (Doorman)</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
               Has sido invitado para validar boletos oficiales y registrar accesos mediante el escáner QR durante este evento.
             </p>
           </div>
 
           <!-- Logged in as -->
-          <div *ngIf="auth.isAuthenticated()" class="p-3 bg-contrast/10 border border-contrast/30 rounded-xl text-xs text-contrast flex items-center justify-between">
-            <div>
-              <span class="font-bold block">Sesión Activa</span>
-              <span>{{ auth.user()?.email }}</span>
+          <div
+            *ngIf="auth.isAuthenticated()"
+            class="p-3.5 bg-light-tertiary-container text-light-on-tertiary-container rounded-lg flex items-center justify-between gap-3"
+          >
+            <div class="min-w-0">
+              <span class="font-label text-label-sm font-bold block">Sesión Activa</span>
+              <span class="font-body text-body-sm truncate block">{{ auth.user()?.email }}</span>
             </div>
-            <i class="fa-solid fa-circle-check text-contrast text-lg"></i>
+            <i class="fa-solid fa-circle-check text-lg shrink-0" aria-hidden="true"></i>
           </div>
 
           <!-- Action Button -->
-          <div class="space-y-3">
+          <div class="flex flex-col gap-3">
             <!-- If logged in: Accept button -->
-            <tf-button
+            <button
               *ngIf="auth.isAuthenticated()"
-              variant="primary"
-              size="lg"
-              class="w-full"
+              type="button"
               [disabled]="isProcessing()"
               (click)="onAcceptInvite()"
+              class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
             >
-              <span *ngIf="!isProcessing()" class="flex items-center justify-center gap-1.5"><i class="fa-solid fa-check"></i> Aceptar Invitación y Entrar</span>
-              <tf-spinner *ngIf="isProcessing()" size="sm" color="dark"></tf-spinner>
-            </tf-button>
+              <span *ngIf="!isProcessing()" class="inline-flex items-center justify-center gap-1.5"><i class="fa-solid fa-check" aria-hidden="true"></i> Aceptar Invitación y Entrar</span>
+              <tf-spinner *ngIf="isProcessing()" size="sm"></tf-spinner>
+            </button>
 
             <!-- If NOT logged in: Google Sign In -->
-            <div *ngIf="!auth.isAuthenticated()" class="space-y-2">
-              <tf-button
-                variant="primary"
-                size="lg"
-                class="w-full"
+            <div *ngIf="!auth.isAuthenticated()" class="flex flex-col gap-2.5">
+              <button
+                type="button"
                 (click)="onSignInWithGoogle()"
+                class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity"
               >
-                <span class="flex items-center justify-center gap-2"><i class="fa-brands fa-google"></i> Iniciar Sesión con Google</span>
-              </tf-button>
+                <i class="fa-brands fa-google" aria-hidden="true"></i>
+                <span>Iniciar Sesión con Google</span>
+              </button>
 
-              <a [routerLink]="['/login']" [queryParams]="{ returnUrl: currentUrl }">
-                <tf-button variant="secondary" size="md" class="w-full">
-                  Iniciar con Correo Electrónico
-                </tf-button>
+              <a
+                [routerLink]="['/login']"
+                [queryParams]="{ returnUrl: currentUrl }"
+                class="w-full inline-flex items-center justify-center px-5 py-2.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-lg hover:bg-light-primary-container/50 transition-colors"
+              >
+                Iniciar con Correo Electrónico
               </a>
             </div>
           </div>
-        </tf-card>
-      </div>
+        </div>
+      </main>
+
+      <p class="mt-6 font-label text-label-sm text-light-inverse-on-surface/70 text-center">
+        boletocoqueto.com · Control de acceso en puerta
+      </p>
     </div>
   `,
 })
