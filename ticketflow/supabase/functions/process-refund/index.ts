@@ -283,8 +283,9 @@ serve(async (req: Request) => {
           const refundAmountFormatted = `$${Number(refundReq.amount || order.total || 0).toFixed(2)} MXN`;
           const storeBaseUrl =
             Deno.env.get('STORE_APP_URL') ||
+            Deno.env.get('STORE_BASE_URL') ||
             Deno.env.get('PUBLIC_STORE_URL') ||
-            'https://boletocoqueto.vercel.app';
+            'https://boletocoqueto.com';
           const ticketUrl = order.access_token
             ? `${storeBaseUrl.replace(/\/$/, '')}/ticket/${order.id}?token=${order.access_token}`
             : `${storeBaseUrl.replace(/\/$/, '')}/my-tickets/${order.id}`;

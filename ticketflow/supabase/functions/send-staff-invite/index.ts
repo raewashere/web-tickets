@@ -119,7 +119,7 @@ serve(async (req: Request) => {
       ? new Date(event.event_date).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' })
       : 'Fecha programada';
 
-    const adminAppUrl = Deno.env.get('ADMIN_APP_URL') || 'https://ticketflow-admin.vercel.app';
+    const adminAppUrl = Deno.env.get('ADMIN_APP_URL') || 'https://admin.boletocoqueto.com';
     const inviteUrl = `${adminAppUrl}/staff-invite?token=${token}`;
 
     // 2. Build HTML Template (BoletoCoqueto Electric Fiesta M3 Theme)

@@ -214,8 +214,9 @@ serve(async (req: Request) => {
 
     const storeBaseUrl =
       Deno.env.get('STORE_APP_URL') ||
+      Deno.env.get('STORE_BASE_URL') ||
       Deno.env.get('PUBLIC_STORE_URL') ||
-      'https://boletocoqueto.vercel.app';
+      'https://boletocoqueto.com';
     const eventUrl = `${storeBaseUrl.replace(/\/$/, '')}/events/${eventId}`;
 
     // 3. Dispatch emails via Resend Batch API

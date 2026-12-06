@@ -119,7 +119,10 @@ serve(async (req: Request) => {
     const eventDate = order.events?.event_date
       ? new Date(order.events.event_date).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' })
       : 'Fecha por confirmar';
-    const storeBaseUrl = Deno.env.get('STORE_BASE_URL') || 'https://tu-dominio.com';
+    const storeBaseUrl =
+      Deno.env.get('STORE_BASE_URL') ||
+      Deno.env.get('STORE_APP_URL') ||
+      'https://boletocoqueto.com';
     const ticketUrl = `${storeBaseUrl}/ticket/${order.id}?token=${order.access_token}`;
     const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=TICKETFLOW-AUTH-${order.id}`;
 
