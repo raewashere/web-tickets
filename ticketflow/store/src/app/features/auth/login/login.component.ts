@@ -271,7 +271,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
         <p class="text-center font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
           ¿Eres artista u organizador?
           <a
-            href="https://ticketflow-admin.vercel.app/"
+            href="https://admin.boletocoqueto.com/"
             target="_blank"
             rel="noopener noreferrer"
             class="font-semibold text-light-primary dark:text-dark-primary hover:underline"

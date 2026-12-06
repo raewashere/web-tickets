@@ -228,14 +228,14 @@ import type { Artist, EventType } from '@ticketflow/models';
               Publica tu evento en minutos, cobra con PayPal sin contratos forzosos y valida boletos QR en puerta desde tu celular.
             </p>
           </div>
-          <a href="https://ticketflow-admin.vercel.app/" target="_blank" rel="noopener noreferrer">
-            <button
-              type="button"
-              class="shrink-0 inline-flex items-center justify-center gap-2 bg-light-tertiary text-light-on-tertiary px-5 py-2.5 rounded-md font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-on-surface transition-opacity shadow-md"
-            >
-              <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
-              <span>Comenzar a Vender</span>
-            </button>
+          <a
+            href="https://admin.boletocoqueto.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="shrink-0 inline-flex items-center justify-center gap-2 bg-light-tertiary text-light-on-tertiary px-5 py-2.5 rounded-md font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-on-surface transition-opacity shadow-md"
+          >
+            <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
+            <span>Comenzar a Vender</span>
           </a>
         </div>
       </section>

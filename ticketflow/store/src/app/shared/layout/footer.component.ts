@@ -29,12 +29,12 @@ import { RouterModule } from '@angular/router';
             <a routerLink="/search" class="hover:text-light-tertiary transition-colors">Explorar Cartelera</a>
             <a routerLink="/my-tickets" class="hover:text-light-tertiary transition-colors">Mis Boletos</a>
             <a
-              href="https://ticketflow-admin.vercel.app/"
+              href="https://admin.boletocoqueto.com/"
               target="_blank"
               rel="noopener noreferrer"
               class="hover:text-light-tertiary transition-colors"
             >
-              Panel de Artistas
+              Vende tus Boletos
             </a>
             <a routerLink="/privacy" class="hover:text-light-tertiary transition-colors">Aviso de Privacidad</a>
             <a routerLink="/privacy" fragment="garantia" class="hover:text-light-tertiary transition-colors">Garantía del Comprador</a>

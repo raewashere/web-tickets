@@ -57,7 +57,7 @@ import { ThemeService } from '@ticketflow/shared-ui';
             Mis Boletos
           </a>
           <a
-            href="https://ticketflow-admin.vercel.app/"
+            href="https://admin.boletocoqueto.com/"
             target="_blank"
             rel="noopener noreferrer"
             class="font-label text-label-lg text-light-inverse-on-surface/85 hover:text-light-tertiary transition-colors duration-state-change"
@@ -81,22 +81,18 @@ import { ThemeService } from '@ticketflow/shared-ui';
 
           <!-- Guest State -->
           <ng-container *ngIf="!auth.isAuthenticated()">
-            <a routerLink="/login" class="hidden sm:inline-block">
-              <button
-                type="button"
-                class="inline-flex items-center justify-center px-4 py-2 rounded-md border border-light-inverse-on-surface/25 text-light-inverse-on-surface font-label text-label-lg hover:bg-light-inverse-on-surface/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-tertiary transition-colors"
-              >
-                Entrar
-              </button>
+            <a
+              routerLink="/login"
+              class="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-md border border-light-inverse-on-surface/25 text-light-inverse-on-surface font-label text-label-lg hover:bg-light-inverse-on-surface/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-tertiary transition-colors"
+            >
+              Entrar
             </a>
 
-            <a routerLink="/register">
-              <button
-                type="button"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-on-surface transition-opacity shadow-sm"
-              >
-                Registro
-              </button>
+            <a
+              routerLink="/register"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-inverse-on-surface transition-opacity shadow-sm"
+            >
+              Registro
             </a>
           </ng-container>
 
@@ -197,7 +193,7 @@ import { ThemeService } from '@ticketflow/shared-ui';
             Mis Boletos
           </a>
           <a
-            href="https://ticketflow-admin.vercel.app/"
+            href="https://admin.boletocoqueto.com/"
             target="_blank"
             rel="noopener noreferrer"
             (click)="mobileMenuOpen.set(false)"
@@ -208,15 +204,19 @@ import { ThemeService } from '@ticketflow/shared-ui';
         </nav>
 
         <div *ngIf="!auth.isAuthenticated()" class="pt-2 border-t border-light-outline-variant/20 grid grid-cols-2 gap-2">
-          <a routerLink="/login" (click)="mobileMenuOpen.set(false)">
-            <button type="button" class="w-full py-2 rounded-md border border-light-inverse-on-surface/25 text-light-inverse-on-surface font-label text-label-sm">
-              Entrar
-            </button>
+          <a
+            routerLink="/login"
+            (click)="mobileMenuOpen.set(false)"
+            class="inline-flex items-center justify-center w-full py-2 rounded-md border border-light-inverse-on-surface/25 text-light-inverse-on-surface font-label text-label-sm hover:bg-light-inverse-on-surface/10 transition-colors"
+          >
+            Entrar
           </a>
-          <a routerLink="/register" (click)="mobileMenuOpen.set(false)">
-            <button type="button" class="w-full py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold">
-              Registro
-            </button>
+          <a
+            routerLink="/register"
+            (click)="mobileMenuOpen.set(false)"
+            class="inline-flex items-center justify-center w-full py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
+          >
+            Registro
           </a>
         </div>
 

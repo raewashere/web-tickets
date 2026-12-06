@@ -108,15 +108,13 @@ export type StoreEventItem = EventWithRelations & {
           </span>
         </div>
 
-        <a [routerLink]="['/events', event.id]">
-          <button
-            type="button"
-            [ngClass]="isSoldOut
-              ? 'inline-flex items-center justify-center gap-2 border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary px-4 py-2.5 rounded-md font-label text-label-lg hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change'
-              : 'inline-flex items-center justify-center gap-2 bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary px-5 py-2.5 rounded-md font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change shadow-sm'"
-          >
-            <span>{{ isSoldOut ? 'Lista de Espera' : 'Comprar Boletos' }}</span>
-          </button>
+        <a
+          [routerLink]="['/events', event.id]"
+          [ngClass]="isSoldOut
+            ? 'inline-flex items-center justify-center gap-2 border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary px-4 py-2.5 rounded-md font-label text-label-lg hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change'
+            : 'inline-flex items-center justify-center gap-2 bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary px-5 py-2.5 rounded-md font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change shadow-sm'"
+        >
+          <span>{{ isSoldOut ? 'Lista de Espera' : 'Comprar Boletos' }}</span>
         </a>
       </footer>
     </article>
