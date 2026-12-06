@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { ToastContainerComponent } from '@ticketflow/shared-ui';
 import { BackofficeSidebarComponent } from './backoffice-sidebar.component';
@@ -9,14 +8,13 @@ import { BackofficeTopbarComponent } from './backoffice-topbar.component';
   selector: 'app-backoffice-shell',
   standalone: true,
   imports: [
-    CommonModule,
     RouterModule,
     ToastContainerComponent,
     BackofficeSidebarComponent,
     BackofficeTopbarComponent,
   ],
   template: `
-    <div class="min-h-screen bg-surface text-on-surface flex">
+    <div class="min-h-screen bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface flex font-body antialiased">
       <tf-toast-container></tf-toast-container>
       <!-- Sidebar -->
       <app-backoffice-sidebar

@@ -10,17 +10,17 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, FormsModule, SpinnerComponent],
   template: `
-    <div class="space-y-6">
+    <div class="flex flex-col gap-gutter-xl">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
-          <span class="text-[10px] font-black uppercase tracking-widest text-on-secondary-container bg-secondary-container border border-secondary/20 px-3 py-1 rounded-full inline-block mb-2">
+          <span class="inline-block mb-2 px-3 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm uppercase tracking-wider">
             Moderación Central
           </span>
-          <h1 class="text-2xl sm:text-3xl font-black text-on-surface tracking-tight">
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Verificación de Recintos y Sedes
           </h1>
-          <p class="text-xs sm:text-sm text-on-surface/60 mt-1">
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
             Audita las sedes registradas por los organizadores y activa el sello oficial de verificación.
           </p>
         </div>
@@ -28,58 +28,56 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
         <button
           type="button"
           (click)="loadVenues()"
-          class="px-4 py-2 rounded-xl bg-surface border border-outline-variant/30 hover:bg-surface-variant/40 text-on-surface font-bold text-xs shadow-xs transition flex items-center gap-2 self-start sm:self-auto"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors self-start sm:self-auto shrink-0"
         >
-          <i class="fa-solid fa-arrows-rotate"></i>
+          <i class="fa-solid fa-arrows-rotate" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
           <span>Actualizar Recintos</span>
         </button>
       </div>
 
       <!-- Search & Filters -->
-      <div class="p-4 rounded-2xl bg-surface border border-outline-variant/30 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col md:flex-row items-center justify-between gap-4">
         <div class="w-full md:max-w-md relative">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-light-outline dark:text-dark-outline text-xs" aria-hidden="true">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </span>
           <input
             type="text"
             [(ngModel)]="searchQuery"
+            aria-label="Buscar por recinto o correo de creador"
             placeholder="Buscar por recinto o correo de creador..."
-            class="w-full pl-10 pr-4 py-2 rounded-xl border border-outline-variant/40 bg-surface text-on-surface text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            class="w-full pl-9 pr-3.5 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
           />
-          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-secondary text-xs"></i>
         </div>
 
-        <div class="flex items-center gap-2 w-full md:w-auto">
+        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             type="button"
             (click)="selectedFilter.set('all')"
-            [class.bg-primary]="selectedFilter() === 'all'"
-            [class.text-on-primary]="selectedFilter() === 'all'"
-            [class.bg-surface-variant/50]="selectedFilter() !== 'all'"
-            [class.text-on-surface/80]="selectedFilter() !== 'all'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [ngClass]="selectedFilter() === 'all'
+              ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-bold'
+              : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+            class="px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors"
           >
             Todos ({{ venues().length }})
           </button>
           <button
             type="button"
             (click)="selectedFilter.set('pending')"
-            [class.bg-amber-500]="selectedFilter() === 'pending'"
-            [class.text-white]="selectedFilter() === 'pending'"
-            [class.bg-amber-500/10]="selectedFilter() !== 'pending'"
-            [class.text-amber-800]="selectedFilter() !== 'pending'"
-            [class.dark:text-amber-300]="selectedFilter() !== 'pending'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [ngClass]="selectedFilter() === 'pending'
+              ? 'bg-light-secondary text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary font-bold'
+              : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+            class="px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors"
           >
             Pendientes ({{ pendingCount() }})
           </button>
           <button
             type="button"
             (click)="selectedFilter.set('verified')"
-            [class.bg-emerald-600]="selectedFilter() === 'verified'"
-            [class.text-white]="selectedFilter() === 'verified'"
-            [class.bg-emerald-500/10]="selectedFilter() !== 'verified'"
-            [class.text-emerald-700]="selectedFilter() !== 'verified'"
-            [class.dark:text-emerald-300]="selectedFilter() !== 'verified'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [ngClass]="selectedFilter() === 'verified'
+              ? 'bg-light-tertiary text-light-on-tertiary font-bold'
+              : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+            class="px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors"
           >
             Verificados ({{ verifiedCount() }})
           </button>
@@ -89,20 +87,27 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3">
         <tf-spinner size="lg"></tf-spinner>
-        <p class="text-xs text-on-surface/50">Cargando catálogo de recintos...</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando catálogo de recintos...</p>
       </div>
 
       <!-- Error State -->
-      <div *ngIf="errorMessage()" class="p-4 rounded-2xl bg-error-container text-on-error-container border border-error/20 text-xs font-bold">
-        {{ errorMessage() }}
+      <div
+        *ngIf="errorMessage()"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30 font-body text-body-sm flex items-center gap-2.5"
+      >
+        <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+        <span>{{ errorMessage() }}</span>
       </div>
 
       <!-- Venues Table -->
-      <div *ngIf="!isLoading() && filteredVenues().length > 0" class="bg-surface rounded-2xl border border-outline-variant/30 shadow-xs overflow-hidden">
+      <div
+        *ngIf="!isLoading() && filteredVenues().length > 0"
+        class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden"
+      >
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm">
-            <thead class="bg-surface-variant/40 border-b border-outline-variant/20 text-on-surface/70 font-bold uppercase text-[10px] tracking-wider">
-              <tr>
+          <table class="w-full text-left font-body text-body-sm border-collapse">
+            <thead>
+              <tr class="bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border-b border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
                 <th class="py-3.5 px-4 sm:px-6">Recinto / Sede</th>
                 <th class="py-3.5 px-4">Capacidad / Zonas</th>
                 <th class="py-3.5 px-4">Eventos</th>
@@ -112,84 +117,86 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
                 <th class="py-3.5 px-4 sm:px-6 text-right">Acción</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-outline-variant/20">
-              <tr *ngFor="let venue of filteredVenues()" class="hover:bg-primary/[0.03] transition">
+            <tbody class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+              <tr
+                *ngFor="let venue of filteredVenues()"
+                class="hover:bg-light-surface dark:hover:bg-dark-surface-container-low transition-colors"
+              >
                 <td class="py-4 px-4 sm:px-6">
                   <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center font-bold text-sm shrink-0">
-                      <i class="fa-solid fa-location-dot"></i>
+                    <div class="w-9 h-9 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center text-sm shrink-0">
+                      <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
                     </div>
                     <div>
-                      <div class="font-extrabold text-on-surface flex items-center gap-1.5">
+                      <div class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface flex items-center gap-1.5">
                         <span>{{ venue.name }}</span>
-                        <i *ngIf="venue.verified" class="fa-solid fa-circle-check text-emerald-600 dark:text-emerald-400 text-xs" title="Recinto Verificado"></i>
+                        <i *ngIf="venue.verified" class="fa-solid fa-circle-check text-light-primary dark:text-dark-primary text-xs" title="Recinto Verificado" aria-hidden="true"></i>
                       </div>
-                      <span class="text-[11px] text-on-surface/40 font-mono">ID: {{ venue.id.substring(0, 8) }}</span>
+                      <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">ID: {{ venue.id.substring(0, 8) }}</span>
                     </div>
                   </div>
                 </td>
                 <td class="py-4 px-4">
                   <div class="space-y-0.5">
-                    <p class="font-bold text-on-surface">
+                    <p class="font-mono text-mono-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
                       {{ venue.total_capacity > 0 ? (venue.total_capacity | number) + ' pers.' : 'Sin aforo' }}
                     </p>
-                    <p class="text-[11px] text-on-surface/50">
+                    <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       {{ venue.configurations_count }} configuraciones
                     </p>
                   </div>
                 </td>
-                <td class="py-4 px-4">
-                  <span class="inline-block px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-bold text-xs font-mono">
+                <td class="py-4 px-4 whitespace-nowrap">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-label-sm font-bold tabular-nums">
                     {{ venue.events_count }} shows
                   </span>
                 </td>
-                <td class="py-4 px-4">
+                <td class="py-4 px-4 whitespace-nowrap">
                   <div *ngIf="venue.latitude && venue.longitude">
                     <a
                       [href]="'https://www.google.com/maps/dir/?api=1&destination=' + venue.latitude + ',' + venue.longitude"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="text-primary hover:underline font-bold text-xs flex items-center gap-1.5"
+                      class="text-light-primary dark:text-dark-primary hover:underline font-label text-label-sm inline-flex items-center gap-1.5"
                     >
-                      <i class="fa-solid fa-map-location-dot"></i>
+                      <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
                       <span>Google Maps ↗</span>
                     </a>
                   </div>
-                  <span *ngIf="!venue.latitude && !venue.longitude" class="text-on-surface/40 text-xs">
+                  <span *ngIf="!venue.latitude && !venue.longitude" class="font-body text-label-sm text-light-on-surface-variant/70 dark:text-dark-on-surface-variant/70">
                     Sin coordenadas
                   </span>
                 </td>
                 <td class="py-4 px-4">
-                  <span class="text-xs text-on-surface/70 font-medium">
+                  <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {{ venue.creator_email || '—' }}
                   </span>
                 </td>
-                <td class="py-4 px-4 text-center">
+                <td class="py-4 px-4 text-center whitespace-nowrap">
                   <span
                     *ngIf="venue.verified"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-extrabold"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm font-semibold"
                   >
-                    <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                    <i class="fa-solid fa-circle-check text-[11px]" aria-hidden="true"></i>
                     <span>Verificado</span>
                   </span>
                   <span
                     *ngIf="!venue.verified"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm"
                   >
-                    <i class="fa-solid fa-clock text-amber-500"></i>
+                    <i class="fa-regular fa-clock text-[11px]" aria-hidden="true"></i>
                     <span>Pendiente</span>
                   </span>
                 </td>
-                <td class="py-4 px-4 sm:px-6 text-right">
+                <td class="py-4 px-4 sm:px-6 text-right whitespace-nowrap">
                   <button
                     type="button"
                     (click)="toggleVerification(venue)"
                     [disabled]="updatingVenueId() === venue.id"
-                    [class.bg-emerald-600]="!venue.verified"
-                    [class.hover:bg-emerald-700]="!venue.verified"
-                    [class.bg-error]="venue.verified"
-                    [class.hover:bg-error/90]="venue.verified"
-                    class="px-3 py-1.5 rounded-lg text-white font-bold text-xs shadow-xs transition disabled:opacity-50"
+                    [ngClass]="!venue.verified
+                      ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'
+                      : 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30'"
+                    class="px-3.5 py-1.5 rounded-md font-label text-label-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
                     <span *ngIf="updatingVenueId() === venue.id">Guardando...</span>
                     <span *ngIf="updatingVenueId() !== venue.id">
@@ -204,12 +211,15 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
       </div>
 
       <!-- Empty State -->
-      <div *ngIf="!isLoading() && filteredVenues().length === 0" class="p-12 text-center bg-surface rounded-2xl border border-dashed border-outline-variant/40 space-y-2">
-        <span class="text-3xl block text-on-surface/30">
-          <i class="fa-solid fa-location-dot"></i>
+      <div
+        *ngIf="!isLoading() && filteredVenues().length === 0"
+        class="p-12 text-center bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant space-y-2"
+      >
+        <span class="text-3xl block text-light-outline dark:text-dark-outline">
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
         </span>
-        <h3 class="font-bold text-on-surface text-base">No se encontraron recintos</h3>
-        <p class="text-xs text-on-surface/50">Prueba cambiando los términos del buscador o el filtro.</p>
+        <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">No se encontraron recintos</h3>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Prueba cambiando los términos del buscador o el filtro.</p>
       </div>
     </div>
   `,

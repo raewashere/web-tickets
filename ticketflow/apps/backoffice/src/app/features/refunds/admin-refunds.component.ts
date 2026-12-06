@@ -10,17 +10,17 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, FormsModule, SpinnerComponent],
   template: `
-    <div class="space-y-8">
+    <div class="flex flex-col gap-gutter-xl">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
-          <span class="text-[10px] font-bold uppercase tracking-widest text-on-secondary-container bg-secondary-container border border-secondary/20 px-3 py-1 rounded-full inline-block mb-2">
+          <span class="inline-block mb-2 px-3 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm uppercase tracking-wider">
             Gestión Post-Venta Central
           </span>
-          <h1 class="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             Solicitudes de Reembolso Globales
           </h1>
-          <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
             Revisa y procesa las solicitudes de cancelación enviadas por los compradores con devolución automática en PayPal.
           </p>
         </div>
@@ -28,56 +28,56 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
         <button
           type="button"
           (click)="loadRefunds()"
-          class="px-4 py-2.5 rounded-xl bg-surface-container border border-outline-variant/30 hover:bg-surface-variant/40 text-on-surface font-bold text-xs shadow-xs transition flex items-center gap-2 self-start sm:self-auto"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors self-start sm:self-auto shrink-0"
         >
-          <i class="fa-solid fa-arrows-rotate" [class.animate-spin]="isLoading()"></i>
+          <i class="fa-solid fa-arrows-rotate" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
           <span>Actualizar Lista</span>
         </button>
       </div>
 
       <!-- Filters & Search -->
-      <div class="p-4 rounded-2xl bg-surface-container border border-outline-variant/30 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col md:flex-row items-center justify-between gap-4">
         <div class="w-full md:max-w-md relative">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-light-outline dark:text-dark-outline text-xs" aria-hidden="true">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </span>
           <input
             type="text"
             [(ngModel)]="searchQuery"
+            aria-label="Buscar por orden, cliente, evento o motivo"
             placeholder="Buscar por orden, cliente, evento o motivo..."
-            class="w-full pl-10 pr-4 py-2 rounded-xl border border-outline-variant/40 bg-surface text-on-surface text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            class="w-full pl-9 pr-3.5 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
           />
-          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-secondary text-xs"></i>
         </div>
 
-        <div class="flex items-center gap-2 w-full md:w-auto">
+        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             type="button"
             (click)="selectedFilter.set('all')"
-            [class.bg-primary]="selectedFilter() === 'all'"
-            [class.text-on-primary]="selectedFilter() === 'all'"
-            [class.bg-surface]="selectedFilter() !== 'all'"
-            [class.text-on-surface]="selectedFilter() !== 'all'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [ngClass]="selectedFilter() === 'all'
+              ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-bold'
+              : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+            class="px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors"
           >
             Todas ({{ refunds().length }})
           </button>
           <button
             type="button"
             (click)="selectedFilter.set('pending')"
-            [class.bg-primary]="selectedFilter() === 'pending'"
-            [class.text-on-primary]="selectedFilter() === 'pending'"
-            [class.bg-surface]="selectedFilter() !== 'pending'"
-            [class.text-on-surface]="selectedFilter() !== 'pending'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [ngClass]="selectedFilter() === 'pending'
+              ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-bold'
+              : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+            class="px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors"
           >
             Pendientes ({{ pendingCount() }})
           </button>
           <button
             type="button"
             (click)="selectedFilter.set('approved')"
-            [class.bg-primary]="selectedFilter() === 'approved'"
-            [class.text-on-primary]="selectedFilter() === 'approved'"
-            [class.bg-surface]="selectedFilter() !== 'approved'"
-            [class.text-on-surface]="selectedFilter() !== 'approved'"
-            class="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+            [ngClass]="selectedFilter() === 'approved'
+              ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-bold'
+              : 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:opacity-90'"
+            class="px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors"
           >
             Aprobadas
           </button>
@@ -87,20 +87,27 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3">
         <tf-spinner size="lg"></tf-spinner>
-        <p class="text-xs text-on-surface-variant">Cargando solicitudes de reembolso...</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando solicitudes de reembolso...</p>
       </div>
 
       <!-- Error State -->
-      <div *ngIf="errorMessage()" class="p-4 rounded-2xl bg-error-container text-on-error-container border border-error/20 text-xs font-bold">
-        {{ errorMessage() }}
+      <div
+        *ngIf="errorMessage()"
+        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30 font-body text-body-sm flex items-center gap-2.5"
+      >
+        <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+        <span>{{ errorMessage() }}</span>
       </div>
 
       <!-- Refunds Table -->
-      <div *ngIf="!isLoading() && filteredRefunds().length > 0" class="bg-surface-container rounded-2xl border border-outline-variant/30 shadow-xs overflow-hidden">
+      <div
+        *ngIf="!isLoading() && filteredRefunds().length > 0"
+        class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden"
+      >
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm">
-            <thead class="bg-surface-variant/40 border-b border-outline-variant/20 text-on-surface-variant font-bold uppercase text-[10px] tracking-wider">
-              <tr>
+          <table class="w-full text-left font-body text-body-sm border-collapse">
+            <thead>
+              <tr class="bg-light-surface-variant/60 dark:bg-dark-surface-variant/60 border-b border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider">
                 <th class="py-3.5 px-4 sm:px-6">Orden / Cliente</th>
                 <th class="py-3.5 px-4">Evento</th>
                 <th class="py-3.5 px-4 text-right">Monto</th>
@@ -109,60 +116,67 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
                 <th class="py-3.5 px-4 sm:px-6 text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-outline-variant/20">
-              <tr *ngFor="let ref of filteredRefunds()" class="hover:bg-primary/[0.03] transition">
+            <tbody class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
+              <tr
+                *ngFor="let ref of filteredRefunds()"
+                class="hover:bg-light-surface dark:hover:bg-dark-surface-container-low transition-colors"
+              >
                 <td class="py-4 px-4 sm:px-6">
                   <div class="space-y-0.5">
-                    <span class="font-bold font-mono text-on-surface block">Orden #{{ ref.order_id.substring(0, 8).toUpperCase() }}</span>
-                    <span class="text-xs text-on-surface-variant">{{ ref.customer_name || ref.customer_email || 'Cliente' }}</span>
+                    <span class="font-mono text-mono-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums block">
+                      Orden #{{ ref.order_id.substring(0, 8).toUpperCase() }}
+                    </span>
+                    <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {{ ref.customer_name || ref.customer_email || 'Cliente' }}
+                    </span>
                   </div>
                 </td>
-                <td class="py-4 px-4 font-semibold text-on-surface">
-                  <i class="fa-solid fa-calendar-days text-secondary mr-1.5"></i>
+                <td class="py-4 px-4 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  <i class="fa-solid fa-calendar-days text-light-primary dark:text-dark-primary mr-1.5" aria-hidden="true"></i>
                   <span>{{ ref.event_name || 'Evento' }}</span>
                 </td>
-                <td class="py-4 px-4 text-right font-bold font-mono text-primary">
+                <td class="py-4 px-4 text-right font-mono text-mono-md font-bold text-light-primary dark:text-dark-primary tabular-nums whitespace-nowrap">
                   \${{ (ref.order_total || ref.amount) | number:'1.2-2' }} MXN
                 </td>
                 <td class="py-4 px-4 max-w-xs">
-                  <p class="text-xs text-on-surface italic">"{{ ref.reason }}"</p>
-                  <p *ngIf="ref.admin_notes" class="text-[11px] text-on-surface-variant mt-0.5">
+                  <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface italic">"{{ ref.reason }}"</p>
+                  <p *ngIf="ref.admin_notes" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
                     Nota Admin: {{ ref.admin_notes }}
                   </p>
-                  <span class="text-[10px] text-on-surface-variant/70 font-mono block mt-0.5">
+                  <span class="font-mono text-[11px] text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 tabular-nums block mt-0.5">
                     {{ ref.created_at | date:'dd/MM/yyyy HH:mm' }}
                   </span>
                 </td>
                 <td class="py-4 px-4 text-center">
                   <span
                     *ngIf="ref.status === 'pending'"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container border border-secondary/30 font-bold text-[11px]"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm"
                   >
-                    <i class="fa-solid fa-clock"></i>
+                    <i class="fa-regular fa-clock text-[11px]" aria-hidden="true"></i>
                     <span>Pendiente</span>
                   </span>
                   <span
                     *ngIf="ref.status === 'approved'"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-container text-on-tertiary-container border border-tertiary/30 font-bold text-[11px]"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm font-semibold"
                   >
-                    <i class="fa-solid fa-circle-check"></i>
+                    <i class="fa-solid fa-circle-check text-[11px]" aria-hidden="true"></i>
                     <span>Aprobado</span>
                   </span>
                   <span
                     *ngIf="ref.status === 'rejected'"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-on-error-container border border-error/20 font-bold text-[11px]"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm"
                   >
-                    <i class="fa-solid fa-circle-xmark text-error"></i>
+                    <i class="fa-solid fa-circle-xmark text-[11px]" aria-hidden="true"></i>
                     <span>Rechazado</span>
                   </span>
                 </td>
-                <td class="py-4 px-4 sm:px-6 text-right">
-                  <div *ngIf="ref.status === 'pending'" class="flex items-center justify-end gap-2">
+                <td class="py-4 px-4 sm:px-6 text-right whitespace-nowrap">
+                  <div *ngIf="ref.status === 'pending'" class="inline-flex items-center justify-end gap-2">
                     <button
                       type="button"
                       (click)="openProcessModal(ref, 'approved')"
                       [disabled]="processingId() === ref.id"
-                      class="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-on-primary font-bold text-xs shadow-xs transition disabled:opacity-50"
+                      class="px-3 py-1.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity disabled:opacity-50"
                     >
                       Aprobar
                     </button>
@@ -170,12 +184,12 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
                       type="button"
                       (click)="openProcessModal(ref, 'rejected')"
                       [disabled]="processingId() === ref.id"
-                      class="px-3 py-1.5 rounded-lg bg-error-container hover:bg-error/20 text-on-error-container border border-error/30 font-bold text-xs shadow-xs transition disabled:opacity-50"
+                      class="px-3 py-1.5 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30 font-label text-label-sm hover:opacity-90 transition-opacity disabled:opacity-50"
                     >
                       Rechazar
                     </button>
                   </div>
-                  <span *ngIf="ref.status !== 'pending'" class="text-xs text-on-surface-variant italic">
+                  <span *ngIf="ref.status !== 'pending'" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant italic">
                     Procesado
                   </span>
                 </td>
@@ -186,66 +200,72 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
       </div>
 
       <!-- Empty State -->
-      <div *ngIf="!isLoading() && filteredRefunds().length === 0" class="p-12 text-center bg-surface-container rounded-2xl border border-dashed border-outline-variant/40 space-y-2">
-        <span class="text-3xl block text-on-surface-variant/40">
-          <i class="fa-solid fa-rotate-left"></i>
+      <div
+        *ngIf="!isLoading() && filteredRefunds().length === 0"
+        class="p-12 text-center bg-light-surface-container dark:bg-dark-surface-container rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant space-y-2"
+      >
+        <span class="text-3xl block text-light-outline dark:text-dark-outline">
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
         </span>
-        <h3 class="font-bold text-on-surface text-base">No hay solicitudes de reembolso</h3>
-        <p class="text-xs text-on-surface-variant">No hay reembolsos coincidentes con tus criterios.</p>
+        <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">No hay solicitudes de reembolso</h3>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">No hay reembolsos coincidentes con tus criterios.</p>
       </div>
 
       <!-- M3 Confirmation Modal with Admin Notes -->
       <div
         *ngIf="activeModalRefund()"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
       >
-        <div class="relative w-full max-w-md bg-surface-container-high rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl border border-outline-variant/30">
+        <div class="relative w-full max-w-md bg-light-surface-container-high dark:bg-dark-surface-container-high rounded-xl p-6 sm:p-8 space-y-5 shadow-2xl border border-light-outline-variant dark:border-dark-outline-variant">
           <button
             type="button"
             (click)="closeProcessModal()"
-            class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-surface-variant text-on-surface-variant font-bold flex items-center justify-center transition"
+            aria-label="Cerrar modal"
+            class="absolute top-4 right-4 w-8 h-8 rounded-md hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center transition-colors"
           >
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
 
           <div class="space-y-1">
             <span
-              class="text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full inline-block"
-              [ngClass]="modalAction() === 'approved' ? 'bg-tertiary-container text-on-tertiary-container border border-tertiary/30' : 'bg-error-container text-on-error-container border border-error/30'"
+              class="font-label text-label-sm uppercase tracking-wider px-2.5 py-0.5 rounded-full inline-block"
+              [ngClass]="modalAction() === 'approved'
+                ? 'bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container'
+                : 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container'"
             >
               {{ modalAction() === 'approved' ? 'Aprobación y Reembolso PayPal' : 'Rechazo de Solicitud' }}
             </span>
-            <h3 class="text-xl font-bold text-on-surface">
+            <h3 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
               {{ modalAction() === 'approved' ? '¿Confirmar Reembolso?' : '¿Rechazar Solicitud?' }}
             </h3>
-            <p class="text-xs text-on-surface-variant">
-              Orden #{{ activeModalRefund()!.order_id.substring(0, 8).toUpperCase() }} · Importe: <strong class="text-on-surface font-mono">\${{ (activeModalRefund()!.order_total || activeModalRefund()!.amount) | number:'1.2-2' }} MXN</strong>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Orden <span class="font-mono font-bold tabular-nums">#{{ activeModalRefund()!.order_id.substring(0, 8).toUpperCase() }}</span> · Importe: <strong class="text-light-on-surface dark:text-dark-on-surface font-mono tabular-nums">\${{ (activeModalRefund()!.order_total || activeModalRefund()!.amount) | number:'1.2-2' }} MXN</strong>
             </p>
           </div>
 
-          <div class="p-3 rounded-xl bg-surface text-xs text-on-surface space-y-0.5 border border-outline-variant/20">
-            <span class="font-bold text-[10px] uppercase text-on-surface-variant block">Motivo del Cliente:</span>
+          <div class="p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface space-y-1">
+            <span class="font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant block">Motivo del Cliente:</span>
             <p class="italic">"{{ activeModalRefund()!.reason }}"</p>
           </div>
 
-          <div class="space-y-1.5 text-xs">
-            <label class="font-bold text-on-surface">
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
               {{ modalAction() === 'approved' ? 'Nota administrativa (opcional):' : 'Motivo del rechazo para el comprador (opcional):' }}
-            </label>
+            </span>
             <textarea
               [(ngModel)]="modalAdminNotes"
               rows="2"
               placeholder="Escribe una nota que verá el comprador en su boleto..."
-              class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/40 bg-surface text-on-surface text-xs focus:ring-2 focus:ring-primary/40 focus:outline-none resize-none"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm resize-none"
             ></textarea>
-          </div>
+          </label>
 
-          <div class="flex items-center justify-end gap-3 pt-2 border-t border-outline-variant/20">
+          <div class="flex items-center justify-end gap-3 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
             <button
               type="button"
               (click)="closeProcessModal()"
               [disabled]="processingId() !== null"
-              class="px-4 py-2 rounded-xl text-on-surface-variant font-bold text-xs hover:bg-surface-variant transition"
+              class="px-4 py-2 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant font-label text-label-lg transition-colors"
             >
               Cancelar
             </button>
@@ -253,10 +273,12 @@ import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
               type="button"
               (click)="confirmProcessRefund()"
               [disabled]="processingId() !== null"
-              class="px-5 py-2 rounded-xl font-bold text-xs shadow-md transition flex items-center gap-2"
-              [ngClass]="modalAction() === 'approved' ? 'bg-primary text-on-primary hover:bg-primary/90' : 'bg-error text-on-error hover:opacity-90'"
+              class="px-5 py-2.5 rounded-md font-label text-label-lg font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-2 disabled:opacity-50"
+              [ngClass]="modalAction() === 'approved'
+                ? 'bg-light-tertiary text-light-on-tertiary'
+                : 'bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error'"
             >
-              <tf-spinner *ngIf="processingId() !== null" size="sm" color="white"></tf-spinner>
+              <tf-spinner *ngIf="processingId() !== null" size="sm"></tf-spinner>
               <span>{{ processingId() !== null ? 'Procesando...' : (modalAction() === 'approved' ? 'Aprobar y Reembolsar' : 'Confirmar Rechazo') }}</span>
             </button>
           </div>
