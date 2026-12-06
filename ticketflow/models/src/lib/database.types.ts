@@ -4,6 +4,7 @@ export type RoleType = 'admin' | 'artist' | 'customer' | 'doorman';
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed';
 export type CouponType = 'courtesy' | 'percentage' | 'fixed' | 'bogo';
 export type OrderStatus = 'pending' | 'confirmed' | 'cancelled' | 'refunded';
+export type LineupRole = 'headliner' | 'co-headliner' | 'support' | 'opener';
 
 export interface ArtistType {
   id: string;
@@ -105,10 +106,25 @@ export interface Event {
   address: string | null;
   latitude: number | null;
   longitude: number | null;
+  series_id?: string | null;
+  series_title?: string | null;
   created_at: string;
   created_by: string | null;
   updated_at: string;
   updated_by: string | null;
+}
+
+export interface EventLineupItem {
+  id: string;
+  event_id: string;
+  artist_id: string | null;
+  artist_name: string;
+  role: LineupRole;
+  stage_name: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  sort_order: number;
+  created_at: string;
 }
 
 export interface TicketType {

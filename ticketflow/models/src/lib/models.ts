@@ -4,6 +4,7 @@ import type {
   ArtistType,
   Coupon,
   Event,
+  EventLineupItem,
   EventType,
   Order,
   OrderItem,
@@ -29,6 +30,7 @@ export interface EventWithRelations extends Event {
     'id' | 'name' | 'latitude' | 'longitude' | 'map_url' | 'verified' | 'address'
   > | null;
   venue_configurations: Pick<VenueConfiguration, 'id' | 'name' | 'capacity'> | null;
+  event_lineup?: EventLineupItem[];
 }
 
 // Venue with configurations

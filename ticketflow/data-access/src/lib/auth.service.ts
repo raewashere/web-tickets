@@ -43,7 +43,18 @@ export class AuthService {
     );
   });
 
+  /** Whether Supabase redirected back from a password recovery link */
+  private readonly _passwordRecovery = signal(false);
+  readonly isPasswordRecovery = this._passwordRecovery.asReadonly();
+
   constructor() {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.hash.includes('type=recovery') ||
+        window.location.search.includes('type=recovery'))
+    ) {
+      this._passwordRecovery.set(true);
+    }
     this.init();
   }
 
@@ -62,8 +73,14 @@ export class AuthService {
       this._state.set({ user: null, session: null, loading: false, roles: [] });
     }
 
-    // React to future auth changes (login, logout, token refresh)
-    this.supabase.client.auth.onAuthStateChange(async (_event, session) => {
+    // React to future auth changes (login, logout, token refresh, password recovery)
+    this.supabase.client.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        this._passwordRecovery.set(true);
+      } else if (event === 'SIGNED_OUT') {
+        this._passwordRecovery.set(false);
+      }
+
       if (session) {
         const roles = await this.fetchRoles(session.user.id);
         this._state.set({ user: session.user, session, loading: false, roles });
@@ -172,6 +189,32 @@ export class AuthService {
   async logout(): Promise<void> {
     await this.supabase.client.auth.signOut();
     await this.router.navigate(['/login']);
+  }
+
+  /** Send a password recovery email via Supabase Auth. */
+  async resetPassword(email: string): Promise<{ error: AuthError | null }> {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const { error } = await this.supabase.client.auth.resetPasswordForEmail(
+      email.trim(),
+      origin ? { redirectTo: `${origin}/login` } : undefined
+    );
+    return { error };
+  }
+
+  /** Update password for the currently authenticated recovery session. */
+  async updatePassword(newPassword: string): Promise<{ error: AuthError | null }> {
+    const { error } = await this.supabase.client.auth.updateUser({
+      password: newPassword,
+    });
+    if (!error) {
+      this._passwordRecovery.set(false);
+    }
+    return { error };
+  }
+
+  /** Exit password recovery UI state. */
+  clearPasswordRecovery(): void {
+    this._passwordRecovery.set(false);
   }
 
   /** Insert a role for a user (called after registration). */
