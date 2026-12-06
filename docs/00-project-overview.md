@@ -1,23 +1,24 @@
 ---
 title: "BoletoCoqueto — Project Overview"
 description: "Visión general, principios de arquitectura, roles, casos de uso MVP, comisiones y stack."
-updated: 2026-11-30
+updated: 2026-12-06
 ---
 
 # BoletoCoqueto — Project Overview & Architecture
 
-> A ticket-selling platform with two Angular apps sharing a single Supabase project. (Nombre técnico del repositorio: *TicketFlow*.)
+> A ticket-selling platform with three Angular apps (Admin, Store and Backoffice) sharing a single Supabase project. (Nombre técnico del repositorio: *TicketFlow*.)
 
 ---
 
 ## Vision
 
-**BoletoCoqueto** (`boletocoqueto.com`) connects independent artists with their audiences through a streamlined, role-based ticket platform. It consists of two separate Angular applications that share the same Supabase backend:
+**BoletoCoqueto** (`boletocoqueto.com`) connects independent artists with their audiences through a streamlined, role-based ticket platform. It consists of three separate Angular applications that share the same Supabase backend (moneda principal: **MXN**):
 
 | App | Audience | Purpose |
 |-----|----------|---------|
-| **Admin App** (`apps/admin`) | Artists & Admins | Create and manage events, venues, ticket types, coupons |
-| **Store App** (`apps/store`) | End customers | Discover events, buy tickets, manage purchases |
+| **Admin App** (`apps/admin`) | Artists, Doormen & Admins | Create and manage events, venues, ticket types, coupons, access control and artist finances |
+| **Store App** (`apps/store`) | End customers | Discover events, buy tickets in MXN, manage purchases and ticket transfers |
+| **Backoffice App** (`apps/backoffice`) | Super-Admins | Platform governance: user roles, venue moderation, refund approvals, artist payouts and global metrics |
 
 ---
 
@@ -61,7 +62,7 @@ No shared horizontal layers that span features (no global "components/" dumping 
 Every component, pipe, and directive uses `standalone: true`. Routing uses `loadComponent` and `loadChildren` for lazy loading. Zero NgModules in this project.
 
 ### 3. Single Supabase Project
-Both apps connect to the same Supabase project using the same `ANON_KEY`. Row Level Security (RLS) enforces data isolation — artists see only their own data, customers see only their own orders, and published events are visible to everyone.
+All three apps (`admin`, `store`, `backoffice`) connect to the same Supabase project using the same `ANON_KEY`. Row Level Security (RLS) enforces data isolation — artists see only their own data, customers see only their own orders, super-admins manage platform governance, and published events are visible to everyone.
 
 ### 4. Monorepo (Nx Workspace)
 Apps and shared libraries live in one Nx monorepo. Build tooling (TypeScript paths, Tailwind config, type generation) is shared at the root level.
@@ -73,8 +74,9 @@ Apps and shared libraries live in one Nx monorepo. Build tooling (TypeScript pat
 ```mermaid
 graph TD
     subgraph "Client Layer"
-        Admin["Admin App<br/>(Angular 18+)<br/>apps/admin"]
-        Store["Store App<br/>(Angular 18+)<br/>apps/store"]
+        Admin["Admin App<br/>(Angular 22)<br/>apps/admin"]
+        Store["Store App<br/>(Angular 22)<br/>apps/store"]
+        Backoffice["Backoffice App<br/>(Angular 22)<br/>apps/backoffice"]
     end
 
     subgraph "Shared Libraries (libs/)"
@@ -87,13 +89,14 @@ graph TD
         Auth["Auth<br/>(email + OAuth)"]
         DB["PostgreSQL<br/>RLS Enforced"]
         Storage["Storage<br/>artist-photos, event-flyers, venue-maps"]
-        EdgeFunctions["Edge Functions<br/>create-order, apply-coupon, release-locks"]
+        EdgeFunctions["Edge Functions<br/>create-order, create-paypal-order, apply-coupon, process-refund, etc."]
         Realtime["Realtime<br/>(future: live ticket counts)"]
     end
 
     subgraph "External Services"
-        PayPal["PayPal SDK<br/>(payments)"]
-        GoogleMaps["Google Maps API<br/>(venue locations)"]
+        PayPal["PayPal SDK<br/>(payments & refunds in MXN)"]
+        LeafletOSM["Leaflet / OpenStreetMap<br/>(venue & event maps)"]
+        Resend["Resend API<br/>(transactional emails)"]
     end
 
     Admin --> SharedUI
@@ -102,6 +105,9 @@ graph TD
     Store --> SharedUI
     Store --> DataAccess
     Store --> Models
+    Backoffice --> SharedUI
+    Backoffice --> DataAccess
+    Backoffice --> Models
 
     DataAccess --> Auth
     DataAccess --> DB
@@ -109,8 +115,9 @@ graph TD
     DataAccess --> EdgeFunctions
 
     Store --> PayPal
-    Admin --> GoogleMaps
-    Store --> GoogleMaps
+    Admin --> LeafletOSM
+    Store --> LeafletOSM
+    EdgeFunctions --> Resend
 ```
 
 ---
@@ -153,16 +160,20 @@ tickets/
 │   │           ├── events/
 │   │           ├── venues/
 │   │           └── tickets/
-│   └── store/                      # Public ticket store
+│   ├── store/                      # Public ticket store (MXN)
+│   │   └── src/
+│   │       ├── app/
+│   │       └── features/
+│   │           ├── auth/
+│   │           ├── home/
+│   │           ├── search/
+│   │           ├── event-detail/
+│   │           ├── checkout/
+│   │           └── my-tickets/
+│   └── backoffice/                 # Super-Admin governance portal
 │       └── src/
 │           ├── app/
 │           └── features/
-│               ├── auth/
-│               ├── home/
-│               ├── search/
-│               ├── event-detail/
-│               ├── checkout/
-│               └── my-tickets/
 ├── libs/
 │   └── shared/
 │       ├── ui/                     # Button, Card, Badge, StatCard, etc.
@@ -214,17 +225,20 @@ tickets/
 
 ## Commission Model
 
-- **Default rate**: 20% platform commission on every ticket sale
+- **Currency**: **MXN** (Mexican Pesos)
+- **Default rate**: 20% platform commission retained from the artist's net balance on every ticket sale (no surcharge added to the buyer)
 - **Configurable**: stored in `platform_settings` table as `{ key: "commission_rate", value: 0.20 }`
 - **Snapshotted**: the commission rate at purchase time is stored in `order_items.commission_rate` — historical records are accurate even if the rate changes later
 - **Formula**:
   ```
   subtotal = sum(ticket_price × quantity)
   discount = coupon discount (if applied)
+  total = subtotal - discount                    # Buyer pays exact net ticket price (sin sobrecargo)
   commission = (subtotal - discount) × commission_rate
-  total = subtotal - discount + commission
+  artist_payout = (subtotal - discount) - commission
   ```
-- **Artist payout**: `subtotal - discount - commission` (future: PayPal Payouts API)
+- **Buyer total**: `total = subtotal - discount` (sin sobrecargo al comprador)
+- **Artist payout**: `artist_payout = (subtotal - discount) - commission` (la comisión del 20% se retiene del saldo neto del artista; liquidaciones gestionadas en Backoffice; futuro: PayPal Payouts API)
 
 ---
 
@@ -232,16 +246,16 @@ tickets/
 
 | Layer | Technology | Notes |
 |-------|-----------|-------|
-| Frontend Framework | Angular 22 | Standalone components, Signals |
+| Frontend Framework | Angular 22 | Standalone components, Signals (`admin`, `store`, `backoffice`) |
 | State Management | Angular Signals | No NgRx for MVP |
 | Styling | TailwindCSS | Tokens Material Design 3 (`light-*`, `dark-*`, `brand-*`) |
 | Backend / DB | Supabase (PostgreSQL) | Single shared project |
-| Auth | Supabase Auth | Email + optional OAuth |
+| Auth | Supabase Auth | Email + Google OAuth |
 | File Storage | Supabase Storage | 3 buckets |
-| Serverless Logic | Supabase Edge Functions (Deno) | Order, coupon, lock release |
-| Maps | Google Maps API | Venue picker + embed |
-| Payments | PayPal JS SDK v2 | Checkout only |
-| Monorepo | Nx Workspace | Shared libs, path aliases |
+| Serverless Logic | Supabase Edge Functions (Deno) | Orders, coupons, refunds, waitlist, webhooks, emails |
+| Maps | Leaflet + OpenStreetMap | Interactive venue/event picker & map (sin API Key) |
+| Payments | PayPal JS SDK v2 & Refund API | Checkout y reembolsos en MXN |
+| Monorepo | Nx Workspace | Shared libs, path aliases, Jest test suite |
 | Language | TypeScript 5+ | Strict mode |
 | Scheduling | pg_cron | Expire ticket locks |
 

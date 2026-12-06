@@ -359,7 +359,7 @@ export class CheckoutService {
 
   async initiatePayPalOrder(): Promise<string> {
     const res = await supabase.functions.invoke('create-paypal-order', {
-      body: { total: this.total(), currency: 'USD' },
+      body: { total: this.total(), currency: 'MXN' },
     });
     return res.data.paypalOrderId;
   }

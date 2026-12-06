@@ -1,30 +1,31 @@
 ---
 title: "Checkpoint — Estado del Proyecto"
 description: "Resumen ejecutivo de lo completado: infraestructura, migraciones, Edge Functions, mejoras y rediseño."
-updated: 2026-11-30
+updated: 2026-12-06
 ---
 
 # 📋 Checkpoint — Estado del Proyecto BoletoCoqueto (TicketFlow)
 
-> **Fecha:** 30 de noviembre de 2026  
-> **Sesión:** Rediseño Material Design 3 de la Store (Home, Detalle, Checkout unificado, Mis Boletos) + actualización del Design System y la documentación
+> **Fecha:** 6 de diciembre de 2026  
+> **Sesión:** Unificación completa Material Design 3 en las 3 apps (Store, Admin y Backoffice), restauración de checkout en 2 pasos en MXN, suite de tests Jest y nuevas features P4 (transferencia de boletos, modo offline de acceso, line-up multi-artista y eventos recurrentes)
 
 ---
 
-## 🎨 Rediseño Store (Material Design 3) — Completado ✅
+## 🎨 Rediseño & Unificación Material Design 3 (Store, Admin y Backoffice) — Completado ✅
 
-| Pantalla | Estado | Componente | Notas |
-|----------|:------:|------------|-------|
-| Design System | ✅ | `docs/03-design-system.md`, `tailwind.config.js` | Aubergine `#210B2C`, lavanda `#BC96E6`, ámbar `#FFD166`; tokens `light-*`, `dark-*`, `brand-*`, `gutter-*` |
-| Layout (Navbar/Footer) | ✅ | `navbar.component.ts`, `footer.component.ts` | Marca BoletoCoqueto, toggle de tema, PayPal badge |
-| Home | ✅ | `home.component.ts` | Hero con búsqueda por ciudad, chips, 6 tarjetas, banner organizadores |
-| Detalle de Evento | ✅ | `event-detail.component.ts` | Dos columnas, selector sticky, JSON-LD `MusicEvent`, Meta Pixel, RPC `reserve_tickets` |
-| Checkout y Pago | ✅ | `cart-summary.component.ts`, `payment.component.ts` | Pantalla unificada en `/checkout`; `/checkout/payment` redirige |
-| Mis Boletos | ✅ | `my-tickets.component.ts` | Próximos/Pasados, pase QR multi-boleto, reembolso inline |
+| App / Área | Estado | Alcance / Componentes | Notas |
+|------------|:------:|-----------------------|-------|
+| **Design System** | ✅ | `docs/03-design-system.md`, `tailwind.config.js` | Aubergine `#210B2C`, lavanda `#BC96E6`, ámbar `#FFD166`; tokens `light-*`, `dark-*`, `brand-*`, `gutter-*`, `bg-qr-surface` |
+| **Store — Vistas principales** | ✅ | `navbar`, `footer`, `home`, `event-detail`, `my-tickets` | Hero con búsqueda, JSON-LD `MusicEvent`, Meta Pixel, QR `TICKETFLOW-AUTH-*` con superficie de alto contraste `bg-qr-surface` |
+| **Store — Checkout 2 pasos (MXN)** | ✅ | `cart-summary.component.ts`, `payment.component.ts` | Flujo de checkout en **2 pasos restaurado en MXN** (`/checkout` carrito/cupón/invitado → `/checkout/payment` pago PayPal MXN) |
+| **Store — Auth & Vistas secundarias** | ✅ | Flujo `PASSWORD_RECOVERY` + 10 vistas secundarias | Recuperación de contraseña con evento `PASSWORD_RECOVERY` de Supabase Auth y **10 vistas secundarias unificadas** a tokens M3 (`light-*`/`dark-*`) |
+| **Admin App** | ✅ | 14 vistas secundarias + vistas Super-Admin | **Mocks eliminados** en favor de datos reales de Supabase; **14 vistas secundarias + super-admin unificadas** con tokens M3 BoletoCoqueto |
+| **Backoffice App** | ✅ | 11 vistas completas | **11 vistas migradas** a tokens `light-*`/`dark-*` con modo oscuro/claro M3 y `ToastService` |
+| **Suite de Tests (Jest)** | ✅ | Unit & integration tests en el monorepo | Suite de pruebas automatizadas con **Jest** verificando servicios, lógica de negocio y componentes clave |
 
 > Se conservó toda la lógica funcional (Supabase, SEO, Pixel, PayPal, estado reactivo). Las maquetas estáticas de apoyo fueron eliminadas; la referencia visual es el Design System.
 
-> N8N fue descontinuado; el correo se envía directo con Resend (send-ticket-email).
+> N8N fue descontinuado; el correo se envía directo con Resend (`send-ticket-email`). Los mapas utilizan **Leaflet + OpenStreetMap** (sin API Key).
 
 ---
 
@@ -35,10 +36,11 @@ updated: 2026-11-30
 | Item | Estado | Notas |
 |------|--------|-------|
 | Monorepo Nx 23 + Angular 22 | ✅ | Apps: `admin`, `store`, `backoffice`. Libs: `models`, `data-access`, `shared-ui` |
-| TailwindCSS con design tokens | ✅ | Tokens Material Design 3 (`brand-*`, `light-*`, `dark-*`); ver `03-design-system.md` |
+| TailwindCSS con design tokens | ✅ | Tokens Material Design 3 (`brand-*`, `light-*`, `dark-*`, `bg-qr-surface`); ver `03-design-system.md` |
 | TypeScript estricto + path aliases | ✅ | `@ticketflow/models`, `@ticketflow/data-access`, `@ticketflow/shared-ui` |
-| Dependencias actualizadas | ✅ | Paquete `qrcode` y `@types/qrcode` añadidos para generación QR real |
-| Build general verificado | ✅ | `nx run-many -t build` exitoso para los 5 proyectos del monorepo |
+| Suite de tests Jest | ✅ | Cobertura automatizada con Jest sobre servicios y flujos críticos del monorepo |
+| Dependencias actualizadas | ✅ | `qrcode` + `@types/qrcode` (QR `TICKETFLOW-AUTH-*`), Leaflet/OSM para mapas, `manifest.webmanifest` para PWA offline |
+| Build general verificado | ✅ | `nx run-many -t build` exitoso para los proyectos del monorepo |
 
 ### Supabase & Migraciones SQL
 
@@ -61,16 +63,30 @@ updated: 2026-11-30
 | `20250121000000_guest_checkout.sql` | ✅ Lista | **Guest Checkout (Fases 1 a 4):** `orders.customer_id` nullable, campos `guest_email`, `guest_name`, `access_token`, RLS token policy, RPC `get_order_by_access_token`, `DROP FUNCTION` explícitos para fix error 42725 y `create_order_atomic` actualizado |
 | `20250113000000_super_admin.sql` | ✅ Aplicada | RPCs de Super-Admin: usuarios, roles, métricas globales y moderación de recintos |
 | `20250114000000_refund_requests.sql` | ✅ Aplicada | Sistema de solicitudes de reembolso, RLS y RPCs de aprobación/rechazo atómico |
+| `20250115000000_waitlist.sql` | ✅ Aplicada | Waitlist / lista de espera FIFO con RLS y RPCs |
 | `20250116000000_payouts_and_settlements.sql` | ✅ Aplicada | Control de pagos a artistas, liquidaciones netas, datos bancarios/fiscales y dispersiones |
 | `20250117000000_fix_super_admin_rpc_and_functions.sql` | ✅ Aplicada | Fixes de seguridad `is_admin`, ambigüedades en `get_all_artists_financial_overview` y permisos |
+| `20250118000000_event_duration_and_expiration.sql` | ✅ Aplicada | Duración y expiración automática de eventos |
+| `20250122000000_secure_checkout.sql` | ✅ Aplicada | Cotización en servidor (`calculate_checkout_quote`), `create_order_atomic` endurecido |
+| `20250123000000_security_rls_and_rpc_fixes.sql` | ✅ Aplicada | Endurecimiento RLS, roles, `accept_staff_invitation`, `validate_ticket_qr`, reembolsos Super-Admin |
+| `20250124000000_paypal_webhook_reconciliation.sql` | ✅ Aplicada | Tablas `paypal_payment_intents`, `paypal_webhook_events` y reconciliación |
+| `20250125000000_add_event_address_and_maps.sql` | ✅ Aplicada | Dirección física y geolocalización (`address`, `latitude`, `longitude`) para Leaflet/OSM |
+| `20250126000000_coupon_bogo_2x1.sql` | ✅ Aplicada | Tipo de cupón `bogo` (Ofertas 2x1) en enum y `calculate_checkout_quote` |
+| `20250127000000_ticket_transfers.sql` | ⏳ Pendiente `db push` | **Nueva (027):** Tabla `ticket_transfers`, RLS y RPCs para transferencia segura de boletos entre usuarios (`/transfer/:token`) |
+| `20250128000000_event_lineup_and_series.sql` | ⏳ Pendiente `db push` | **Nueva (028):** Tablas/columnas para `event_lineup` (múltiples artistas por evento con horarios) y `series` (eventos recurrentes) |
+| `20250129000000_offline_access_doorman_rpc.sql` | ⏳ Pendiente `db push` | **Nueva (029):** RPC `SECURITY DEFINER` `get_event_offline_access_manifest` para que porteros (`doorman` en `event_staff`), artistas y admins preparen caché offline sin ampliar RLS directo sobre `orders` |
+
+> ⚠️ **Acción requerida en Supabase:** Ejecutar `supabase db push` para aplicar las migraciones **027** (`ticket_transfers`), **028** (`event_lineup` + `series`) y **029** (`get_event_offline_access_manifest` para porteros) y habilitar esas features en producción.
 
 ### Despliegue & Producción
 
 | Aplicación / Servicio | Estado | Plataforma / URL |
 |-----------------------|:------:|------------------|
 | **Admin App** | ✅ Desplegado | Vercel (`ticketflow-admin.vercel.app`) |
-| **Store App** | ✅ Desplegado | Vercel |
-| **Google OAuth Redirects** | ✅ Configurado | Supabase Dashboard & Google Cloud Console |
+| **Store App** | ✅ Desplegado | Vercel (`boletocoqueto.com`) |
+| **Backoffice App** | ✅ Desplegado | Vercel |
+| **Google OAuth Redirects** | ✅ Configurado | Supabase Dashboard & Google Cloud Console (`boletocoqueto.com`) |
+| **Resend API & Dominio** | ✅ Configurado | Dominio verificado (DKIM/SPF/DMARC) y secrets en Supabase |
 | **pg_cron Locks** | ✅ Programado | Supabase (`release-expired-locks` cada minuto) |
 
 ### Edge Functions (Supabase Deno)
@@ -120,6 +136,11 @@ updated: 2026-11-30
 | **GC-3** | Store UI | Formulario e insumos de invitado en checkout (`guestEmail`/`guestName`), validaciones en `CheckoutService`, `PublicTicketComponent` y ruta pública `/ticket/:orderId` con token | `cart-summary.*`, `payment.*`, `checkout.service.ts`, `public-ticket.*`, `app.routes.ts` |
 | **FIX-1** | DB SQL | Resolución de ambigüedad Postgres (error 42725) mediante `DROP FUNCTION` explícitos y corrección de columnas en migración 021 | `20250121000000_guest_checkout.sql` |
 | **FIX-2** | Store App | Corrección de firmas TypeScript estrictas (`TS2322`) en `finalizeOrder` y diagnósticos Angular (`NG8107`) para compilación limpia en Vercel | `checkout.service.ts`, `my-tickets.component.ts` |
+| **M3-ALL** | Store + Admin + Backoffice | Unificación M3 completa: Store (checkout 2 pasos MXN, QR `TICKETFLOW-AUTH-*` + `bg-qr-surface`, `PASSWORD_RECOVERY`, 10 vistas secundarias), Admin (mocks eliminados, 14 vistas secundarias + super-admin) y Backoffice (11 vistas con `light-*`/`dark-*`) | `apps/store`, `apps/admin`, `apps/backoffice`, `tailwind.config.js` |
+| **TEST-1** | Monorepo | Suite de tests automatizados con Jest para servicios y componentes críticos | `*.spec.ts`, configuración Jest Nx |
+| **P4-1** | Store + DB | Transferencia segura de boletos entre usuarios vía enlace con token | `20250127000000_ticket_transfers.sql`, `/transfer/:token`, `my-tickets.*` |
+| **P4-2** | Admin | Modo offline (PWA + caché local SHA-256) para Control de Acceso | `offline-access-cache.service.ts`, `manifest.webmanifest`, `access-control.*` |
+| **P4-3** | Admin + Store + DB | Múltiples artistas por evento (`event_lineup`, co-headlining y horarios) y series / eventos recurrentes (`series`, `createRecurringEvents`) | `20250128000000_event_lineup_and_series.sql`, `event-form.*`, `event-detail.*` |
 
 ---
 
@@ -134,16 +155,15 @@ updated: 2026-11-30
 
 ---
 
-## 🏗️ Pendientes de Infraestructura & Dominio
+## 🏗️ Pendientes de Infraestructura & Producción
 
-1. **Servicio Transaccional de Correo (Resend API) & Dominio Oficial:**
-   * **Pruebas Inmediatas:** Configurar `RESEND_API_KEY` en Supabase Edge Functions Secrets para probar envíos reales usando el remitente de pruebas `onboarding@resend.dev` hacia el correo registrado en Resend.
-   * **Dominio Oficial:** Comprar dominio oficial (ej. `ticketflow.app` en Vercel o registrador DNS) y registrar los 3 registros DNS (SPF, DKIM, DMARC) en Resend para producción.
-   * **Secrets de Supabase:** Setear `RESEND_API_KEY`, `EMAIL_FROM` y `STORE_BASE_URL` en Supabase Edge Functions Secrets.
-2. **Google Maps API Key para el mapa del recinto:**
-   * Obtener API Key de *Maps JavaScript API* en Google Cloud Console e ingresar en `VITE_GOOGLE_MAPS_API_KEY` (en `.env` y Vercel).
-3. **PayPal Live Credentials:**
-   * Configurar `PAYPAL_MODE=live` con `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET` de producción en Supabase Edge Functions Secrets.
+1. **Aplicar nuevas migraciones SQL (027, 028 y 029) en Supabase:**
+   * Ejecutar `supabase db push` para desplegar `20250127000000_ticket_transfers.sql` (`ticket_transfers`), `20250128000000_event_lineup_and_series.sql` (`event_lineup` + `series`) y `20250129000000_offline_access_doorman_rpc.sql` (`get_event_offline_access_manifest`) y activar esas features en producción.
+2. **PayPal Live Credentials & Webhook en PayPal Dashboard:**
+   * Tras completar la prueba E2E en Sandbox, cambiar `PAYPAL_MODE=live` y actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Edge Functions Secrets y frontend.
+   * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard y guardar `PAYPAL_WEBHOOK_ID` (opcional) en Secrets.
+3. **Mapas (Completado sin API Key):**
+   * Los mapas de recintos y eventos usan **Leaflet + OpenStreetMap**, por lo que ya no se requiere `VITE_GOOGLE_MAPS_API_KEY`.
 
 ---
 

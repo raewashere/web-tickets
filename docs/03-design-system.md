@@ -253,7 +253,7 @@ BoletoCoqueto speaks in **warm, direct Latin American Spanish (Mexico)**—like 
 - **Capitalisation:** Sentence case for body copy, form labels, and descriptions; concise Title Case for primary action buttons (*Publicar Evento*, *Comprar Boletos*) and status badges (*Publicado*, *Borrador*, *Cancelado*, *AGOTADO* in uppercase for urgency).
 - **Terminology:** Use *Boletos* (not *Entradas* or *Tickets*), *Recinto* / *Sede* (not *Venue*), *Localidad* (for ticket tier/SKU), and *Portero* (for door staff).
 - **Button Grammar:** Always name the outcome (*Comprar Boletos*, *Aplicar Cupón*, *Solicitar Reembolso*, *Validar QR*), never generic *Aceptar* or *Enviar*.
-- **States & Numbers:** Empty states explain what to do next (*"Aún no tienes boletos. Explora los próximos shows cerca de ti."*). Errors state what went wrong and the recovery action (*"Tu reserva de 15 minutos expiró. Selecciona tus boletos nuevamente."*). Prices display clearly in `$XXX.XX USD` with `font-mono`, and the 15-minute checkout countdown (`MM:SS`) always emits an accessible expiration state.
+- **States & Numbers:** Empty states explain what to do next (*"Aún no tienes boletos. Explora los próximos shows cerca de ti."*). Errors state what went wrong and the recovery action (*"Tu reserva de 15 minutos expiró. Selecciona tus boletos nuevamente."*). Prices display clearly in `$XXX.XX MXN` with `font-mono`, and the 15-minute checkout countdown (`MM:SS`) always emits an accessible expiration state.
 
 ## Components
 

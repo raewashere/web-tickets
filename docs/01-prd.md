@@ -105,7 +105,7 @@ Tienda pública para compradores. URL: Desplegada en Vercel.
 - ❌ Eventos recurrentes o series automáticas
 - ❌ Múltiples artistas por evento (co-headlining)
 - ❌ Transferencia de boletos entre usuarios
-- ❌ Soporte multi-moneda (solo USD/MXN via PayPal)
+- ❌ Soporte multi-moneda (solo MXN vía PayPal)
 - ❌ Notificaciones push móviles
 - ❌ App nativa iOS / Android
 - ❌ Modo offline para escáner de acceso
@@ -201,7 +201,7 @@ pago_artista   = subtotal - descuento - comisión
 - El pago se realiza únicamente vía **PayPal** (Sandbox para pruebas, Live para producción)
 - El envío de emails se realiza vía **Resend API** desde la Edge Function `send-ticket-email` (requiere configuración de dominio propio)
 - La plataforma opera inicialmente en **español (México)**
-- Los precios se manejan en **USD** a través de PayPal
+- Los precios se manejan en **MXN** a través de PayPal
 - El inventario usa un modelo de **reserva optimista** de 15 minutos
 - Supabase es el único backend; no hay servidor propio
 
