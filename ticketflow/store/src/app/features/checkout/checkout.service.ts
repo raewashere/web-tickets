@@ -16,6 +16,8 @@ export interface StoredCart {
   eventName: string;
   eventDate: string;
   venueName?: string;
+  flyerUrl?: string | null;
+  lockedUntil?: string | null;
   sessionId: string;    // Used to identify ticket_locks rows
   items: CartStoredItem[];
   createdAt: number;
@@ -54,7 +56,7 @@ export class CheckoutService {
   /** Platform commission rate (loaded from platform_settings, fallback 20%) */
   readonly commissionRate = signal<number>(0.20);
 
-  readonly expiryTime = signal<number>(Date.now() + 10 * 60 * 1000);
+  readonly expiryTime = signal<number>(Date.now() + 15 * 60 * 1000);
 
   readonly subtotal = computed(() => {
     const c = this.cart();
@@ -128,7 +130,10 @@ export class CheckoutService {
       if (raw) {
         const parsed = JSON.parse(raw) as StoredCart;
         this.cart.set(parsed);
-        const exp = (parsed.createdAt || Date.now()) + 10 * 60 * 1000;
+        const lockedMs = parsed.lockedUntil ? new Date(parsed.lockedUntil).getTime() : NaN;
+        const exp = !isNaN(lockedMs)
+          ? lockedMs
+          : (parsed.createdAt || Date.now()) + 15 * 60 * 1000;
         this.expiryTime.set(exp);
         return parsed;
       }

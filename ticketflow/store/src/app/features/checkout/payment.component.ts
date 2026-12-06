@@ -4,7 +4,6 @@ import {
   OnDestroy,
   inject,
   signal,
-  effect,
   PLATFORM_ID,
 } from '@angular/core';
 import { isPlatformBrowser, CommonModule } from '@angular/common';
@@ -12,9 +11,8 @@ import { Router, RouterModule } from '@angular/router';
 import { CheckoutService } from './checkout.service';
 import { CountdownTimerComponent } from '../../shared/ui/countdown-timer.component';
 import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
-import { SupabaseService } from '@ticketflow/data-access';
+import { AuthService, SupabaseService } from '@ticketflow/data-access';
 
-// PayPal JS SDK loaded dynamically via script tag (loaded in index.html or on-demand below)
 declare global {
   interface Window {
     paypal?: PayPalNamespace;
@@ -48,213 +46,263 @@ interface PayPalButtonsOptions {
     SpinnerComponent,
   ],
   template: `
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-gutter-lg">
+
       <!-- Steps Indicator -->
-      <div class="flex items-center justify-center gap-3 sm:gap-6 text-xs font-bold">
-        <a routerLink="/checkout" class="flex items-center gap-2 text-on-surface-variant hover:text-primary font-medium">
-          <span class="w-6 h-6 rounded-full bg-primary-container text-on-primary-container font-bold flex items-center justify-center text-xs"><i class="fa-solid fa-check text-[10px]"></i></span>
-          <span>Carrito</span>
+      <div class="flex items-center justify-center gap-3 sm:gap-6 font-label text-label-sm">
+        <a routerLink="/checkout" class="flex items-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+          <span class="w-6 h-6 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary font-bold flex items-center justify-center text-xs">
+            <i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i>
+          </span>
+          <span>Revisión y Datos</span>
         </a>
-        <div class="w-8 sm:w-12 h-0.5 bg-primary"></div>
-        <div class="flex items-center gap-2 text-primary">
-          <span class="w-6 h-6 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center text-xs">2</span>
+        <div class="w-8 sm:w-12 h-0.5 bg-light-primary dark:bg-dark-primary"></div>
+        <div class="flex items-center gap-2 text-light-primary dark:text-dark-primary font-bold">
+          <span class="w-6 h-6 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center text-xs">2</span>
           <span>Pago Seguro</span>
         </div>
-        <div class="w-8 sm:w-12 h-0.5 bg-outline-variant/40"></div>
-        <div class="flex items-center gap-2 text-on-surface-variant/60">
-          <span class="w-6 h-6 rounded-full bg-surface-container text-on-surface-variant font-bold flex items-center justify-center text-xs">3</span>
-          <span>Confirmación</span>
+        <div class="w-8 sm:w-12 h-0.5 bg-light-outline-variant dark:bg-dark-outline-variant"></div>
+        <div class="flex items-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="w-6 h-6 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-xs">3</span>
+          <span>Boletos Emitidos</span>
         </div>
       </div>
 
-      <div *ngIf="!checkout.cart()" class="py-16 text-center space-y-3 bg-surface rounded-3xl border border-dashed border-outline-variant/40 p-8">
-        <i class="fa-solid fa-triangle-exclamation text-4xl text-secondary block mb-2"></i>
-        <p class="text-sm text-on-surface-variant">No se encontró una orden activa en el carrito.</p>
-        <a routerLink="/search">
-          <button
-            type="button"
-            class="px-4 py-2 rounded-xl bg-primary text-on-primary font-bold text-xs hover:bg-primary/90 transition-colors shadow-sm"
-          >
-            Ir a la Cartelera
-          </button>
+      <!-- Empty Cart Fallback -->
+      <div
+        *ngIf="!checkout.cart()"
+        class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
+      >
+        <i class="fa-solid fa-triangle-exclamation text-4xl text-light-tertiary" aria-hidden="true"></i>
+        <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          No se encontró una orden activa en el carrito.
+        </p>
+        <a
+          routerLink="/search"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shadow-sm"
+        >
+          Ir a la Cartelera
         </a>
       </div>
 
-      <div *ngIf="checkout.cart()" class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-        <!-- Left: Payment Form & Gateway -->
-        <div class="lg:col-span-2 space-y-6">
-          <div class="p-6 sm:p-8 rounded-3xl border border-outline-variant/30 bg-surface shadow-sm space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-outline-variant/30">
-              <div>
-                <h2 class="text-xl font-bold text-on-surface">Método de Pago</h2>
-                <p class="text-xs text-on-surface-variant mt-0.5">Selecciona tu plataforma de pago preferida.</p>
+      <ng-container *ngIf="checkout.cart() as cart">
+        <!-- Top Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm pb-4 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
+          <a
+            routerLink="/checkout"
+            class="inline-flex items-center gap-2 font-label text-label-lg text-light-on-surface/85 dark:text-dark-on-surface/85 hover:text-light-primary dark:hover:text-dark-primary transition-colors"
+          >
+            <i class="fa-solid fa-arrow-left text-sm" aria-hidden="true"></i>
+            <span>Volver al resumen</span>
+          </a>
+
+          <store-countdown-timer
+            [expiryTime]="checkout.expiryTime()"
+            (timerExpired)="onTimerExpired()"
+          ></store-countdown-timer>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+          <!-- Left: Payment Gateway -->
+          <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
+            <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 sm:p-8 flex flex-col gap-gutter-md shadow-sm">
+              <div class="flex items-center justify-between gap-2 pb-4 border-b border-light-outline-variant/50 dark:border-dark-outline-variant/50">
+                <div>
+                  <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                    Método de Pago
+                  </h1>
+                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                    Completa tu compra para emitir tus códigos QR al instante.
+                  </p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 text-light-primary dark:text-dark-primary font-label text-label-sm font-semibold shrink-0">
+                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                  <span>TLS 256-bit</span>
+                </span>
               </div>
 
-              <store-countdown-timer
-                [expiryTime]="checkout.expiryTime()"
-                (timerExpired)="onTimerExpired()"
-              ></store-countdown-timer>
-            </div>
-
-            <!-- Error alert -->
-            <div
-              *ngIf="errorMessage()"
-              class="p-4 rounded-2xl bg-error-container border border-error/20 text-on-error-container text-xs flex items-center gap-2"
-            >
-              <i class="fa-solid fa-triangle-exclamation text-error shrink-0"></i>
-              <span>{{ errorMessage() }}</span>
-            </div>
-
-            <!-- Processing overlay -->
-            <div
-              *ngIf="isProcessing()"
-              class="flex flex-col items-center justify-center py-10 gap-4"
-            >
-              <tf-spinner size="lg" color="primary"></tf-spinner>
-              <p class="text-sm font-bold text-on-surface">{{ processingMessage() }}</p>
-            </div>
-
-            <!-- 1. Zero-cost courtesy flow -->
-            <div *ngIf="checkout.total() === 0 && !isProcessing()" class="p-6 rounded-2xl bg-secondary-container/20 border border-secondary/30 text-center space-y-4">
-              <i class="fa-solid fa-gift text-3xl text-secondary block mb-2"></i>
-              <h3 class="font-bold text-base text-on-surface">Cortesía 100% Bonificada</h3>
-              <p class="text-xs text-on-surface-variant max-w-sm mx-auto leading-relaxed">
-                Tu orden tiene un costo de $0.00 MXN gracias al cupón o cortesía aplicado. No requieres ingresar métodos de pago.
-              </p>
-              <button
-                type="button"
-                class="w-full py-3.5 px-4 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary font-bold text-xs sm:text-sm transition-all shadow-md shadow-secondary/20"
-                [disabled]="isProcessing()"
-                (click)="processCourtesyOrder()"
+              <!-- Error alert -->
+              <div
+                *ngIf="errorMessage()"
+                class="p-4 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center gap-2.5"
               >
-                Canjear y Obtener Mis Boletos Gratis
-              </button>
-            </div>
+                <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+                <span>{{ errorMessage() }}</span>
+              </div>
 
-            <!-- 2. PayPal Smart Buttons (renders when total > 0) -->
-            <div *ngIf="checkout.total() > 0 && !isProcessing()" class="space-y-4">
-              <div class="p-5 rounded-2xl border-2 border-primary/20 bg-surface-container-low space-y-4">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <i class="fa-brands fa-paypal text-2xl text-[#003087]"></i>
-                    <div>
-                      <span class="font-bold text-sm text-on-surface block">PayPal Express Checkout</span>
-                      <span class="text-[11px] text-on-surface-variant">Tarjetas de Crédito, Débito o Saldo PayPal</span>
+              <!-- Processing overlay -->
+              <div
+                *ngIf="isProcessing()"
+                class="flex flex-col items-center justify-center py-10 gap-4"
+              >
+                <tf-spinner size="lg" color="primary"></tf-spinner>
+                <p class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                  {{ processingMessage() }}
+                </p>
+              </div>
+
+              <!-- 1. Zero-cost courtesy flow -->
+              <div
+                *ngIf="checkout.total() === 0 && !isProcessing()"
+                class="p-6 rounded-xl bg-light-secondary-container/50 dark:bg-dark-secondary-container/40 border border-light-secondary/40 dark:border-dark-secondary/40 text-center flex flex-col items-center gap-3"
+              >
+                <div class="w-12 h-12 rounded-full bg-light-tertiary text-light-on-tertiary flex items-center justify-center text-xl">
+                  <i class="fa-solid fa-gift" aria-hidden="true"></i>
+                </div>
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                  Cortesía 100% Bonificada
+                </h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
+                  Tu orden tiene un costo de <strong>$0.00 MXN</strong> gracias al cupón o cortesía aplicado. No requieres ingresar métodos de pago.
+                </p>
+                <button
+                  type="button"
+                  class="w-full sm:w-auto px-6 py-3 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm mt-2"
+                  [disabled]="isProcessing()"
+                  (click)="processCourtesyOrder()"
+                >
+                  Canjear y Obtener Mis Boletos Gratis
+                </button>
+              </div>
+
+              <!-- 2. PayPal Smart Buttons (renders when total > 0) -->
+              <div *ngIf="checkout.total() > 0 && !isProcessing()" class="flex flex-col gap-4">
+                <div class="p-5 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low flex flex-col gap-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                      <i class="fa-brands fa-paypal text-2xl text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+                      <div>
+                        <span class="font-title text-body-md font-bold text-light-on-surface dark:text-dark-on-surface block">
+                          PayPal Express Checkout
+                        </span>
+                        <span class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          Tarjetas de Crédito, Débito o Saldo PayPal
+                        </span>
+                      </div>
+                    </div>
+                    <span class="font-label text-label-sm font-semibold text-light-on-primary-container dark:text-dark-on-primary-container bg-light-primary-container dark:bg-dark-primary-container px-2.5 py-1 rounded-full">
+                      Seguro
+                    </span>
+                  </div>
+
+                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Total a pagar:
+                    <strong class="font-mono text-mono-md font-bold text-light-primary dark:text-dark-primary">
+                      \${{ checkout.total() | number:'1.2-2' }} MXN
+                    </strong>
+                  </p>
+
+                  <!-- PayPal SDK renders its buttons here -->
+                  <div id="paypal-button-container" class="min-h-[55px]">
+                    <div *ngIf="paypalLoading()" class="flex items-center justify-center py-4 gap-2">
+                      <tf-spinner size="sm" color="primary"></tf-spinner>
+                      <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        Cargando botones de pago...
+                      </span>
+                    </div>
+                    <div
+                      *ngIf="!paypalLoading() && paypalError()"
+                      class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-xs text-center"
+                    >
+                      <i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>
+                      {{ paypalError() }}
+                      <button type="button" (click)="retryPayPal()" class="ml-2 underline font-bold">
+                        Reintentar
+                      </button>
                     </div>
                   </div>
-                  <span class="text-xs font-bold text-on-primary-container bg-primary-container px-2.5 py-1 rounded-full">Recomendado</span>
                 </div>
+              </div>
 
-                <p class="text-xs text-on-surface-variant">
-                  Total a pagar: <strong class="text-primary font-bold text-sm">\${{ checkout.total() | number:'1.2-2' }} MXN</strong>
+              <!-- Cancel Button -->
+              <div class="pt-2 text-center">
+                <button
+                  type="button"
+                  (click)="cancelCheckout()"
+                  [disabled]="isProcessing()"
+                  class="font-label text-label-sm font-bold text-light-error dark:text-dark-error hover:underline disabled:opacity-40"
+                >
+                  Cancelar reserva y regresar a la cartelera
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right: Order Summary & QR Notice -->
+          <aside class="lg:col-span-5 lg:sticky lg:top-24 flex flex-col gap-gutter-md">
+            <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4 shadow-sm">
+              <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface pb-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                Resumen de Compra
+              </h2>
+
+              <div class="flex flex-col gap-1">
+                <p class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                  {{ cart.eventName }}
                 </p>
+                <p *ngIf="cart.venueName" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {{ cart.venueName }}
+                </p>
+                <p *ngIf="cart.eventDate" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {{ cart.eventDate | date:'mediumDate' }}
+                </p>
+              </div>
 
-                <!-- PayPal SDK renders its buttons here -->
-                <div id="paypal-button-container" class="min-h-[55px]">
-                  <div *ngIf="paypalLoading()" class="flex items-center justify-center py-4">
-                    <tf-spinner size="sm" color="primary"></tf-spinner>
-                    <span class="ml-2 text-xs text-on-surface-variant font-medium">Cargando botones de pago...</span>
+              <div class="bg-light-surface dark:bg-dark-surface-container-low rounded-lg p-4 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2">
+                <div *ngFor="let item of cart.items" class="flex items-center justify-between gap-2 text-sm">
+                  <span class="font-body text-light-on-surface dark:text-dark-on-surface">
+                    {{ item.quantity }} × {{ item.name }}
+                  </span>
+                  <span class="font-mono font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                    \${{ (item.price * item.quantity) | number:'1.2-2' }} MXN
+                  </span>
+                </div>
+
+                <div class="pt-2 mt-1 border-t border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex flex-col gap-1 text-sm">
+                  <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span>Subtotal</span>
+                    <span class="font-mono tabular-nums">\${{ checkout.subtotal() | number:'1.2-2' }} MXN</span>
                   </div>
-                  <div
-                    *ngIf="!paypalLoading() && paypalError()"
-                    class="p-3.5 rounded-xl bg-error-container text-on-error-container border border-error/20 text-xs text-center"
-                  >
-                    <i class="fa-solid fa-triangle-exclamation mr-1 text-error"></i> {{ paypalError() }}
-                    <button (click)="retryPayPal()" class="ml-2 underline font-bold">Reintentar</button>
+                  <div *ngIf="checkout.discount() > 0" class="flex justify-between text-light-primary dark:text-dark-primary font-semibold">
+                    <span>Descuento ({{ checkout.appliedCoupon()?.code }})</span>
+                    <span class="font-mono tabular-nums">-\${{ checkout.discount() | number:'1.2-2' }} MXN</span>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            <!-- Cancel Button -->
-            <div class="pt-2 text-center">
-              <button
-                type="button"
-                (click)="cancelCheckout()"
-                [disabled]="isProcessing()"
-                class="text-xs font-bold text-error hover:underline disabled:opacity-40"
-              >
-                Cancelar y regresar a la cartelera
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right: Mini Order Recap -->
-        <div class="lg:col-span-1 space-y-6">
-          <div class="p-6 sm:p-7 rounded-3xl bg-inverse-surface text-inverse-on-surface space-y-4 shadow-xl border border-outline-variant/20">
-            <h3 class="font-bold text-sm text-inverse-on-surface border-b border-outline-variant/20 pb-3">
-              Resumen de Compra
-            </h3>
-
-            <div class="space-y-1.5 text-xs">
-              <p class="font-bold text-inverse-on-surface truncate">{{ checkout.cart()!.eventName }}</p>
-              <p class="text-inverse-on-surface/70">{{ checkout.cart()!.venueName }}</p>
-              <p class="text-inverse-on-surface/70">{{ checkout.cart()!.eventDate | date:'mediumDate' }}</p>
-            </div>
-
-            <div class="divide-y divide-outline-variant/20 pt-2 text-xs">
-              <div *ngFor="let item of checkout.cart()!.items" class="py-2 flex items-center justify-between text-inverse-on-surface/80">
-                <span>{{ item.quantity }}x {{ item.name }}</span>
-                <span class="font-mono font-bold">\${{ (item.price * item.quantity) | number:'1.2-2' }}</span>
-              </div>
-            </div>
-
-            <div class="space-y-1 pt-2 border-t border-outline-variant/20 text-xs">
-              <div class="flex justify-between text-inverse-on-surface/70">
-                <span>Subtotal</span>
-                <span class="font-mono">\${{ checkout.subtotal() | number:'1.2-2' }}</span>
-              </div>
-              <div *ngIf="checkout.discount() > 0" class="flex justify-between text-secondary font-bold">
-                <span>Descuento</span>
-                <span class="font-mono">-\${{ checkout.discount() | number:'1.2-2' }}</span>
-              </div>
-            </div>
-
-            <div class="pt-3 border-t border-outline-variant/20 flex items-center justify-between text-xs">
-              <span class="font-bold text-inverse-on-surface">Total:</span>
-              <span class="text-xl font-bold text-secondary font-mono">
-                \${{ checkout.total() | number:'1.2-2' }} MXN
-              </span>
-            </div>
-          </div>
-
-          <!-- QR Ticket Preview Card -->
-          <div class="p-6 rounded-3xl border border-outline-variant/30 bg-surface shadow-sm space-y-3 relative overflow-hidden">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
-                <i class="fa-solid fa-qrcode text-secondary"></i> Vista Previa del QR
-              </span>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-on-secondary-container bg-secondary-container px-2 py-0.5 rounded-full flex items-center gap-1">
-                <i class="fa-solid fa-lock text-[9px]"></i> Bloqueado
-              </span>
-            </div>
-
-            <div class="relative w-36 h-36 mx-auto rounded-2xl border-2 border-dashed border-outline-variant/40 bg-surface-container-low flex items-center justify-center p-2 overflow-hidden shadow-inner group">
-              <!-- Mock QR pattern background -->
-              <div class="w-full h-full bg-outline-variant/10 rounded-lg flex items-center justify-center filter blur-[3px]">
-                <i class="fa-solid fa-qrcode text-6xl text-on-surface-variant/30"></i>
-              </div>
-              <!-- Lock Badge overlay -->
-              <div class="absolute inset-0 bg-inverse-surface/80 backdrop-blur-[2px] flex flex-col items-center justify-center text-inverse-on-surface gap-1">
-                <div class="w-9 h-9 rounded-full bg-secondary text-on-secondary flex items-center justify-center text-sm shadow-lg font-bold">
-                  <i class="fa-solid fa-lock"></i>
+                <div class="pt-2.5 mt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between">
+                  <span class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Total</span>
+                  <span class="font-mono text-lg font-bold text-light-primary dark:text-dark-primary tabular-nums">
+                    \${{ checkout.total() | number:'1.2-2' }} MXN
+                  </span>
                 </div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">Pendiente de Pago</span>
+              </div>
+
+              <!-- Delivery Email Recap -->
+              <div class="flex items-center gap-2 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant bg-light-surface dark:bg-dark-surface-container-low rounded-lg px-3.5 py-2.5 border border-light-outline-variant/40 dark:border-dark-outline-variant/40">
+                <i class="fa-regular fa-envelope text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true"></i>
+                <span class="truncate">
+                  Envío a: <strong class="text-light-on-surface dark:text-dark-on-surface">{{ recipientEmail() }}</strong>
+                </span>
               </div>
             </div>
 
-            <p class="text-[11px] text-on-surface-variant/70 text-center leading-relaxed">
-              Tu código QR oficial escaneable de alta densidad se emitirá automáticamente al confirmar tu pago en <strong>Mis Boletos</strong>.
-            </p>
-          </div>
+            <!-- QR Preview Card -->
+            <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-5 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-qrcode text-xl" aria-hidden="true"></i>
+              </div>
+              <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
+                Tus códigos QR oficiales se emitirán automáticamente al confirmar el pago y estarán disponibles en <strong>Mis Boletos</strong> y tu correo.
+              </p>
+            </div>
+          </aside>
         </div>
-      </div>
+      </ng-container>
     </div>
   `,
 })
 export class PaymentComponent implements OnInit, OnDestroy {
   readonly checkout         = inject(CheckoutService);
+  private  readonly auth    = inject(AuthService);
   private  readonly router  = inject(Router);
   private  readonly platformId = inject(PLATFORM_ID);
   private  readonly supabase   = inject(SupabaseService).client;
@@ -266,29 +314,45 @@ export class PaymentComponent implements OnInit, OnDestroy {
   readonly paypalLoading    = signal(true);
   readonly paypalError      = signal<string | null>(null);
 
-  /** PayPal Client ID — loaded from platform_settings or env */
   private paypalClientId = '';
 
+  recipientEmail(): string {
+    return this.auth.user()?.email || this.checkout.guestEmail() || '';
+  }
+
   ngOnInit(): void {
-    this.router.navigate(['/checkout']);
+    const c = this.checkout.loadCart();
+    this.checkout.loadGuestInfo();
+
+    if (!c || c.items.length === 0) {
+      this.router.navigate(['/search']);
+      return;
+    }
+
+    if (!this.auth.user() && !this.checkout.guestEmail().trim()) {
+      this.router.navigate(['/checkout']);
+      return;
+    }
+
+    if (isPlatformBrowser(this.platformId) && this.checkout.total() > 0) {
+      this.initPayPal();
+    } else {
+      this.paypalLoading.set(false);
+    }
   }
 
   ngOnDestroy(): void {
-    // Remove PayPal script on destroy to avoid leaks on re-navigation
-    const existing = document.getElementById('paypal-sdk-script');
-    existing?.remove();
+    if (isPlatformBrowser(this.platformId)) {
+      const existing = document.getElementById('paypal-sdk-script');
+      existing?.remove();
+    }
   }
-
-  // ---------------------------------------------------------------------------
-  // PayPal SDK initialization
-  // ---------------------------------------------------------------------------
 
   private async initPayPal(): Promise<void> {
     this.paypalLoading.set(true);
     this.paypalError.set(null);
 
     try {
-      // 1. Load Client ID from platform_settings
       const { data: setting } = await this.supabase
         .from('platform_settings')
         .select('value')
@@ -305,10 +369,8 @@ export class PaymentComponent implements OnInit, OnDestroy {
         return;
       }
 
-      // 2. Load PayPal JS SDK dynamically
       await this.loadPayPalScript(this.paypalClientId);
 
-      // 3. Render PayPal buttons
       if (!window.paypal) {
         throw new Error('PayPal SDK failed to load.');
       }
@@ -316,7 +378,6 @@ export class PaymentComponent implements OnInit, OnDestroy {
       await window.paypal.Buttons({
         style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay' },
 
-        /** Step A: Ask our Edge Function to create the PayPal order */
         createOrder: async (): Promise<string> => {
           const c = this.checkout.cart();
           if (!c) throw new Error('Carrito vacío.');
@@ -362,7 +423,6 @@ export class PaymentComponent implements OnInit, OnDestroy {
           return data.paypalOrderId;
         },
 
-        /** Step B: Payment approved — capture via our Edge Function */
         onApprove: async (data: { orderID: string }): Promise<void> => {
           this.isProcessing.set(true);
           this.processingMessage.set('Confirmando pago con PayPal...');
@@ -404,7 +464,6 @@ export class PaymentComponent implements OnInit, OnDestroy {
 
   private loadPayPalScript(clientId: string): Promise<void> {
     return new Promise((resolve, reject) => {
-      // Remove any existing PayPal script to avoid duplicates
       document.getElementById('paypal-sdk-script')?.remove();
 
       const script  = document.createElement('script');
@@ -418,16 +477,11 @@ export class PaymentComponent implements OnInit, OnDestroy {
 
   retryPayPal(): void {
     if (isPlatformBrowser(this.platformId)) {
-      // Clear container and re-init
       const container = document.getElementById('paypal-button-container');
       if (container) container.innerHTML = '';
       this.initPayPal();
     }
   }
-
-  // ---------------------------------------------------------------------------
-  // Courtesy (free) order
-  // ---------------------------------------------------------------------------
 
   async processCourtesyOrder(): Promise<void> {
     this.isProcessing.set(true);
@@ -451,10 +505,6 @@ export class PaymentComponent implements OnInit, OnDestroy {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Cancel & timer expiry
-  // ---------------------------------------------------------------------------
-
   async cancelCheckout(): Promise<void> {
     this.isProcessing.set(true);
     this.processingMessage.set('Liberando reservas...');
@@ -465,7 +515,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
   async onTimerExpired(): Promise<void> {
     this.toast.error(
       'Reserva Expirada',
-      'Tu tiempo de 15 minutos ha concluido. Los boletos se liberaron para otros usuarios.'
+      'Tu tiempo de reserva ha concluido. Los boletos se liberaron para otros usuarios.'
     );
     await this.checkout.cancelCheckout();
     this.router.navigate(['/search'], {

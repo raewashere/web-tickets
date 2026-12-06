@@ -18,25 +18,32 @@ export type StoreEventItem = EventWithRelations & {
       class="group h-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-light-secondary dark:hover:border-dark-secondary hover:shadow-lg transition-all duration-card-hover ease-card-hover overflow-hidden flex flex-col justify-between"
     >
       <div>
-        <!-- Flyer Image Banner with Date Badge -->
-        <div class="relative h-48 overflow-hidden bg-light-surface-variant dark:bg-dark-surface-variant">
+        <!-- Flyer Image Banner with Date / Status Badge -->
+        <a [routerLink]="['/events', event.id]" class="block relative h-48 overflow-hidden bg-light-surface-variant dark:bg-dark-surface-variant">
           <img
             *ngIf="event.flyer_url"
             [src]="event.flyer_url"
             [alt]="event.name"
+            loading="lazy"
             class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
           />
           <div *ngIf="!event.flyer_url" class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-light-inverse-surface via-light-primary/80 to-light-secondary/60 p-4">
             <tf-brand-logo variant="stacked" size="sm" theme="dark" badge="LIVE"></tf-brand-logo>
           </div>
 
-          <!-- Date Overlay Box -->
+          <!-- Status / Date Overlay Pill -->
           <div
-            *ngIf="event.event_date"
+            *ngIf="isSoldOut"
+            class="absolute top-3 left-3 px-3 py-1 rounded-full bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error shadow-sm flex items-center gap-1.5 font-label text-label-sm font-bold"
+          >
+            <span>AGOTADO</span>
+          </div>
+          <div
+            *ngIf="!isSoldOut && event.event_date"
             class="absolute top-3 left-3 px-3 py-1 rounded-full bg-light-tertiary-container text-light-on-tertiary-container shadow-sm flex items-center gap-1.5 font-label text-label-sm"
           >
             <i class="fa-regular fa-calendar text-xs" aria-hidden="true"></i>
-            <span>{{ event.event_date | date:'d MMM' }}</span>
+            <span>{{ event.event_date | date:'d MMM · HH:mm' }} hrs</span>
           </div>
 
           <!-- Category Chip -->
@@ -45,23 +52,26 @@ export type StoreEventItem = EventWithRelations & {
               {{ event.event_types.name }}
             </span>
           </div>
-        </div>
+        </a>
 
         <!-- Card Body -->
         <div class="p-4 flex flex-col gap-gutter-sm">
-          <!-- Artist / Co-artist -->
+          <!-- Artist -->
           <div class="flex items-center justify-between text-label-sm font-label text-light-on-surface-variant dark:text-dark-on-surface-variant">
             <button
               *ngIf="event.artists"
               type="button"
               (click)="$event.stopPropagation(); artistClick.emit(event.artists)"
               class="flex items-center gap-1.5 hover:text-light-primary dark:hover:text-dark-primary transition-colors text-left truncate group/artist"
-              title="Ver perfil del artista"
+              title="Ver eventos del artista"
             >
               <span class="w-2 h-2 rounded-full bg-light-secondary inline-block shrink-0"></span>
-              <span class="truncate font-semibold text-light-on-surface/80 dark:text-dark-on-surface/80 group-hover/artist:text-light-primary dark:group-hover/artist:text-dark-primary">{{ event.artists.name }}</span>
+              <span class="truncate font-semibold text-light-on-surface/80 dark:text-dark-on-surface/80 group-hover/artist:text-light-primary dark:group-hover/artist:text-dark-primary">
+                {{ event.artists.name }}
+              </span>
+              <span class="text-[11px] opacity-60 group-hover/artist:opacity-100 shrink-0">· Ver shows</span>
             </button>
-            <span *ngIf="!event.artists" class="text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60">Artista Invitado</span>
+            <span *ngIf="!event.artists" class="text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60">Evento Oficial</span>
           </div>
 
           <!-- Event Title -->
@@ -69,11 +79,11 @@ export type StoreEventItem = EventWithRelations & {
             <a [routerLink]="['/events', event.id]" class="hover:text-light-primary dark:hover:text-dark-primary transition-colors">{{ event.name }}</a>
           </h2>
 
-          <!-- Venue & Time -->
+          <!-- Venue & Address -->
           <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-            <i class="fa-solid fa-location-dot mr-1.5 text-light-outline dark:text-dark-outline"></i>
+            <i class="fa-solid fa-location-dot mr-1.5 text-light-outline dark:text-dark-outline" aria-hidden="true"></i>
             <span>{{ event.venues?.name || 'Recinto por confirmar' }}</span>
-            <span *ngIf="event.venues?.address"> · {{ event.venues?.address }}</span>
+            <span *ngIf="event.venues?.address || event.address"> · {{ event.venues?.address || event.address }}</span>
           </p>
         </div>
       </div>
@@ -81,21 +91,31 @@ export type StoreEventItem = EventWithRelations & {
       <!-- Card Footer -->
       <footer class="px-4 pb-4 pt-2 flex items-center justify-between gap-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
         <div>
-          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">Desde</span>
-          <span class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
+            {{ isSoldOut ? 'Disponibilidad' : 'Desde' }}
+          </span>
+          <span
+            *ngIf="!isSoldOut"
+            class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums"
+          >
             {{ minPriceText }}
+          </span>
+          <span
+            *ngIf="isSoldOut"
+            class="font-label text-label-sm font-semibold text-light-error dark:text-dark-error"
+          >
+            Sin stock
           </span>
         </div>
 
         <a [routerLink]="['/events', event.id]">
           <button
-            data-component-id="button-primary"
-            data-component-type="button"
-            data-component-variant="primary"
             type="button"
-            class="inline-flex items-center justify-center gap-2 bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary px-5 py-2.5 rounded-md font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change"
+            [ngClass]="isSoldOut
+              ? 'inline-flex items-center justify-center gap-2 border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary px-4 py-2.5 rounded-md font-label text-label-lg hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change'
+              : 'inline-flex items-center justify-center gap-2 bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary px-5 py-2.5 rounded-md font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change shadow-sm'"
           >
-            <span data-design-text-token="label-lg">Comprar Boletos</span>
+            <span>{{ isSoldOut ? 'Lista de Espera' : 'Comprar Boletos' }}</span>
           </button>
         </a>
       </footer>
@@ -105,6 +125,17 @@ export type StoreEventItem = EventWithRelations & {
 export class EventCardComponent {
   @Input({ required: true }) event!: StoreEventItem;
   @Output() artistClick = new EventEmitter<Pick<Artist, 'id' | 'name' | 'photo_url' | 'description' | 'gallery_urls'>>();
+
+  get isSoldOut(): boolean {
+    if (this.event.status === 'cancelled') return true;
+    const active = (this.event.ticket_types || []).filter((t) => t.is_active);
+    if (active.length === 0) return false;
+    const totalAvailable = active.reduce(
+      (sum, t) => sum + Math.max(0, (t.stock || 0) - (t.sold || 0) - (t.reserved || 0)),
+      0
+    );
+    return totalAvailable <= 0;
+  }
 
   get minPriceText(): string {
     if (!this.event.ticket_types || this.event.ticket_types.length === 0) {

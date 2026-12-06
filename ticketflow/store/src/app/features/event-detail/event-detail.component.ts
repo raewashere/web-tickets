@@ -8,20 +8,12 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { EventDetailService, EventDetailPublic, CartTicketItem } from './event-detail.service';
+import { TicketSelectorComponent } from './ticket-selector.component';
+import { VenueMapComponent } from './venue-map.component';
 import { SeoService } from '../../core/services/seo.service';
 import { MetaPixelService } from '../../core/services/meta-pixel.service';
-import { ToastService, SpinnerComponent } from '@ticketflow/shared-ui';
-
-export interface DisplayTicketTier {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  available: number;
-  isSoldOut: boolean;
-  quantity: number;
-  sku?: string;
-}
+import { ToastService, SpinnerComponent, BrandLogoComponent } from '@ticketflow/shared-ui';
+import type { EventLineupItem, LineupRole } from '@ticketflow/models';
 
 @Component({
   selector: 'store-event-detail',
@@ -30,6 +22,9 @@ export interface DisplayTicketTier {
     CommonModule,
     RouterModule,
     SpinnerComponent,
+    BrandLogoComponent,
+    TicketSelectorComponent,
+    VenueMapComponent,
   ],
   template: `
     <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-gutter-lg">
@@ -37,16 +32,24 @@ export interface DisplayTicketTier {
       <!-- Breadcrumb / Back Navigation -->
       <div class="flex items-center justify-between gap-gutter-md">
         <a
-          routerLink="/"
-          fragment="eventos"
+          routerLink="/search"
           class="inline-flex items-center gap-2 font-label text-label-lg text-light-primary dark:text-dark-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm"
         >
           <i class="fa-solid fa-arrow-left text-sm" aria-hidden="true"></i>
-          <span data-design-text-token="label-lg">Volver a Eventos</span>
+          <span>Volver a la Cartelera</span>
         </a>
 
-        <div class="flex items-center gap-gutter-sm">
-          <span data-design-text-token="label-sm" class="hidden sm:inline font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Compartir:</span>
+        <div *ngIf="event()" class="flex items-center gap-gutter-sm">
+          <span class="hidden sm:inline font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Compartir:</span>
+          <button
+            *ngIf="canNativeShare"
+            type="button"
+            (click)="shareNative()"
+            aria-label="Compartir evento"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors"
+          >
+            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+          </button>
           <button
             type="button"
             (click)="shareWhatsApp()"
@@ -64,6 +67,14 @@ export interface DisplayTicketTier {
             <i class="fa-brands fa-x-twitter" aria-hidden="true"></i>
           </button>
           <button
+            type="button"
+            (click)="shareFacebook()"
+            aria-label="Compartir en Facebook"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors"
+          >
+            <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
+          </button>
+          <button
             id="copy-link-btn"
             type="button"
             (click)="copyLink()"
@@ -78,11 +89,38 @@ export interface DisplayTicketTier {
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3">
         <tf-spinner size="lg" color="primary"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando información del concierto...</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Cargando información del evento...
+        </p>
+      </div>
+
+      <!-- Error / Not Found State -->
+      <div
+        *ngIf="!isLoading() && errorMessage()"
+        class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
+      >
+        <div class="w-16 h-16 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-error dark:text-dark-error flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-calendar-xmark" aria-hidden="true"></i>
+        </div>
+        <div class="space-y-1 max-w-md">
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+            Evento no disponible
+          </h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {{ errorMessage() }}
+          </p>
+        </div>
+        <a
+          routerLink="/search"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shadow-sm"
+        >
+          <i class="fa-solid fa-compass" aria-hidden="true"></i>
+          <span>Explorar Cartelera</span>
+        </a>
       </div>
 
       <!-- Two-Column Event Detail Layout -->
-      <div *ngIf="!isLoading()" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+      <div *ngIf="!isLoading() && event() as ev" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
 
         <!-- Left Column: Flyer, Info, Artist, Venue Map -->
         <div class="lg:col-span-7 flex flex-col gap-gutter-xl">
@@ -90,37 +128,40 @@ export interface DisplayTicketTier {
           <!-- Event Flyer Hero -->
           <div class="relative rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-light-inverse-surface">
             <img
-              [src]="flyerUrl"
-              [alt]="eventName"
+              *ngIf="ev.flyer_url"
+              [src]="ev.flyer_url"
+              [alt]="ev.name"
               class="w-full h-64 sm:h-80 object-cover"
             />
+            <div
+              *ngIf="!ev.flyer_url"
+              class="w-full h-64 sm:h-80 flex flex-col items-center justify-center bg-gradient-to-br from-light-inverse-surface via-light-primary to-light-secondary/60 p-6"
+            >
+              <tf-brand-logo variant="stacked" size="md" theme="dark" badge="LIVE"></tf-brand-logo>
+            </div>
             <div class="absolute top-4 left-4 flex flex-wrap items-center gap-2">
               <span
-                data-component-id="badge-success"
-                data-component-type="badge"
-                data-component-variant="success"
                 role="status"
-                class="inline-flex items-center gap-1.5 bg-light-tertiary-container text-light-on-tertiary-container px-3 py-1 rounded-full font-label text-label-sm shadow-sm"
+                [ngClass]="availabilityBadge().variant === 'error'
+                  ? 'inline-flex items-center gap-1.5 bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error px-3 py-1 rounded-full font-label text-label-sm shadow-sm'
+                  : 'inline-flex items-center gap-1.5 bg-light-tertiary-container text-light-on-tertiary-container px-3 py-1 rounded-full font-label text-label-sm shadow-sm'"
               >
-                <i class="fa-solid fa-fire text-xs" aria-hidden="true"></i>
-                <span data-design-text-token="label-sm">{{ badgeText }}</span>
+                <i [class]="availabilityBadge().icon + ' text-xs'" aria-hidden="true"></i>
+                <span>{{ availabilityBadge().label }}</span>
               </span>
-              <span class="inline-flex items-center gap-1.5 bg-light-inverse-surface/85 text-light-inverse-on-surface px-3 py-1 rounded-full font-label text-label-sm">
-                <span data-design-text-token="label-sm">{{ categoryBadge }}</span>
+              <span
+                *ngIf="ev.event_types?.name"
+                class="inline-flex items-center gap-1.5 bg-light-inverse-surface/85 text-light-inverse-on-surface px-3 py-1 rounded-full font-label text-label-sm"
+              >
+                <span>{{ ev.event_types!.name }}</span>
               </span>
             </div>
           </div>
 
           <!-- Event Header & Key Metadata -->
           <section class="flex flex-col gap-gutter-md">
-            <h1
-              data-component-id="typography-headline"
-              data-component-type="typography"
-              data-component-variant="headline"
-              data-design-text-token="headline-lg"
-              class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance"
-            >
-              {{ eventName }}
+            <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+              {{ ev.name }}
             </h1>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
@@ -129,8 +170,12 @@ export interface DisplayTicketTier {
                   <i class="fa-regular fa-calendar" aria-hidden="true"></i>
                 </span>
                 <div>
-                  <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fecha y hora</p>
-                  <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ eventDateTimeText }}</p>
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fecha y hora</p>
+                  <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ formatDateTime(ev.event_date) }}</p>
+                  <p *ngIf="ev.doors_open" class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                    Puertas: {{ formatTimeOnly(ev.doors_open) }}
+                    <span *ngIf="ev.duration_minutes"> · Duración aprox. {{ ev.duration_minutes }} min</span>
+                  </p>
                 </div>
               </div>
 
@@ -138,203 +183,253 @@ export interface DisplayTicketTier {
                 <span class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container shrink-0">
                   <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
                 </span>
-                <div>
-                  <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Recinto</p>
-                  <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ venueText }}</p>
+                <div class="min-w-0">
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Recinto</p>
+                  <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
+                    {{ ev.venues?.name || 'Recinto por confirmar' }}
+                  </p>
+                  <p *ngIf="ev.venue_configurations?.name" class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                    Formato: {{ ev.venue_configurations!.name }}
+                  </p>
                 </div>
               </div>
             </div>
 
-            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty">
-              {{ eventDescription }}
+            <p *ngIf="ev.description" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty whitespace-pre-line">
+              {{ ev.description }}
             </p>
           </section>
 
-          <!-- Artist Profile & Gallery -->
-          <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-gutter-md">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-              <div class="flex items-center gap-3.5">
-                <img
-                  [src]="artistPhoto"
-                  [alt]="artistName"
-                  class="w-14 h-14 rounded-full object-cover border-2 border-light-secondary"
-                />
+          <!-- Multi-Artist Line-up & Set Times -->
+          <section
+            *ngIf="sortedLineup().length > 0"
+            class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-5 flex flex-col gap-gutter-md"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container shrink-0">
+                  <i class="fa-solid fa-microphone-lines" aria-hidden="true"></i>
+                </span>
                 <div>
-                  <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">{{ artistName }}</h2>
-                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{{ artistGenre }}</p>
+                  <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                    Line-up y Horarios
+                  </h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Artistas participantes y orden de presentación
+                  </p>
                 </div>
               </div>
-
-              <span class="inline-flex items-center gap-1.5 self-start sm:self-center bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container px-3 py-1 rounded-full font-label text-label-sm">
-                <i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i>
-                <span data-design-text-token="label-sm">Artista Verificado</span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
+                {{ sortedLineup().length }} {{ sortedLineup().length === 1 ? 'artista' : 'artistas' }}
               </span>
             </div>
 
-            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-              {{ artistBio }}
+            <div class="flex flex-col gap-gutter-sm">
+              <div
+                *ngFor="let slot of sortedLineup()"
+                class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm"
+              >
+                <div class="flex flex-col gap-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm"
+                      [ngClass]="getLineupRoleBadgeClass(slot.role)"
+                    >
+                      {{ formatLineupRole(slot.role) }}
+                    </span>
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
+                      {{ slot.artist_name }}
+                    </span>
+                  </div>
+                  <p
+                    *ngIf="slot.stage_name"
+                    class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant inline-flex items-center gap-1.5"
+                  >
+                    <i class="fa-solid fa-layer-group text-xs text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+                    <span>{{ slot.stage_name }}</span>
+                  </p>
+                </div>
+
+                <div
+                  *ngIf="slot.starts_at || slot.ends_at"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-surface-variant/70 dark:bg-dark-surface-variant/70 text-light-primary dark:text-dark-primary font-mono text-mono-md tabular-nums shrink-0 self-start sm:self-center"
+                >
+                  <i class="fa-regular fa-clock text-xs" aria-hidden="true"></i>
+                  <span>{{ formatLineupTimeRange(slot) }}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Artist Profile & Gallery -->
+          <section
+            *ngIf="ev.artists as artist"
+            class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-gutter-md"
+          >
+            <div class="flex items-center gap-3.5">
+              <img
+                *ngIf="artist.photo_url"
+                [src]="artist.photo_url"
+                [alt]="artist.name"
+                class="w-14 h-14 rounded-full object-cover border-2 border-light-secondary shrink-0"
+              />
+              <div
+                *ngIf="!artist.photo_url"
+                class="w-14 h-14 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center font-headline text-xl font-bold border-2 border-light-secondary shrink-0"
+              >
+                {{ artist.name.charAt(0).toUpperCase() }}
+              </div>
+              <div>
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Artista</p>
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">{{ artist.name }}</h2>
+              </div>
+            </div>
+
+            <p *ngIf="artist.description" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty whitespace-pre-line">
+              {{ artist.description }}
             </p>
 
-            <div class="grid grid-cols-3 gap-gutter-sm">
-              <img *ngFor="let img of artistGallery" [src]="img" alt="Foto de presentación del artista" class="w-full h-24 object-cover rounded-md" />
+            <div *ngIf="artist.gallery_urls && artist.gallery_urls.length > 0" class="grid grid-cols-3 gap-gutter-sm">
+              <button
+                *ngFor="let img of artist.gallery_urls"
+                type="button"
+                (click)="selectedGalleryPhoto.set(img)"
+                class="rounded-md overflow-hidden border border-light-outline-variant/60 dark:border-dark-outline-variant/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary group"
+              >
+                <img
+                  [src]="img"
+                  [alt]="'Foto de ' + artist.name"
+                  class="w-full h-24 object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </button>
             </div>
           </section>
 
           <!-- Venue Map & Access Info -->
-          <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-gutter-md">
+          <section
+            *ngIf="ev.venues || ev.address || ev.venue_configurations?.capacity"
+            class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-gutter-md"
+          >
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Mapa del Recinto</h2>
-                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-balance">{{ venueAddress }}</p>
+                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                  Ubicación y Recinto
+                </h2>
+                <p *ngIf="resolvedAddress()" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-balance">
+                  {{ resolvedAddress() }}
+                </p>
               </div>
-              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Aforo: {{ venueCapacity }}</span>
+              <span
+                *ngIf="ev.venue_configurations?.capacity"
+                class="font-label text-label-sm text-light-primary dark:text-dark-primary font-semibold shrink-0"
+              >
+                Aforo: {{ ev.venue_configurations!.capacity | number }} personas
+              </span>
             </div>
 
-            <div class="rounded-md overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant">
-              <img
-                [src]="venueMapUrl"
-                alt="Mapa esquemático de zonas del recinto"
-                class="w-full h-52 object-cover"
-              />
+            <!-- Interactive OpenStreetMap / Leaflet Map -->
+            <store-venue-map
+              *ngIf="ev.venues?.latitude && ev.venues!.longitude"
+              [lat]="ev.venues!.latitude!"
+              [lng]="ev.venues!.longitude!"
+              [venueName]="ev.venues!.name"
+            ></store-venue-map>
+
+            <!-- Schematic Seating Map (if venue uploaded one) -->
+            <div *ngIf="ev.venues?.map_url" class="flex flex-col gap-2">
+              <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Mapa esquemático de zonas
+              </p>
+              <button
+                type="button"
+                (click)="selectedGalleryPhoto.set(ev.venues!.map_url!)"
+                class="rounded-md overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant text-left group"
+              >
+                <img
+                  [src]="ev.venues!.map_url!"
+                  [alt]="'Mapa de zonas de ' + (ev.venues!.name || 'recinto')"
+                  class="w-full max-h-64 object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                />
+              </button>
             </div>
           </section>
 
         </div>
 
-        <!-- Right Column: Sticky Ticket Selection & 15-Min Reservation -->
+        <!-- Right Column: Sticky Ticket Selection & Waitlist -->
         <aside class="lg:col-span-5 lg:sticky lg:top-24">
-          <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-lg shadow-sm">
+          <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md shadow-sm">
 
-            <div class="flex items-center justify-between gap-2 pb-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
-              <div>
-                <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Elige tus Boletos</h2>
-                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sin cargos ocultos al finalizar</p>
-              </div>
-              <span class="shrink-0 inline-flex items-center gap-1.5 bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-3 py-1 rounded-full font-label text-label-sm">
-                <i class="fa-solid fa-clock text-xs" aria-hidden="true"></i>
-                <span data-design-text-token="label-sm">15 min</span>
-              </span>
-            </div>
-
-            <!-- Error message if reservation fails -->
-            <div *ngIf="reserveError()" class="p-3 rounded-md bg-light-error-container text-light-on-error-container font-body text-body-sm">
-              <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>{{ reserveError() }}
-            </div>
-
-            <!-- Ticket Tiers -->
-            <div class="flex flex-col gap-gutter-md" id="ticket-tiers">
-
-              <ng-container *ngFor="let tier of ticketTiers">
-                <!-- Available Tier Row -->
-                <div
-                  *ngIf="!tier.isSoldOut"
-                  data-tier-row
-                  [attr.data-price]="tier.price"
-                  class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 flex items-center justify-between gap-3"
-                >
-                  <div class="flex flex-col gap-1">
-                    <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ tier.name }}</span>
-                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {{ tier.description }}
-                      <span *ngIf="tier.available > 0">· {{ tier.available }} disponibles</span>
-                    </p>
-                    <span data-design-text-token="mono-md" class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">
-                      {{ formatCurrency(tier.price) }}
-                    </span>
-                  </div>
-
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      data-action="dec"
-                      (click)="decrementTier(tier)"
-                      [disabled]="tier.quantity <= 0"
-                      [attr.aria-label]="'Disminuir ' + tier.name"
-                      class="w-9 h-9 rounded-md border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-40"
-                    >
-                      <i class="fa-solid fa-minus text-xs" aria-hidden="true"></i>
-                    </button>
-                    <span data-qty class="w-7 text-center font-mono text-mono-md font-semibold tabular-nums">{{ tier.quantity }}</span>
-                    <button
-                      type="button"
-                      data-action="inc"
-                      (click)="incrementTier(tier)"
-                      [disabled]="tier.quantity >= 10 || tier.quantity >= tier.available"
-                      [attr.aria-label]="'Aumentar ' + tier.name"
-                      class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary flex items-center justify-center hover:opacity-90 transition-colors disabled:opacity-40"
-                    >
-                      <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Sold Out Tier Row -->
-                <div
-                  *ngIf="tier.isSoldOut"
-                  class="bg-light-surface-variant dark:bg-dark-surface-variant border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 flex items-center justify-between gap-3"
-                >
-                  <div class="flex flex-col gap-1">
-                    <div class="flex items-center gap-2">
-                      <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">{{ tier.name }}</span>
-                      <span data-component-id="badge-sold-out" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error px-2.5 py-0.5 rounded-full font-label text-label-sm">
-                        <span data-design-text-token="label-sm">AGOTADO</span>
-                      </span>
-                    </div>
-                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{{ tier.description }}</p>
-                    <span data-design-text-token="mono-md" class="font-mono text-mono-md font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      {{ formatCurrency(tier.price) }}
-                    </span>
-                  </div>
-
-                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-error dark:text-dark-error shrink-0">Sin stock</span>
-                </div>
-              </ng-container>
-
-            </div>
-
-            <!-- Live Order Summary -->
-            <div class="bg-light-surface dark:bg-dark-surface-container-low rounded-lg p-4 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2">
-              <div class="flex items-center justify-between text-body-sm font-body">
-                <span data-design-text-token="body-sm" class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Boletos (<span id="summary-count" class="tabular-nums">{{ totalTicketsCount() }}</span>)</span>
-                <span id="summary-subtotal" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">{{ formatCurrency(subtotalAmount()) }}</span>
-              </div>
-              <div class="flex items-center justify-between text-body-sm font-body">
-                <span data-design-text-token="body-sm" class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargo por servicio</span>
-                <span class="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">$0.00 USD</span>
-              </div>
-              <div class="pt-2 mt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between">
-                <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Total</span>
-                <span id="summary-total" data-design-text-token="mono-md" class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">{{ formatCurrency(subtotalAmount()) }}</span>
-              </div>
-            </div>
-
-            <!-- Primary Reservation CTA -->
-            <button
-              id="reserve-btn"
-              data-component-id="button-tertiary"
-              data-component-type="button"
-              data-component-variant="tertiary"
-              type="button"
-              (click)="onReserve()"
-              [disabled]="totalTicketsCount() === 0 || isReserving()"
-              [class.opacity-50]="totalTicketsCount() === 0 || isReserving()"
-              [class.cursor-not-allowed]="totalTicketsCount() === 0 || isReserving()"
-              class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change shadow-sm"
+            <!-- Ended Event Notice -->
+            <div
+              *ngIf="isEventEnded()"
+              class="p-6 text-center rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-3"
             >
-              <i *ngIf="!isReserving()" class="fa-solid fa-lock text-sm" aria-hidden="true"></i>
-              <tf-spinner *ngIf="isReserving()" size="sm" color="on-tertiary"></tf-spinner>
-              <span data-design-text-token="label-lg">{{ isReserving() ? 'Bloqueando boletos...' : 'Reservar Boletos' }}</span>
-            </button>
+              <div class="w-12 h-12 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center text-xl">
+                <i class="fa-solid fa-hourglass-end" aria-hidden="true"></i>
+              </div>
+              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                Evento Finalizado
+              </h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                La venta de boletos para esta presentación ha concluido.
+              </p>
+              <a
+                routerLink="/search"
+                class="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity"
+              >
+                Ver Próximos Shows
+              </a>
+            </div>
 
-            <p data-design-text-token="label-sm" class="font-label text-label-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              <i class="fa-brands fa-paypal mr-1 text-light-primary dark:text-dark-primary" aria-hidden="true"></i> Pago seguro con PayPal · Entrega inmediata por correo con QR.
-            </p>
+            <!-- Active Event Ticket Selector -->
+            <ng-container *ngIf="!isEventEnded()">
+              <div *ngIf="reserveError()" class="p-3 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+                <span>{{ reserveError() }}</span>
+              </div>
+
+              <store-ticket-selector
+                [eventId]="ev.id"
+                [ticketTypes]="ev.ticket_types"
+                [isReserving]="isReserving()"
+                (checkoutRequested)="onReserve($event)"
+              ></store-ticket-selector>
+
+              <p class="font-label text-label-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <i class="fa-brands fa-paypal mr-1 text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+                Pago seguro con PayPal · Entrega inmediata por correo con QR.
+              </p>
+            </ng-container>
 
           </div>
         </aside>
 
       </div>
 
+    </div>
+
+    <!-- Gallery / Map Lightbox Modal -->
+    <div
+      *ngIf="selectedGalleryPhoto()"
+      (click)="selectedGalleryPhoto.set(null)"
+      class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div class="relative max-w-4xl w-full flex flex-col items-center" (click)="$event.stopPropagation()">
+        <button
+          type="button"
+          (click)="selectedGalleryPhoto.set(null)"
+          aria-label="Cerrar imagen"
+          class="self-end mb-2 w-10 h-10 rounded-full bg-light-inverse-on-surface/15 hover:bg-light-inverse-on-surface/25 text-light-inverse-on-surface flex items-center justify-center transition-colors"
+        >
+          <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+        </button>
+        <img
+          [src]="selectedGalleryPhoto()!"
+          alt="Vista ampliada"
+          class="max-h-[82vh] w-auto rounded-lg shadow-2xl object-contain"
+        />
+      </div>
     </div>
   `,
 })
@@ -346,210 +441,120 @@ export class EventDetailComponent implements OnInit {
   private readonly metaPixel = inject(MetaPixelService);
   private readonly toast = inject(ToastService);
 
-  readonly isLoading = signal(false);
+  readonly isLoading = signal(true);
   readonly isReserving = signal(false);
   readonly reserveError = signal<string | null>(null);
+  readonly errorMessage = signal<string | null>(null);
+  readonly event = signal<EventDetailPublic | null>(null);
+  readonly selectedGalleryPhoto = signal<string | null>(null);
 
-  event: EventDetailPublic | null = null;
+  readonly canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
-  // Curated fallback data for "Los Blenders"
-  eventName = 'Los Blenders — Gira Nocturna';
-  flyerUrl = 'https://lh3.googleusercontent.com/aida/ALJJyrDicC6S0rkbPtbEHHW5LVUC_26gcu-E2qGV3Zr29TpY_NonJx3LGLqjdqZYkS3mLai8ohXogXdFDyd5C6mCKCKLqB0n75SOAPw0tcursy2r8OEzsqnST48i2at7faiE1kNBHZCnIsMH3jQ54WKJodgYgTACYA2RFHN1n8JcqtyW1xKQvlpeknzsvoW8ZFVnIAvn8WtwH7RdCbqk6tUySQXPZFVRxATETndfOE4SzUOX9xAeXIAYIpN3TA';
-  badgeText = 'Últimos boletos';
-  categoryBadge = 'Música · +18';
-  eventDateTimeText = 'Sáb 12 Dic · 20:00 hrs';
-  venueText = 'Foro Indie Rocks! · CDMX';
-  eventDescription = 'Los Blenders regresan a la Roma Norte para presentar su Gira Nocturna con un set extendido de clásicos y material inédito. Puertas abren a las 20:00 hrs; banda invitada a las 20:45 hrs.';
-
-  artistName = 'Los Blenders';
-  artistGenre = 'Indie Rock · Surf Punk · CDMX';
-  artistPhoto = 'https://lh3.googleusercontent.com/aida/ALJJyrD7sxtZ42k7boPAGrT6q7PjsSZxQdQYTMNCbx_haBzuR5pZ7_84vt_rfPbb0S54lByujs4lqQCO8aobBKKHnaG1GVUS1dcK4flRfprZuRzfdkbjGSAIF7Gf6ghRUVt4bSeMX0Qz_HXJxf5gcekj6ADjgIktU9CWNTpzOntURs4rr60z5UgqsCA5c71K_ZAXkqsiHcOKY3RZz0q2p5ddp4G0biW3cLSvSZ_iI_2DxZbrY9z3tzwI6cDfJbrgUb0';
-  artistBio = 'Con más de una década en la escena independiente mexicana, Los Blenders han llevado su sonido crudo y melódico de los foros de la CDMX a festivales internacionales.';
-  artistGallery = [
-    'https://lh3.googleusercontent.com/aida/ALJJyrAM7lKqXS34SJsbP22rE-vJrM2P0Cj7sqceY-C-CbqeyFRQASOKg0HZQr0siMLdjSiCquts-Zs0JXsDfyKwT5kKHNUDtd5TkXk-cYb6qm-C4Jo2FPgQL6BUxPLzaH1_qXan-8CvP0kcVJpdI_m0jCuAlGRpwwLPQz6LUAJjhRGu-1qnsXAS73iAntGt8aJgMChJgqKUepW5f5ABpmKxSkLBUi0hS0UvwT-1udmR9qv5IIrCQMPE',
-    'https://lh3.googleusercontent.com/aida/ALJJyrDicC6S0rkbPtbEHHW5LVUC_26gcu-E2qGV3Zr29TpY_NonJx3LGLqjdqZYkS3mLai8ohXogXdFDyd5C6mCKCKLqB0n75SOAPw0tcursy2r8OEzsqnST48i2at7faiE1kNBHZCnIsMH3jQ54WKJodgYgTACYA2RFHN1n8JcqtyW1xKQvlpeknzsvoW8ZFVnIAvn8WtwH7RdCbqk6tUySQXPZFVRxATETndfOE4SzUOX9xAeXIAYIpN3TA',
-    'https://lh3.googleusercontent.com/aida/ALJJyrAwIOIiuovMDmzQaNqkdIXeLnWQ13CjBElxnS74DXSnOxCgYjRe3XKhcXHRKv6FbCOVFgmBwMZLRDKc_bL_biwWzSmz6ZSXnK-nz8hURybU58SMG5DYGFwCTToT0nxTD-8R3bUGhXPk5IbUvXb5oNaRBkYu0CqzKDGf-M4VwLfbyxF8wxIhzJaxIZ6Njl8R1Y5urLJSBYUhVDm7JDQsiqeDGudoJArgTzZtgNVvvyjAeeWBFObiYDY',
-  ];
-
-  venueAddress = 'Zacatecas 39, Roma Norte, CDMX';
-  venueCapacity = '650 personas';
-  venueMapUrl = 'https://lh3.googleusercontent.com/aida/ALJJyrBRl5Hv8kNkdoCQUNBK2ERyt8diw-hdQHZCB6IthqI09e_IVHcSBx0Ce3eDBlN9-kOPBI15NXkitUMPO2dr_ShqiC_ht_21A6zbr3ek4cLhp2RAwRTS49QTxAQjKQraz3gnOAWnrjOKbg5gcM0uC9algiUYsvsc54dNI6Gacaki2ngmgcOnSQ-QD24_jg7U-3M-vNPBYqb6iIJjwvk2XALEglr3ICbX1jP3z2kx-aSYRu_hKHC5XTKh';
-
-  ticketTiers: DisplayTicketTier[] = [
-    {
-      id: 'gen-1',
-      name: 'Acceso General',
-      description: 'Zona de pie',
-      price: 28,
-      available: 14,
-      isSoldOut: false,
-      quantity: 1,
-      sku: 'BLNDR-CDMX-GEN',
-    },
-    {
-      id: 'pref-2',
-      name: 'Balcón Preferente',
-      description: 'Vista elevada + póster',
-      price: 45,
-      available: 8,
-      isSoldOut: false,
-      quantity: 0,
-      sku: 'BLNDR-CDMX-PREF',
-    },
-    {
-      id: 'mg-3',
-      name: 'Meet & Greet',
-      description: 'Acceso anticipado + soundcheck',
-      price: 75,
-      available: 0,
-      isSoldOut: true,
-      quantity: 0,
-      sku: 'BLNDR-CDMX-MG',
-    },
-  ];
-
-  totalTicketsCount = computed(() => {
-    return this.ticketTiers.reduce((acc, t) => acc + (t.isSoldOut ? 0 : t.quantity), 0);
+  readonly isEventEnded = computed(() => {
+    const ev = this.event();
+    if (!ev?.event_date) return false;
+    const startMs = new Date(ev.event_date).getTime();
+    if (isNaN(startMs)) return false;
+    const durationMs = (ev.duration_minutes || 120) * 60 * 1000;
+    return Date.now() > startMs + durationMs;
   });
 
-  subtotalAmount = computed(() => {
-    return this.ticketTiers.reduce((acc, t) => acc + (t.isSoldOut ? 0 : t.price * t.quantity), 0);
+  readonly resolvedAddress = computed(() => {
+    const ev = this.event();
+    return ev?.address || ev?.venues?.address || '';
+  });
+
+  readonly sortedLineup = computed<EventLineupItem[]>(() => {
+    const lineup = this.event()?.event_lineup;
+    if (!lineup || lineup.length === 0) return [];
+    return [...lineup].sort((a, b) => {
+      const orderDiff = (a.sort_order ?? 0) - (b.sort_order ?? 0);
+      if (orderDiff !== 0) return orderDiff;
+      if (a.starts_at && b.starts_at) return a.starts_at.localeCompare(b.starts_at);
+      if (a.starts_at) return -1;
+      if (b.starts_at) return 1;
+      return 0;
+    });
+  });
+
+  readonly availabilityBadge = computed(() => {
+    const ev = this.event();
+    if (!ev) return { label: 'Disponible', icon: 'fa-solid fa-circle-check', variant: 'success' as const };
+    if (this.isEventEnded()) {
+      return { label: 'Finalizado', icon: 'fa-solid fa-hourglass-end', variant: 'error' as const };
+    }
+    const tiers = ev.ticket_types || [];
+    if (tiers.length === 0) {
+      return { label: 'Próximamente', icon: 'fa-solid fa-clock', variant: 'success' as const };
+    }
+    const totalAvail = tiers.reduce((sum, t) => sum + t.available, 0);
+    if (totalAvail <= 0) {
+      return { label: 'AGOTADO', icon: 'fa-solid fa-ban', variant: 'error' as const };
+    }
+    if (totalAvail <= 20) {
+      return { label: 'Últimos boletos', icon: 'fa-solid fa-fire', variant: 'success' as const };
+    }
+    return { label: 'Disponible', icon: 'fa-solid fa-circle-check', variant: 'success' as const };
   });
 
   async ngOnInit(): Promise<void> {
     const eventId = this.route.snapshot.paramMap.get('id');
-    if (eventId && eventId !== 'los-blenders') {
-      await this.loadEvent(eventId);
-    } else {
-      this.applySeoAndTracking(
-        this.eventName,
-        this.eventDescription,
-        this.flyerUrl,
-        '2026-12-12T20:00:00Z',
-        this.venueText,
-        this.venueAddress,
-        this.artistName,
-        this.artistPhoto,
-        this.ticketTiers,
-        'los-blenders'
-      );
+    if (!eventId) {
+      this.errorMessage.set('No se especificó un identificador de evento válido.');
+      this.isLoading.set(false);
+      return;
     }
+    await this.loadEvent(eventId);
   }
 
   private async loadEvent(id: string): Promise<void> {
     this.isLoading.set(true);
+    this.errorMessage.set(null);
+
     try {
       const data = await this.eventDetailService.getEvent(id);
-      if (data) {
-        this.event = data;
-        this.eventName = data.name;
-        if (data.flyer_url) this.flyerUrl = data.flyer_url;
-        if (data.description) this.eventDescription = data.description;
-        if (data.event_types?.name) this.categoryBadge = `${data.event_types.name} · +18`;
-        if (data.artists) {
-          this.artistName = data.artists.name;
-          if (data.artists.photo_url) this.artistPhoto = data.artists.photo_url;
-          if (data.artists.description) this.artistBio = data.artists.description;
-          if (data.artists.gallery_urls && data.artists.gallery_urls.length > 0) {
-            this.artistGallery = data.artists.gallery_urls;
-          }
-        }
-        if (data.venues) {
-          this.venueText = `${data.venues.name || 'Recinto'} · CDMX`;
-          if (data.venues.map_url) this.venueMapUrl = data.venues.map_url;
-        }
-        if (data.venue_configurations?.capacity) {
-          this.venueCapacity = `${data.venue_configurations.capacity} personas`;
-        }
-        if (data.event_date) {
-          const d = new Date(data.event_date);
-          this.eventDateTimeText = d.toLocaleDateString('es-MX', {
-            weekday: 'short',
-            day: 'numeric',
-            month: 'short',
-            hour: '2-digit',
-            minute: '2-digit',
-          }) + ' hrs';
-        }
-
-        if (data.ticket_types && data.ticket_types.length > 0) {
-          this.ticketTiers = data.ticket_types.map((t, idx) => ({
-            id: t.id,
-            name: t.name,
-            description: t.description || 'Entrada oficial con código QR',
-            price: Number(t.price),
-            available: t.available,
-            isSoldOut: t.available <= 0,
-            quantity: idx === 0 && t.available > 0 ? 1 : 0,
-            sku: t.sku,
-          }));
-        }
-
-        this.applySeoAndTracking(
-          data.name,
-          data.description || this.eventDescription,
-          data.flyer_url || this.flyerUrl,
-          data.event_date || '2026-12-12T20:00:00Z',
-          data.venues?.name || this.venueText,
-          this.venueAddress,
-          data.artists?.name || this.artistName,
-          data.artists?.photo_url || this.artistPhoto,
-          this.ticketTiers,
-          data.id,
-          data.venues?.latitude,
-          data.venues?.longitude
-        );
+      if (!data) {
+        this.errorMessage.set('No encontramos este evento o ya no se encuentra publicado.');
+        return;
       }
-    } catch {
-      // Fallback gracefully keeps Los Blenders prototype data
-      this.applySeoAndTracking(
-        this.eventName,
-        this.eventDescription,
-        this.flyerUrl,
-        '2026-12-12T20:00:00Z',
-        this.venueText,
-        this.venueAddress,
-        this.artistName,
-        this.artistPhoto,
-        this.ticketTiers,
-        'los-blenders'
-      );
+
+      this.event.set(data);
+      this.applySeoAndTracking(data);
+    } catch (err) {
+      console.error('Error loading event:', err);
+      this.errorMessage.set('No pudimos cargar los detalles del evento. Intenta recargar la página.');
     } finally {
       this.isLoading.set(false);
     }
   }
 
-  private applySeoAndTracking(
-    title: string,
-    description: string,
-    imageUrl: string,
-    eventDate: string,
-    venueName: string,
-    venueAddress: string,
-    artistName: string,
-    artistPhotoUrl: string,
-    tiers: DisplayTicketTier[],
-    eventId: string,
-    lat?: number | null,
-    lng?: number | null
-  ): void {
-    // 1. Meta tags (OpenGraph, Twitter, Title, Description)
+  private applySeoAndTracking(data: EventDetailPublic): void {
+    const venueName = data.venues?.name || 'Recinto por confirmar';
+    const address = data.address || data.venues?.address || '';
+    const artistName = data.artists?.name || 'BoletoCoqueto';
+    const description =
+      data.description || `Compra boletos oficiales para ${data.name} en ${venueName}.`;
+    const canonicalUrl =
+      typeof window !== 'undefined' ? window.location.href : `https://boletocoqueto.com/events/${data.id}`;
+
     this.seoService.updateTags({
-      title: `${title} — BoletoCoqueto`,
+      title: `${data.name} — BoletoCoqueto`,
       description,
-      image: imageUrl,
+      image: data.flyer_url || undefined,
       type: 'event',
+      canonicalUrl,
+      keywords: [data.name, artistName, venueName, data.event_types?.name || 'boletos']
+        .filter(Boolean)
+        .join(', '),
     });
 
-    // 2. Structured Data Schema.org (MusicEvent JSON-LD)
-    const offers = tiers.map((t) => ({
+    const offers = (data.ticket_types || []).map((t) => ({
       '@type': 'Offer',
       name: t.name,
-      price: t.price,
-      priceCurrency: 'USD',
-      availability: t.isSoldOut ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
-      url: typeof window !== 'undefined' ? window.location.href : `https://boletocoqueto.com/events/${eventId}`,
-      validFrom: new Date().toISOString(),
+      price: Number(t.price),
+      priceCurrency: 'MXN',
+      availability: t.available <= 0 ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+      url: canonicalUrl,
     }));
 
     const locationSchema: Record<string, unknown> = {
@@ -557,86 +562,163 @@ export class EventDetailComponent implements OnInit {
       name: venueName,
       address: {
         '@type': 'PostalAddress',
-        streetAddress: venueAddress,
-        addressLocality: 'Ciudad de México',
+        streetAddress: address,
         addressCountry: 'MX',
       },
     };
 
-    if (lat && lng) {
+    if (data.venues?.latitude && data.venues?.longitude) {
       locationSchema['geo'] = {
         '@type': 'GeoCoordinates',
-        latitude: lat,
-        longitude: lng,
+        latitude: data.venues.latitude,
+        longitude: data.venues.longitude,
       };
     }
 
     const eventJsonLd: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': 'MusicEvent',
-      name: title,
+      name: data.name,
       description,
-      startDate: eventDate,
+      startDate: data.event_date,
       eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-      url: typeof window !== 'undefined' ? window.location.href : `https://boletocoqueto.com/events/${eventId}`,
-      image: [imageUrl],
+      url: canonicalUrl,
+      ...(data.flyer_url ? { image: [data.flyer_url] } : {}),
       location: locationSchema,
       organizer: {
         '@type': 'Organization',
-        name: artistName || 'BoletoCoqueto',
+        name: artistName,
         url: 'https://boletocoqueto.com',
       },
       performer: {
         '@type': 'PerformingGroup',
         name: artistName,
-        image: artistPhotoUrl,
+        ...(data.artists?.photo_url ? { image: data.artists.photo_url } : {}),
       },
       offers,
     };
 
     this.seoService.setJsonLd(eventJsonLd);
 
-    // 3. Meta Pixel tracking (ViewContent event)
-    const minPrice = tiers.length > 0 ? Math.min(...tiers.map((t) => t.price)) : 0;
+    if (data.artists?.meta_pixel_id) {
+      this.metaPixel.load(data.artists.meta_pixel_id);
+    }
+
+    const minPrice =
+      data.ticket_types && data.ticket_types.length > 0
+        ? Math.min(...data.ticket_types.map((t) => Number(t.price)))
+        : 0;
     this.metaPixel.track('ViewContent', {
-      content_name: title,
-      content_ids: [eventId],
+      content_name: data.name,
+      content_ids: [data.id],
       content_type: 'product',
       value: minPrice,
-      currency: 'USD',
+      currency: 'MXN',
     });
   }
 
-  incrementTier(tier: DisplayTicketTier): void {
-    if (tier.quantity < 10 && tier.quantity < tier.available) {
-      tier.quantity++;
-      this.reserveError.set(null);
+  formatDateTime(isoDate: string | null | undefined): string {
+    if (!isoDate) return 'Fecha por confirmar';
+    const d = new Date(isoDate);
+    if (isNaN(d.getTime())) return isoDate;
+    return (
+      d.toLocaleDateString('es-MX', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }) + ' hrs'
+    );
+  }
+
+  formatTimeOnly(isoDate: string): string {
+    const d = new Date(isoDate);
+    if (isNaN(d.getTime())) return isoDate;
+    return (
+      d.toLocaleTimeString('es-MX', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }) + ' hrs'
+    );
+  }
+
+  formatLineupRole(role: LineupRole): string {
+    switch (role) {
+      case 'headliner':
+        return 'Headliner';
+      case 'co-headliner':
+        return 'Co-Headliner';
+      case 'opener':
+        return 'Telonero';
+      case 'support':
+      default:
+        return 'Invitado';
     }
   }
 
-  decrementTier(tier: DisplayTicketTier): void {
-    if (tier.quantity > 0) {
-      tier.quantity--;
-      this.reserveError.set(null);
+  getLineupRoleBadgeClass(role: LineupRole): string {
+    switch (role) {
+      case 'headliner':
+        return 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary';
+      case 'co-headliner':
+        return 'bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container';
+      case 'opener':
+        return 'bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant';
+      case 'support':
+      default:
+        return 'bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container';
     }
   }
 
-  formatCurrency(amount: number): string {
-    return `$${amount.toFixed(2)} USD`;
+  formatLineupTimeRange(slot: EventLineupItem): string {
+    const start = slot.starts_at ? slot.starts_at.substring(0, 5) : '';
+    const end = slot.ends_at ? slot.ends_at.substring(0, 5) : '';
+    if (start && end) return `${start} - ${end} hrs`;
+    if (start) return `${start} hrs`;
+    if (end) return `Hasta ${end} hrs`;
+    return '';
+  }
+
+  async shareNative(): Promise<void> {
+    const ev = this.event();
+    if (!ev || typeof navigator === 'undefined' || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: ev.name,
+        text: `¡Mira este evento en BoletoCoqueto! ${ev.name}`,
+        url: window.location.href,
+      });
+    } catch {
+      // User cancelled share dialog
+    }
   }
 
   shareWhatsApp(): void {
-    if (typeof window === 'undefined') return;
-    const text = `¡Mira este show en BoletoCoqueto! ${this.eventName}: ${window.location.href}`;
+    const ev = this.event();
+    if (!ev || typeof window === 'undefined') return;
+    const text = `¡Mira este show en BoletoCoqueto! ${ev.name}: ${window.location.href}`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   }
 
   shareTwitter(): void {
+    const ev = this.event();
+    if (!ev || typeof window === 'undefined') return;
+    const text = `¡No te pierdas ${ev.name} en BoletoCoqueto!`;
+    window.open(
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`,
+      '_blank'
+    );
+  }
+
+  shareFacebook(): void {
     if (typeof window === 'undefined') return;
-    const text = `¡No te pierdas ${this.eventName} en BoletoCoqueto!`;
-    const url = window.location.href;
-    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank');
+    window.open(
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`,
+      '_blank'
+    );
   }
 
   async copyLink(): Promise<void> {
@@ -649,9 +731,9 @@ export class EventDetailComponent implements OnInit {
     }
   }
 
-  async onReserve(): Promise<void> {
-    const selected = this.ticketTiers.filter((t) => t.quantity > 0 && !t.isSoldOut);
-    if (selected.length === 0) return;
+  async onReserve(selected: CartTicketItem[]): Promise<void> {
+    const ev = this.event();
+    if (!ev || selected.length === 0) return;
 
     this.isReserving.set(true);
     this.reserveError.set(null);
@@ -659,54 +741,51 @@ export class EventDetailComponent implements OnInit {
     try {
       const sessionId = this.eventDetailService.getOrCreateSessionId();
       const cartItems = [];
+      let earliestLockedUntil: string | null = null;
 
-      // If loaded from real Supabase event, lock real tickets
-      if (this.event) {
-        for (const item of selected) {
-          const result = await this.eventDetailService.reserveTickets(
-            item.id,
-            item.quantity,
-            sessionId,
+      for (const item of selected) {
+        const result = await this.eventDetailService.reserveTickets(
+          item.ticketType.id,
+          item.quantity,
+          sessionId
+        );
+
+        if (!result.success) {
+          const availMsg =
+            result.available !== undefined ? ` (disponibles: ${result.available})` : '';
+          this.reserveError.set(
+            `No hay suficiente stock para "${item.ticketType.name}"${availMsg}. Por favor ajusta la cantidad.`
           );
+          this.isReserving.set(false);
+          return;
+        }
 
-          if (!result.success) {
-            const avail = (result as unknown as { available?: number }).available;
-            const availMsg = avail !== undefined ? ` (disponibles: ${avail})` : '';
-            this.reserveError.set(
-              `No hay suficiente stock para "${item.name}"${availMsg}. Por favor ajusta la cantidad.`
-            );
-            this.isReserving.set(false);
-            return;
+        if (result.locked_until) {
+          if (
+            !earliestLockedUntil ||
+            new Date(result.locked_until).getTime() < new Date(earliestLockedUntil).getTime()
+          ) {
+            earliestLockedUntil = result.locked_until;
           }
+        }
 
-          cartItems.push({
-            ticketTypeId: item.id,
-            lockId: (result as unknown as { lock_id?: string }).lock_id ?? '',
-            name: item.name,
-            sku: item.sku || 'SKU',
-            price: item.price,
-            quantity: item.quantity,
-          });
-        }
-      } else {
-        // Fallback prototype demo reservation
-        for (const item of selected) {
-          cartItems.push({
-            ticketTypeId: item.id,
-            lockId: 'lock-' + Math.random().toString(36).substring(2, 9),
-            name: item.name,
-            sku: item.sku || 'BLNDR-SKU',
-            price: item.price,
-            quantity: item.quantity,
-          });
-        }
+        cartItems.push({
+          ticketTypeId: item.ticketType.id,
+          lockId: result.lock_id ?? '',
+          name: item.ticketType.name,
+          sku: item.ticketType.sku || 'SKU',
+          price: Number(item.ticketType.price),
+          quantity: item.quantity,
+        });
       }
 
       const cartData = {
-        eventId: this.event ? this.event.id : 'los-blenders',
-        eventName: this.eventName,
-        eventDate: this.event ? this.event.event_date : '2026-12-12T20:00:00Z',
-        venueName: this.venueText,
+        eventId: ev.id,
+        eventName: ev.name,
+        eventDate: ev.event_date,
+        venueName: ev.venues?.name || 'Recinto por confirmar',
+        flyerUrl: ev.flyer_url ?? null,
+        lockedUntil: earliestLockedUntil,
         sessionId,
         items: cartItems,
         createdAt: Date.now(),
@@ -719,10 +798,10 @@ export class EventDetailComponent implements OnInit {
       const total = cartItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
       const numItems = cartItems.reduce((sum, i) => sum + i.quantity, 0);
       this.metaPixel.track('InitiateCheckout', {
-        content_name: this.eventName,
+        content_name: ev.name,
         num_items: numItems,
         value: total,
-        currency: 'USD',
+        currency: 'MXN',
       });
 
       this.toast.success(

@@ -126,6 +126,19 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'transfer/:token',
+    data: {
+      title: 'Aceptar Transferencia de Boleto',
+      description:
+        'Revisa los detalles del evento y acepta de forma segura tu boleto transferido en BoletoCoqueto.',
+      noindex: true,
+    },
+    loadComponent: () =>
+      import('./features/transfer-ticket/transfer-ticket.component').then(
+        (m) => m.TransferTicketComponent
+      ),
+  },
+  {
     path: 'my-tickets',
     canActivate: [authGuard],
     children: [

@@ -35,31 +35,31 @@ declare global { interface Window { L?: LeafletStatic; } }
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-dark flex items-center gap-2">
-          <i class="fa-solid fa-map-location-dot text-secondary"></i> Ubicación del Recinto
+    <div class="flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
+          <i class="fa-solid fa-map-location-dot text-light-primary dark:text-dark-primary" aria-hidden="true"></i> Ubicación del Recinto
         </h3>
         <a
           *ngIf="lat && lng"
           [href]="'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng"
           target="_blank"
           rel="noopener noreferrer"
-          class="text-xs font-bold text-primary hover:underline flex items-center gap-1"
+          class="font-label text-label-sm font-semibold text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1.5"
         >
-          Cómo llegar <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+          Cómo llegar <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
         </a>
       </div>
 
       <!-- Map -->
       <div
         #mapEl
-        class="w-full h-56 rounded-2xl overflow-hidden border border-dark/10 shadow-sm bg-surface"
+        class="w-full h-56 rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant shadow-sm bg-light-surface dark:bg-dark-surface-container-low"
       ></div>
 
       <!-- Venue name -->
-      <p *ngIf="venueName" class="text-xs text-dark/60 flex items-center gap-1.5">
-        <i class="fa-solid fa-location-dot text-accent"></i>
+      <p *ngIf="venueName" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center gap-1.5">
+        <i class="fa-solid fa-location-dot text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
         <span>{{ venueName }}</span>
       </p>
     </div>

@@ -22,147 +22,184 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, FormsModule, SpinnerComponent],
   template: `
-    <div class="space-y-6">
-      <div class="flex items-center justify-between pb-3 border-b border-outline-variant/30">
-        <h3 class="text-base sm:text-lg font-bold text-on-surface flex items-center gap-2">
-          <i class="fa-solid fa-ticket text-secondary"></i> Selecciona tus Boletos
-        </h3>
-        <span class="text-xs text-on-surface-variant font-medium">
-          Máx. 10 boletos
+    <div class="flex flex-col gap-gutter-lg">
+      <!-- Header -->
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+        <div>
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+            Elige tus Boletos
+          </h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Sin cargos ocultos · Máx. 10 boletos por orden
+          </p>
+        </div>
+        <span class="shrink-0 inline-flex items-center gap-1.5 bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-3 py-1 rounded-full font-label text-label-sm">
+          <i class="fa-solid fa-clock text-xs" aria-hidden="true"></i>
+          <span>15 min</span>
         </span>
       </div>
 
-      <!-- Tickets List -->
-      <div *ngIf="ticketTypes.length > 0" class="space-y-3.5">
-        <div
-          *ngFor="let t of ticketTypes"
-          class="p-4 rounded-2xl border transition-all duration-200 space-y-3"
-          [class.border-primary]="getQuantity(t.id) > 0"
-          [class.bg-primary\/5]="getQuantity(t.id) > 0"
-          [class.border-outline-variant\/30]="getQuantity(t.id) === 0"
-          [class.bg-surface]="getQuantity(t.id) === 0"
-          [class.opacity-75]="t.available <= 0"
-        >
-          <!-- Top: Name, SKU, Availability & Description -->
-          <div class="space-y-1">
-            <div class="flex items-start justify-between gap-2">
-              <h4 class="font-bold text-sm text-on-surface leading-snug">{{ t.name }}</h4>
-              <span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-surface-container text-on-surface-variant shrink-0">
-                {{ t.sku }}
+      <!-- Ticket Tiers -->
+      <div *ngIf="ticketTypes.length > 0" class="flex flex-col gap-gutter-md" id="ticket-tiers">
+        <ng-container *ngFor="let t of ticketTypes">
+          <!-- Available Tier Row -->
+          <div
+            *ngIf="t.available > 0"
+            data-tier-row
+            class="bg-light-surface dark:bg-dark-surface-container-low border rounded-lg p-4 flex items-center justify-between gap-3 transition-colors"
+            [ngClass]="getQuantity(t.id) > 0
+              ? 'border-light-primary dark:border-dark-primary ring-1 ring-light-primary/20 dark:ring-dark-primary/20'
+              : 'border-light-outline-variant dark:border-dark-outline-variant'"
+          >
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                  {{ t.name }}
+                </span>
+                <span *ngIf="t.sku" class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {{ t.sku }}
+                </span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {{ t.description || 'Entrada oficial con código QR' }}
+                <span> · {{ t.available }} disponibles</span>
+              </p>
+              <span class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">
+                {{ Number(t.price) === 0 ? 'Cortesía ($0.00 MXN)' : ('$' + (t.price | number:'1.2-2') + ' MXN') }}
               </span>
             </div>
 
-            <p *ngIf="t.description" class="text-xs text-on-surface-variant line-clamp-2">
-              {{ t.description }}
-            </p>
-
-            <div class="text-xs pt-0.5 flex items-center justify-between">
-              <span *ngIf="t.available > 0" class="text-secondary font-semibold text-[11px]">
-                ● {{ t.available }} disponibles
-              </span>
-              <span *ngIf="t.available <= 0" class="text-error font-bold uppercase tracking-wider text-[10px]">
-                Agotado
-              </span>
-
-              <!-- Direct waitlist trigger for sold out item -->
-              <button
-                *ngIf="t.available <= 0 && eventId"
-                type="button"
-                (click)="selectTierForWaitlist(t.id)"
-                class="text-[11px] font-bold text-secondary hover:text-secondary/80 underline flex items-center gap-1"
-              >
-                <i class="fa-solid fa-bell"></i> Avisarme si se libera
-              </button>
-            </div>
-          </div>
-
-          <!-- Bottom: Price & Stepper -->
-          <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-outline-variant/20">
-            <div>
-              <span class="text-[10px] uppercase font-bold text-on-surface-variant/70 block leading-none">Precio</span>
-              <span class="font-bold text-base text-primary font-mono mt-0.5 block">
-                \${{ t.price | number:'1.2-2' }} <span class="text-[10px] font-normal text-on-surface-variant/60">MXN</span>
-              </span>
-            </div>
-
-            <!-- Stepper -->
-            <div *ngIf="t.available > 0" class="flex items-center gap-1.5 bg-surface-container rounded-xl p-1 border border-outline-variant/30 shrink-0">
+            <div class="flex items-center gap-2 shrink-0">
               <button
                 type="button"
+                data-action="dec"
                 (click)="decrement(t)"
-                [disabled]="getQuantity(t.id) <= 0"
-                class="w-7 h-7 rounded-lg bg-surface text-on-surface font-bold flex items-center justify-center hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-not-allowed transition-colors shadow-sm text-sm select-none"
+                [disabled]="getQuantity(t.id) <= 0 || isReserving"
+                [attr.aria-label]="'Disminuir ' + t.name"
+                class="w-9 h-9 rounded-md border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                −
+                <i class="fa-solid fa-minus text-xs" aria-hidden="true"></i>
               </button>
-
-              <span class="w-7 text-center font-bold text-sm text-on-surface font-mono select-none">
+              <span data-qty class="w-7 text-center font-mono text-mono-md font-semibold tabular-nums text-light-on-surface dark:text-dark-on-surface">
                 {{ getQuantity(t.id) }}
               </span>
-
               <button
                 type="button"
+                data-action="inc"
                 (click)="increment(t)"
-                [disabled]="getQuantity(t.id) >= Math.min(10, t.available) || totalCount >= 10"
-                class="w-7 h-7 rounded-lg bg-primary text-on-primary font-bold flex items-center justify-center hover:bg-primary/90 disabled:opacity-30 disabled:cursor-not-allowed transition-colors shadow-sm text-sm select-none"
+                [disabled]="getQuantity(t.id) >= Math.min(10, t.available) || totalCount >= 10 || isReserving"
+                [attr.aria-label]="'Aumentar ' + t.name"
+                class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary flex items-center justify-center hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                +
+                <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
               </button>
             </div>
-
-            <div *ngIf="t.available <= 0" class="text-xs text-error/90 font-bold italic shrink-0">
-              Localidad Agotada
-            </div>
           </div>
-        </div>
+
+          <!-- Sold Out Tier Row -->
+          <div
+            *ngIf="t.available <= 0"
+            class="bg-light-surface-variant/60 dark:bg-dark-surface-variant/50 border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 flex items-center justify-between gap-3"
+          >
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {{ t.name }}
+                </span>
+                <span role="status" class="inline-flex items-center bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error px-2.5 py-0.5 rounded-full font-label text-xs font-bold">
+                  AGOTADO
+                </span>
+              </div>
+              <p *ngIf="t.description" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {{ t.description }}
+              </p>
+              <span class="font-mono text-mono-md font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                \${{ t.price | number:'1.2-2' }} MXN
+              </span>
+            </div>
+
+            <button
+              *ngIf="eventId"
+              type="button"
+              (click)="selectTierForWaitlist(t.id)"
+              class="shrink-0 inline-flex items-center gap-1.5 text-xs font-label font-bold text-light-primary dark:text-dark-primary hover:underline"
+            >
+              <i class="fa-solid fa-bell" aria-hidden="true"></i>
+              <span>Avisarme</span>
+            </button>
+          </div>
+        </ng-container>
       </div>
 
       <!-- Empty State -->
-      <div *ngIf="ticketTypes.length === 0" class="p-8 text-center text-on-surface-variant/60 border border-dashed border-outline-variant/40 rounded-2xl">
-        <i class="fa-solid fa-ticket text-3xl text-on-surface-variant/40 block mb-1"></i>
-        <span>Aún no hay localidades disponibles para la venta.</span>
+      <div
+        *ngIf="ticketTypes.length === 0"
+        class="p-8 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-col items-center gap-2"
+      >
+        <i class="fa-solid fa-ticket text-3xl opacity-50" aria-hidden="true"></i>
+        <span class="font-body text-body-sm">Aún no hay localidades disponibles para la venta.</span>
       </div>
 
-      <!-- Floating or Bottom Summary Box -->
-      <div *ngIf="totalCount > 0" class="p-5 sm:p-6 rounded-2xl bg-inverse-surface text-inverse-on-surface space-y-4 shadow-xl border border-outline-variant/20">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-xs text-inverse-on-surface/70 uppercase font-bold tracking-wider block">Resumen</span>
-            <span class="text-sm font-semibold text-inverse-on-surface">
-              {{ totalCount }} {{ totalCount === 1 ? 'boleto seleccionado' : 'boletos seleccionados' }}
-            </span>
-          </div>
-
-          <div class="text-right">
-            <span class="text-xs text-inverse-on-surface/70 block">Total a pagar:</span>
-            <span class="text-xl sm:text-2xl font-bold text-secondary font-mono">
-              \${{ totalPrice | number:'1.2-2' }} MXN
-            </span>
-          </div>
+      <!-- Live Order Summary -->
+      <div
+        *ngIf="ticketTypes.length > 0 && !allSoldOut"
+        class="bg-light-surface dark:bg-dark-surface-container-low rounded-lg p-4 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2"
+      >
+        <div class="flex items-center justify-between text-body-sm font-body">
+          <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Boletos (<span id="summary-count" class="tabular-nums font-semibold">{{ totalCount }}</span>)
+          </span>
+          <span id="summary-subtotal" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+            \${{ totalPrice | number:'1.2-2' }} MXN
+          </span>
         </div>
-
-        <button
-          type="button"
-          class="w-full py-3 px-4 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary font-bold text-xs sm:text-sm transition-all shadow-md shadow-secondary/20"
-          (click)="onProceed()"
-        >
-          <span>Continuar con {{ totalCount }} {{ totalCount === 1 ? 'Boleto' : 'Boletos' }} <i class="fa-solid fa-arrow-right ml-1"></i></span>
-        </button>
+        <div class="flex items-center justify-between text-body-sm font-body">
+          <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargo por servicio</span>
+          <span class="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">$0.00 MXN</span>
+        </div>
+        <div class="pt-2 mt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between">
+          <span class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Total</span>
+          <span id="summary-total" class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">
+            \${{ totalPrice | number:'1.2-2' }} MXN
+          </span>
+        </div>
       </div>
 
-      <!-- Waitlist Box (Visible if event has sold-out tiers or all sold out) -->
+      <!-- Primary Reservation CTA -->
+      <button
+        *ngIf="ticketTypes.length > 0 && !allSoldOut"
+        id="reserve-btn"
+        type="button"
+        (click)="onProceed()"
+        [disabled]="totalCount === 0 || isReserving"
+        class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <i *ngIf="!isReserving" class="fa-solid fa-lock text-sm" aria-hidden="true"></i>
+        <tf-spinner *ngIf="isReserving" size="sm" color="primary"></tf-spinner>
+        <span>
+          {{ isReserving
+            ? 'Bloqueando boletos...'
+            : totalCount > 0
+              ? 'Reservar ' + totalCount + (totalCount === 1 ? ' Boleto' : ' Boletos')
+              : 'Selecciona tus boletos' }}
+        </span>
+      </button>
+
+      <!-- Waitlist Box (Visible if event has sold-out tiers) -->
       <div
         *ngIf="hasSoldOutTiers && eventId"
-        class="p-5 sm:p-6 rounded-3xl bg-secondary-container/20 border border-secondary/20 space-y-4 shadow-sm"
+        id="waitlist-box"
+        class="p-5 rounded-xl bg-light-secondary-container/40 dark:bg-dark-secondary-container/30 border border-light-secondary/40 dark:border-dark-secondary/40 flex flex-col gap-3.5"
       >
         <div class="space-y-1">
-          <span class="text-[10px] font-bold uppercase tracking-widest text-primary bg-primary-container px-2.5 py-0.5 rounded-full inline-block">
+          <span class="text-[10px] font-label font-bold uppercase tracking-widest text-light-on-primary-container dark:text-dark-on-primary-container bg-light-primary-container dark:bg-dark-primary-container px-2.5 py-0.5 rounded-full inline-block">
             Lista de Espera Oficial
           </span>
-          <h4 class="text-base font-bold text-on-surface flex items-center gap-1.5">
-            <i class="fa-solid fa-bell text-secondary"></i> ¿No alcanzaste boletos?
-          </h4>
-          <p class="text-xs text-on-surface-variant leading-relaxed">
+          <h3 class="font-title text-body-md font-bold text-light-on-surface dark:text-dark-on-surface flex items-center gap-1.5">
+            <i class="fa-solid fa-bell text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+            <span>¿No alcanzaste boletos?</span>
+          </h3>
+          <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
             Regístrate y recibe una alerta prioritaria en tu correo si se liberan reservaciones no pagadas o cancelaciones.
           </p>
         </div>
@@ -170,64 +207,62 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
         <!-- Success notification -->
         <div
           *ngIf="waitlistSuccessMessage()"
-          class="p-3.5 rounded-2xl bg-secondary-container border border-secondary/40 text-on-secondary-container text-xs font-semibold flex items-center gap-2"
+          class="p-3.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-xs font-semibold flex items-center gap-2"
         >
-          <i class="fa-solid fa-circle-check text-secondary"></i>
+          <i class="fa-solid fa-circle-check shrink-0" aria-hidden="true"></i>
           <span>{{ waitlistSuccessMessage() }}</span>
         </div>
 
-        <!-- Waitlist Form (Hidden if already successfully submitted) -->
-        <div *ngIf="!waitlistSuccessMessage()" class="space-y-3 text-xs">
-          <!-- Tier selection dropdown -->
-          <div class="space-y-1">
-            <label class="font-bold text-on-surface">Zona de interés:</label>
+        <!-- Waitlist Form -->
+        <div *ngIf="!waitlistSuccessMessage()" class="flex flex-col gap-3 text-xs">
+          <label class="flex flex-col gap-1">
+            <span class="font-label font-bold text-light-on-surface dark:text-dark-on-surface">Zona de interés</span>
             <select
               [(ngModel)]="selectedWaitlistTier"
-              class="w-full px-3 py-2 rounded-xl border border-outline/40 bg-surface text-on-surface font-medium focus:ring-2 focus:ring-primary/40 focus:border-primary focus:outline-none"
+              class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-body focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary focus:outline-none"
             >
               <option value="">Cualquier localidad disponible</option>
               <option *ngFor="let t of ticketTypes" [value]="t.id">
-                {{ t.name }} (\${{ t.price | number:'1.2-2' }}) {{ t.available <= 0 ? '— Agotado' : '' }}
+                {{ t.name }} (\${{ t.price | number:'1.2-2' }} MXN) {{ t.available <= 0 ? '— Agotado' : '' }}
               </option>
             </select>
-          </div>
+          </label>
 
-          <!-- Email input -->
-          <div class="space-y-1">
-            <label class="font-bold text-on-surface">Correo Electrónico:</label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label font-bold text-light-on-surface dark:text-dark-on-surface">Correo electrónico *</span>
             <input
               type="email"
               [(ngModel)]="waitlistEmail"
               placeholder="tu@correo.com"
-              class="w-full px-3 py-2 rounded-xl border border-outline/40 bg-surface text-on-surface font-medium focus:ring-2 focus:ring-primary/40 focus:border-primary focus:outline-none"
+              class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-body focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary focus:outline-none"
             />
-          </div>
+          </label>
 
-          <!-- Phone input (optional) -->
-          <div class="space-y-1">
-            <label class="font-bold text-on-surface-variant">Teléfono / WhatsApp (opcional):</label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label font-bold text-light-on-surface-variant dark:text-dark-on-surface-variant">Teléfono / WhatsApp (opcional)</span>
             <input
               type="tel"
               [(ngModel)]="waitlistPhone"
               placeholder="+52 55 1234 5678"
-              class="w-full px-3 py-2 rounded-xl border border-outline/40 bg-surface text-on-surface font-medium focus:ring-2 focus:ring-primary/40 focus:border-primary focus:outline-none"
+              class="w-full px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-body focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary focus:outline-none"
             />
-          </div>
+          </label>
 
-          <!-- Error message -->
-          <p *ngIf="waitlistError()" class="text-error font-bold text-xs">
+          <p *ngIf="waitlistError()" class="text-light-error dark:text-dark-error font-bold text-xs">
             {{ waitlistError() }}
           </p>
 
-          <!-- Submit button -->
           <button
             type="button"
             (click)="submitWaitlist()"
             [disabled]="isSubmittingWaitlist()"
-            class="w-full py-2.5 px-4 rounded-xl bg-primary text-on-primary hover:bg-primary/90 font-bold text-xs transition-all shadow-sm flex items-center justify-center gap-2"
+            class="w-full py-2.5 px-4 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 font-label font-bold text-xs transition-opacity shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <tf-spinner *ngIf="isSubmittingWaitlist()" size="sm" color="surface"></tf-spinner>
-            <span><i class="fa-solid fa-bell mr-1" *ngIf="!isSubmittingWaitlist()"></i>{{ isSubmittingWaitlist() ? 'Registrando...' : 'Avisarme al Liberarse Boletos' }}</span>
+            <span>
+              <i class="fa-solid fa-bell mr-1" *ngIf="!isSubmittingWaitlist()" aria-hidden="true"></i>
+              {{ isSubmittingWaitlist() ? 'Registrando...' : 'Avisarme al Liberarse Boletos' }}
+            </span>
           </button>
         </div>
       </div>
@@ -237,16 +272,17 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
 export class TicketSelectorComponent implements OnInit, OnChanges {
   @Input() eventId?: string;
   @Input() ticketTypes: TicketTypeWithAvailability[] = [];
+  @Input() isReserving = false;
   @Output() checkoutRequested = new EventEmitter<CartTicketItem[]>();
 
   private readonly waitlistService = inject(WaitlistService);
   private readonly auth = inject(AuthService);
 
   protected readonly Math = Math;
+  protected readonly Number = Number;
 
   quantities: Record<string, number> = {};
 
-  // Waitlist form state
   selectedWaitlistTier = '';
   waitlistEmail = '';
   waitlistPhone = '';
@@ -334,13 +370,16 @@ export class TicketSelectorComponent implements OnInit, OnChanges {
   selectTierForWaitlist(ticketTypeId: string): void {
     this.selectedWaitlistTier = ticketTypeId;
     this.initEmail();
+    if (typeof document !== 'undefined') {
+      document.getElementById('waitlist-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }
 
   async submitWaitlist(): Promise<void> {
     if (!this.eventId) return;
 
     const email = this.waitlistEmail.trim();
-    if (!email || !email.includes('@')) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       this.waitlistError.set('Por favor ingresa un correo electrónico válido.');
       return;
     }
@@ -363,11 +402,11 @@ export class TicketSelectorComponent implements OnInit, OnChanges {
       } else {
         this.waitlistError.set(res.error || 'No fue posible registrarte en la lista de espera.');
       }
-    } catch (err: any) {
-      this.waitlistError.set(err.message || 'Error inesperado al unirse a la lista.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error inesperado al unirse a la lista.';
+      this.waitlistError.set(msg);
     } finally {
       this.isSubmittingWaitlist.set(false);
     }
   }
 }
-

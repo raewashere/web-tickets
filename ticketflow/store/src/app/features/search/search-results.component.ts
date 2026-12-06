@@ -27,57 +27,55 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
     EmptyStateComponent,
   ],
   template: `
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-gutter-lg">
       <!-- Search Header & Search Input -->
-      <div class="space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-outline-variant/30">
-          <div>
-            <h1 class="text-2xl sm:text-4xl font-bold text-on-surface tracking-tight">
-              Explorar Cartelera
-            </h1>
-            <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
-              Encuentra los mejores conciertos, festivales y shows en vivo.
-            </p>
-          </div>
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md pb-5 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+        <div>
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+            Explorar Cartelera
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+            Encuentra los mejores conciertos, festivales y shows en vivo.
+          </p>
+        </div>
 
-          <!-- Quick search bar -->
-          <div class="w-full md:max-w-md relative">
-            <input
-              type="text"
-              [(ngModel)]="searchQuery"
-              (keyup.enter)="onSearchSubmit()"
-              placeholder="Buscar por artista, evento o recinto..."
-              class="w-full pl-10 pr-24 py-2.5 rounded-xl border border-outline-variant/40 bg-surface text-on-surface placeholder:text-on-surface-variant/50 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary shadow-sm transition-all"
-            />
-            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-secondary text-sm">
-              <i class="fa-solid fa-magnifying-glass"></i>
-            </span>
-            <button
-              type="button"
-              (click)="onSearchSubmit()"
-              class="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 rounded-lg bg-primary hover:bg-primary/90 text-on-primary font-bold text-xs transition-colors shadow-sm"
-            >
-              Buscar
-            </button>
-          </div>
+        <!-- Quick search bar -->
+        <div class="w-full md:max-w-md relative">
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            (keyup.enter)="onSearchSubmit()"
+            placeholder="Buscar por artista, evento o recinto..."
+            class="w-full pl-10 pr-24 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm transition-colors duration-state-change"
+          />
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-light-outline dark:text-dark-outline text-sm">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          </span>
+          <button
+            type="button"
+            (click)="onSearchSubmit()"
+            class="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
+          >
+            Buscar
+          </button>
         </div>
       </div>
 
       <!-- Mobile Filter Trigger Button -->
-      <div class="lg:hidden flex items-center justify-between p-3 rounded-2xl bg-surface border border-outline-variant/30 shadow-sm">
+      <div class="lg:hidden flex items-center justify-between p-3 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
         <button
           type="button"
           (click)="isMobileFilterOpen.set(true)"
-          class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface font-bold text-xs shadow-md"
+          class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
         >
-          <i class="fa-solid fa-sliders text-secondary"></i>
+          <i class="fa-solid fa-sliders text-light-tertiary dark:text-dark-tertiary" aria-hidden="true"></i>
           <span>Filtros y Ordenación</span>
-          <span *ngIf="currentParams.eventTypeId || currentParams.dateFrom" class="w-2 h-2 rounded-full bg-secondary"></span>
+          <span *ngIf="currentParams.eventTypeId || currentParams.dateFrom" class="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary"></span>
         </button>
       </div>
 
       <!-- Main Layout: Sidebar Filters + Results Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-gutter-xl items-start">
         <!-- Sidebar Filter Panel (Desktop & Mobile toggle) -->
         <div class="lg:col-span-1 hidden lg:block">
           <store-filter-panel
@@ -88,20 +86,20 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
         </div>
 
         <!-- Results Column -->
-        <div class="lg:col-span-3 space-y-6">
+        <div class="lg:col-span-3 flex flex-col gap-gutter-lg">
           <!-- Results Counter Bar -->
-          <div class="flex items-center justify-between text-xs text-on-surface-variant/60 pb-3 border-b border-outline-variant/30">
+          <div class="flex flex-wrap items-center justify-between gap-2 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant pb-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
             <span>
-              Mostrando <strong class="text-on-surface">{{ results()?.events?.length || 0 }}</strong> de <strong class="text-on-surface">{{ results()?.total || 0 }}</strong> espectáculos
+              Mostrando <strong class="font-mono text-mono-md tabular-nums font-semibold text-light-on-surface dark:text-dark-on-surface">{{ results()?.events?.length || 0 }}</strong> de <strong class="font-mono text-mono-md tabular-nums font-semibold text-light-on-surface dark:text-dark-on-surface">{{ results()?.total || 0 }}</strong> espectáculos
             </span>
 
-            <span *ngIf="currentParams.query" class="font-bold text-primary">
+            <span *ngIf="currentParams.query" class="font-label text-label-lg text-light-primary dark:text-dark-primary">
               Resultados para: "{{ currentParams.query }}"
             </span>
           </div>
 
           <!-- Loading State -->
-          <div *ngIf="isLoading()" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+          <div *ngIf="isLoading()" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-gutter-lg">
             <tf-skeleton variant="event-card"></tf-skeleton>
             <tf-skeleton variant="event-card"></tf-skeleton>
             <tf-skeleton variant="event-card"></tf-skeleton>
@@ -113,7 +111,7 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
           <!-- Error Alert -->
           <div
             *ngIf="errorMessage()"
-            class="p-4 rounded-2xl bg-error-container border border-error/30 text-on-error-container text-xs"
+            class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container border border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm"
           >
             {{ errorMessage() }}
           </div>
@@ -121,7 +119,7 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
           <!-- Events Grid -->
           <div
             *ngIf="!isLoading() && results() && results()!.events.length > 0"
-            class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6"
+            class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-gutter-lg"
           >
             <store-event-card
               *ngFor="let ev of results()!.events"
@@ -143,28 +141,28 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
           <!-- Pagination -->
           <div
             *ngIf="!isLoading() && results() && results()!.totalPages > 1"
-            class="pt-6 border-t border-outline-variant/30 flex items-center justify-between"
+            class="pt-6 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between"
           >
             <button
               type="button"
-              class="px-4 py-2 rounded-xl bg-surface border border-outline-variant/40 hover:bg-surface-variant text-on-surface font-bold text-xs disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition-colors flex items-center gap-1.5"
+              class="px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary bg-transparent hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 font-label text-label-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
               [disabled]="results()!.page <= 1"
               (click)="changePage(results()!.page - 1)"
             >
-              <i class="fa-solid fa-arrow-left"></i> Anterior
+              <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Anterior
             </button>
 
-            <span class="text-xs font-bold text-on-surface-variant">
+            <span class="font-mono text-mono-md tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Página {{ results()!.page }} de {{ results()!.totalPages }}
             </span>
 
             <button
               type="button"
-              class="px-4 py-2 rounded-xl bg-surface border border-outline-variant/40 hover:bg-surface-variant text-on-surface font-bold text-xs disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition-colors flex items-center gap-1.5"
+              class="px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary bg-transparent hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 font-label text-label-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
               [disabled]="results()!.page >= results()!.totalPages"
               (click)="changePage(results()!.page + 1)"
             >
-              Siguiente <i class="fa-solid fa-arrow-right"></i>
+              Siguiente <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -173,60 +171,61 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
       <!-- Artist Profile Modal -->
       <div
         *ngIf="selectedArtist()"
-        class="fixed inset-0 z-50 bg-inverse-surface/75 backdrop-blur-sm flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
         (click)="closeArtistModal()"
       >
         <div
-          class="bg-surface rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 sm:p-8 space-y-6 relative border border-outline-variant/30 text-on-surface"
+          class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 sm:p-8 flex flex-col gap-gutter-lg relative border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface"
           (click)="$event.stopPropagation()"
         >
           <button
             type="button"
             (click)="closeArtistModal()"
-            class="absolute top-4 right-4 w-8 h-8 rounded-full bg-surface-variant hover:bg-surface-variant/80 text-on-surface flex items-center justify-center text-sm font-bold transition"
+            aria-label="Cerrar perfil de artista"
+            class="absolute top-4 right-4 w-8 h-8 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant hover:opacity-80 text-light-on-surface dark:text-dark-on-surface flex items-center justify-center text-sm transition-opacity"
           >
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
 
           <!-- Header -->
           <div class="flex items-center gap-4">
-            <div class="w-20 h-20 rounded-2xl bg-inverse-surface border-2 border-outline-variant/30 shadow overflow-hidden shrink-0">
+            <div class="w-20 h-20 rounded-lg bg-light-primary-container dark:bg-dark-primary-container border-2 border-light-secondary dark:border-dark-secondary shadow-sm overflow-hidden shrink-0">
               <img
                 *ngIf="selectedArtist()?.photo_url"
                 [src]="selectedArtist()!.photo_url"
                 [alt]="'Fotografía de perfil del artista ' + selectedArtist()?.name"
                 class="w-full h-full object-cover"
               />
-              <div *ngIf="!selectedArtist()?.photo_url" class="w-full h-full flex items-center justify-center text-secondary font-bold text-3xl">
+              <div *ngIf="!selectedArtist()?.photo_url" class="w-full h-full flex items-center justify-center text-light-primary dark:text-dark-primary font-headline text-headline-lg">
                 {{ (selectedArtist()?.name || 'A').charAt(0) }}
               </div>
             </div>
 
             <div>
-              <span class="text-[10px] font-bold text-secondary uppercase tracking-wider block">Perfil del Artista</span>
-              <h2 class="text-2xl font-bold text-on-surface">
+              <span class="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary block">Perfil del Artista</span>
+              <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                 {{ selectedArtist()?.name }}
               </h2>
             </div>
           </div>
 
           <!-- Bio -->
-          <div class="space-y-2 border-t border-outline-variant/30 pt-4">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Biografía / Trayectoria</h3>
-            <p class="text-sm text-on-surface/80 whitespace-pre-line leading-relaxed">
+          <div class="space-y-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 pt-4">
+            <h3 class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Biografía / Trayectoria</h3>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-pre-line">
               {{ selectedArtist()?.description || 'No hay descripción disponible para este artista.' }}
             </p>
           </div>
 
           <!-- Gallery Photos -->
-          <div *ngIf="selectedArtist()?.gallery_urls && selectedArtist()!.gallery_urls!.length > 0" class="space-y-3 border-t border-outline-variant/30 pt-4">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
-              <i class="fa-solid fa-camera text-on-surface-variant/50"></i> Galería de Fotos
+          <div *ngIf="selectedArtist()?.gallery_urls && selectedArtist()!.gallery_urls!.length > 0" class="space-y-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 pt-4">
+            <h3 class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center gap-1.5">
+              <i class="fa-solid fa-camera text-light-primary dark:text-dark-primary" aria-hidden="true"></i> Galería de Fotos
             </h3>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-gutter-sm">
               <div
                 *ngFor="let photo of selectedArtist()!.gallery_urls; let idx = index"
-                class="relative rounded-2xl overflow-hidden aspect-square border border-outline-variant/30 bg-surface-container group cursor-pointer hover:shadow-md transition"
+                class="relative rounded-lg overflow-hidden aspect-square border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low group cursor-pointer hover:shadow-md transition"
                 (click)="selectedGalleryPhoto.set(photo)"
               >
                 <img
@@ -246,18 +245,19 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
         class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
         (click)="selectedGalleryPhoto.set(null)"
       >
-        <div class="relative max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl" (click)="$event.stopPropagation()">
+        <div class="relative max-w-4xl max-h-[90vh] overflow-hidden rounded-lg" (click)="$event.stopPropagation()">
           <img
             [src]="selectedGalleryPhoto()"
             [alt]="'Vista ampliada de la fotografía de galería de ' + (selectedArtist()?.name || 'artista')"
-            class="max-w-full max-h-[85vh] object-contain rounded-xl"
+            class="max-w-full max-h-[85vh] object-contain rounded-lg"
           />
           <button
             type="button"
             (click)="selectedGalleryPhoto.set(null)"
+            aria-label="Cerrar imagen"
             class="absolute top-4 right-4 w-9 h-9 bg-black/70 hover:bg-black text-white rounded-full flex items-center justify-center text-sm transition"
           >
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -265,20 +265,21 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
       <!-- Mobile Filter Drawer Backdrop & Modal -->
       <div
         *ngIf="isMobileFilterOpen()"
-        class="fixed inset-0 z-[9999] bg-inverse-surface/75 backdrop-blur-sm lg:hidden flex justify-end transition-opacity"
+        class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm lg:hidden flex justify-end transition-opacity"
       >
-        <div class="w-full max-w-xs sm:max-w-sm bg-surface text-on-surface h-full overflow-y-auto p-6 space-y-6 shadow-2xl flex flex-col justify-between border-l border-outline-variant/30">
+        <div class="w-full max-w-xs sm:max-w-sm bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface h-full overflow-y-auto p-6 space-y-6 shadow-2xl flex flex-col justify-between border-l border-light-outline-variant dark:border-dark-outline-variant">
           <div class="space-y-6">
-            <div class="flex items-center justify-between pb-4 border-b border-outline-variant/30">
-              <h3 class="font-bold text-lg text-on-surface flex items-center gap-2">
-                <i class="fa-solid fa-sliders text-primary"></i> Filtros
+            <div class="flex items-center justify-between pb-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
+                <i class="fa-solid fa-sliders text-light-primary dark:text-dark-primary" aria-hidden="true"></i> Filtros
               </h3>
               <button
                 type="button"
                 (click)="isMobileFilterOpen.set(false)"
-                class="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center text-sm"
+                aria-label="Cerrar filtros"
+                class="w-8 h-8 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center text-sm"
               >
-                <i class="fa-solid fa-xmark"></i>
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
               </button>
             </div>
 
@@ -289,11 +290,11 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
             ></store-filter-panel>
           </div>
 
-          <div class="pt-4 border-t border-outline-variant/30">
+          <div class="pt-4 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
             <button
               type="button"
               (click)="isMobileFilterOpen.set(false)"
-              class="w-full py-3.5 rounded-2xl bg-primary text-on-primary font-bold text-xs uppercase tracking-wider shadow-lg shadow-primary/20"
+              class="w-full py-3 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm"
             >
               Ver Espectáculos
             </button>

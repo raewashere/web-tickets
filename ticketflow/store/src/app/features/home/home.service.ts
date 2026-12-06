@@ -17,7 +17,7 @@ export class HomeService {
 
     const { data, error } = await this.supabase
       .from('events')
-      .select('*, artists(id, name, photo_url), venues(id, name, latitude, longitude, map_url, verified), venue_configurations(id, name, capacity), event_types(*), ticket_types(*)')
+      .select('*, artists(id, name, photo_url), venues(id, name, address, latitude, longitude, map_url, verified), venue_configurations(id, name, capacity), event_types(*), ticket_types(*)')
       .eq('status', 'published')
       .gte('event_date', nowIso)
       .order('event_date', { ascending: true })

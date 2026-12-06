@@ -10,7 +10,7 @@ import { ToastService } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, RouterModule],
   template: `
-    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-8 relative">
+    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-gutter-xl relative">
       <!-- Canvas Confetti Overlay -->
       <canvas
         #confettiCanvas
@@ -18,46 +18,46 @@ import { ToastService } from '@ticketflow/shared-ui';
       ></canvas>
 
       <!-- Success Header Card -->
-      <div class="rounded-3xl border border-outline-variant/30 bg-surface-container p-8 sm:p-12 shadow-xl text-center space-y-6 relative overflow-hidden">
-        <div class="absolute top-0 left-0 right-0 h-2.5 bg-gradient-to-r from-primary via-secondary to-tertiary animate-pulse"></div>
+      <div class="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container p-8 sm:p-10 shadow-sm text-center flex flex-col items-center gap-gutter-lg relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-light-primary via-light-secondary to-light-tertiary"></div>
 
-        <!-- Animated Check Badge with Glow -->
-        <div class="relative w-24 h-24 sm:w-28 sm:h-28 mx-auto flex items-center justify-center">
-          <div class="absolute inset-0 rounded-full bg-tertiary/20 animate-ping"></div>
-          <div class="relative w-full h-full rounded-3xl bg-tertiary text-on-tertiary flex items-center justify-center text-5xl sm:text-6xl shadow-lg shadow-tertiary/30 transform hover:scale-105 transition-transform duration-300">
-            <i class="fa-solid fa-circle-check"></i>
+        <!-- Animated Check Badge -->
+        <div class="relative w-24 h-24 mx-auto flex items-center justify-center">
+          <div class="absolute inset-0 rounded-full bg-light-tertiary/25 animate-ping"></div>
+          <div class="relative w-full h-full rounded-xl bg-light-tertiary text-light-on-tertiary flex items-center justify-center text-5xl shadow-sm transform hover:scale-105 transition-transform duration-300">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
           </div>
         </div>
 
         <div class="space-y-3">
-          <span class="text-xs font-bold uppercase tracking-widest text-on-tertiary-container bg-tertiary-container px-4 py-1.5 rounded-full inline-flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-sparkles"></i>
+          <span class="font-label text-label-sm uppercase tracking-wider text-light-on-tertiary-container bg-light-tertiary-container dark:text-dark-on-tertiary-container dark:bg-dark-tertiary-container px-4 py-1.5 rounded-full inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
             ¡Compra Confirmada Exitosamente!
           </span>
-          <h1 class="text-3xl sm:text-5xl font-bold text-on-surface tracking-tight">
+          <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
             ¡Gracias por tu compra!
           </h1>
-          <p class="text-sm sm:text-base text-on-surface-variant max-w-xl mx-auto leading-relaxed">
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-xl mx-auto">
             Tus entradas oficiales han sido emitidas con código QR antifraude y enviadas a tu correo electrónico.
           </p>
         </div>
 
         <!-- Order Summary Box -->
-        <div *ngIf="orderTotal > 0" class="max-w-md mx-auto p-4 rounded-2xl bg-surface border border-outline-variant/30 flex items-center justify-between text-left">
+        <div *ngIf="orderTotal > 0" class="w-full max-w-md mx-auto p-4 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between text-left">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Monto Total Pagado</span>
-            <div class="text-xl font-bold font-mono text-primary">\${{ orderTotal.toFixed(2) }} {{ orderCurrency }}</div>
+            <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant block">Monto Total Pagado</span>
+            <div class="font-mono text-mono-md text-lg font-bold tabular-nums text-light-primary dark:text-dark-primary">\${{ orderTotal.toFixed(2) }} {{ orderCurrency }}</div>
           </div>
           <div class="text-right">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center justify-end gap-1">
-              <i class="fa-solid fa-shield-check"></i> Pago Verificado
+            <span class="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary flex items-center justify-end gap-1 font-semibold">
+              <i class="fa-solid fa-shield-check" aria-hidden="true"></i> Pago Verificado
             </span>
-            <div class="text-xs text-on-surface-variant font-medium">PayPal Instantaneous</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PayPal Instantaneous</div>
           </div>
         </div>
 
         <!-- Quick actions buttons -->
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-gutter-sm pt-2 w-full sm:w-auto">
           <a
             *ngIf="guestOrderId && guestToken; else authTicketsBtn"
             [routerLink]="['/ticket', guestOrderId]"
@@ -66,9 +66,9 @@ import { ToastService } from '@ticketflow/shared-ui';
           >
             <button
               type="button"
-              class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-primary hover:bg-primary/90 text-on-primary font-bold text-sm shadow-xl shadow-primary/20 hover:shadow-2xl transition-all flex items-center justify-center gap-2.5 transform hover:-translate-y-0.5"
+              class="w-full sm:w-auto px-6 py-3 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm flex items-center justify-center gap-2"
             >
-              <i class="fa-solid fa-qrcode text-tertiary text-lg"></i>
+              <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
               <span>Ver Mi Pase Digital y Código QR</span>
             </button>
           </a>
@@ -76,9 +76,9 @@ import { ToastService } from '@ticketflow/shared-ui';
             <a *ngIf="auth.isAuthenticated()" routerLink="/my-tickets" class="w-full sm:w-auto">
               <button
                 type="button"
-                class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-primary hover:bg-primary/90 text-on-primary font-bold text-sm shadow-xl shadow-primary/20 hover:shadow-2xl transition-all flex items-center justify-center gap-2.5 transform hover:-translate-y-0.5"
+                class="w-full sm:w-auto px-6 py-3 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm flex items-center justify-center gap-2"
               >
-                <i class="fa-solid fa-qrcode text-tertiary text-lg"></i>
+                <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
                 <span>Ver Mis Boletos y Código QR</span>
               </button>
             </a>
@@ -87,9 +87,9 @@ import { ToastService } from '@ticketflow/shared-ui';
           <a routerLink="/search" class="w-full sm:w-auto">
             <button
               type="button"
-              class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-surface hover:bg-surface-variant text-on-surface border border-outline-variant/40 font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 transform hover:-translate-y-0.5"
+              class="w-full sm:w-auto px-6 py-3 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary bg-transparent hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 font-label text-label-lg transition-colors flex items-center justify-center gap-2"
             >
-              <i class="fa-solid fa-compass text-primary"></i>
+              <i class="fa-solid fa-compass" aria-hidden="true"></i>
               <span>Explorar Más Conciertos</span>
             </button>
           </a>
@@ -97,33 +97,33 @@ import { ToastService } from '@ticketflow/shared-ui';
       </div>
 
       <!-- Features Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="p-6 rounded-3xl border border-outline-variant/30 bg-surface-container space-y-3 shadow-sm hover:shadow-md transition-shadow">
-          <div class="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-xl shadow-inner">
-            <i class="fa-solid fa-mobile-screen-button"></i>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+        <div class="p-6 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-3 shadow-sm">
+          <div class="w-11 h-11 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center text-lg">
+            <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
           </div>
-          <h3 class="font-bold text-base text-on-surface">Acceso 100% Digital</h3>
-          <p class="text-xs text-on-surface-variant leading-relaxed">
+          <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Acceso 100% Digital</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Muestra el código QR desde tu celular en la entrada del evento. No requiere impresión en papel.
           </p>
         </div>
 
-        <div class="p-6 rounded-3xl border border-outline-variant/30 bg-surface-container space-y-3 shadow-sm hover:shadow-md transition-shadow">
-          <div class="w-12 h-12 rounded-2xl bg-secondary-container text-on-secondary-container flex items-center justify-center text-xl shadow-inner">
-            <i class="fa-solid fa-envelope-circle-check"></i>
+        <div class="p-6 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-3 shadow-sm">
+          <div class="w-11 h-11 rounded-lg bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center text-lg">
+            <i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
           </div>
-          <h3 class="font-bold text-base text-on-surface">Respaldo por Correo</h3>
-          <p class="text-xs text-on-surface-variant leading-relaxed">
+          <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Respaldo por Correo</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Hemos enviado tu boleto digital con código QR y enlace directo a tu correo electrónico.
           </p>
         </div>
 
-        <div class="p-6 rounded-3xl border border-outline-variant/30 bg-surface-container space-y-3 shadow-sm hover:shadow-md transition-shadow">
-          <div class="w-12 h-12 rounded-2xl bg-tertiary-container text-on-tertiary-container flex items-center justify-center text-xl shadow-inner">
-            <i class="fa-solid fa-shield-halved"></i>
+        <div class="p-6 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-3 shadow-sm">
+          <div class="w-11 h-11 rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container flex items-center justify-center text-lg">
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
           </div>
-          <h3 class="font-bold text-base text-on-surface">Protección Garantizada</h3>
-          <p class="text-xs text-on-surface-variant leading-relaxed">
+          <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Protección Garantizada</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Garantía antifraude con firma criptográfica de acceso y derecho a reembolso en caso de cancelación.
           </p>
         </div>

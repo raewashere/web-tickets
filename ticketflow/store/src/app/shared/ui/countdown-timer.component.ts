@@ -18,34 +18,25 @@ import { ToastService } from '@ticketflow/shared-ui';
   imports: [CommonModule],
   template: `
     <div
-      class="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl text-xs font-mono font-bold transition-all duration-300 border shadow-sm"
-      [class.bg-danger\/10]="isUrgent()"
-      [class.text-danger]="isUrgent()"
-      [class.border-danger\/30]="isUrgent()"
-      [class.shadow-\[0_0_15px_rgba\(192\,57\,43\,0\.25\)\]]="isUrgent()"
-      [class.animate-pulse]="isUrgent()"
-      [class.bg-secondary\/15]="!isUrgent()"
-      [class.text-on-surface]="!isUrgent()"
-      [class.border-secondary\/30]="!isUrgent()"
-      [class.shadow-\[0_0_10px_rgba\(188\,150\,230\,0\.15\)\]]="!isUrgent()"
+      class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg font-label text-label-sm transition-colors duration-state-change border"
+      [ngClass]="isUrgent()
+        ? 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border-light-error/40 dark:border-dark-error/40 animate-pulse'
+        : 'bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container border-light-outline-variant dark:border-dark-outline-variant'"
     >
-      <span class="relative flex h-2.5 w-2.5">
+      <span class="relative flex h-2.5 w-2.5 shrink-0">
         <span
           class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-          [class.bg-danger]="isUrgent()"
-          [class.bg-secondary]="!isUrgent()"
+          [ngClass]="isUrgent() ? 'bg-light-error dark:bg-dark-error' : 'bg-light-primary dark:bg-dark-primary'"
         ></span>
         <span
           class="relative inline-flex rounded-full h-2.5 w-2.5"
-          [class.bg-danger]="isUrgent()"
-          [class.bg-secondary]="!isUrgent()"
+          [ngClass]="isUrgent() ? 'bg-light-error dark:bg-dark-error' : 'bg-light-primary dark:bg-dark-primary'"
         ></span>
       </span>
-      <span class="font-sans font-semibold">Tus boletos están reservados por:</span>
+      <span class="font-label text-label-sm">Tus boletos están reservados por:</span>
       <span
-        class="font-bold text-sm tracking-tight"
-        [class.text-danger]="isUrgent()"
-        [class.text-secondary]="!isUrgent()"
+        class="font-mono text-mono-md font-bold tabular-nums"
+        [ngClass]="isUrgent() ? 'text-light-error dark:text-dark-error' : 'text-light-primary dark:text-dark-primary'"
       >
         {{ formattedTime() }}
       </span>

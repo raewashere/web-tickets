@@ -70,14 +70,14 @@ export interface PublicOrderData {
     BrandLogoComponent,
   ],
   template: `
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 py-10 space-y-8 print:py-0 print:px-0 print:max-w-full">
+    <div class="max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 flex flex-col gap-gutter-lg print:py-0 print:px-0 print:max-w-full">
       <!-- Nav & Print Action Header (hidden when printing) -->
-      <div class="flex items-center justify-between print:hidden">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm print:hidden">
         <a
           routerLink="/"
-          class="inline-flex items-center gap-2 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors"
+          class="inline-flex items-center gap-2 font-label text-label-lg text-light-primary dark:text-dark-primary hover:underline transition-colors"
         >
-          <i class="fa-solid fa-house"></i> Inicio BoletoCoqueto
+          <i class="fa-solid fa-house text-sm" aria-hidden="true"></i> Inicio BoletoCoqueto
         </a>
 
         <div *ngIf="order()?.status === 'confirmed'" class="flex items-center gap-2">
@@ -85,17 +85,17 @@ export interface PublicOrderData {
             *ngIf="qrDataUrl()"
             type="button"
             (click)="downloadQrCode()"
-            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors border border-primary/20"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary bg-transparent hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 font-label text-label-sm transition-colors"
           >
-            <i class="fa-solid fa-download"></i>
+            <i class="fa-solid fa-download" aria-hidden="true"></i>
             <span>Descargar QR (.png)</span>
           </button>
           <button
             type="button"
             (click)="printPass()"
-            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-variant text-on-surface text-xs font-bold transition-colors border border-outline-variant/30"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm transition-colors"
           >
-            <i class="fa-solid fa-print"></i>
+            <i class="fa-solid fa-print" aria-hidden="true"></i>
             <span>Imprimir / PDF</span>
           </button>
         </div>
@@ -104,19 +104,19 @@ export interface PublicOrderData {
       <!-- Loading State -->
       <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3 print:hidden">
         <tf-spinner size="lg" color="primary"></tf-spinner>
-        <p class="text-sm text-on-surface-variant">Cargando pase de acceso y código QR...</p>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando pase de acceso y código QR...</p>
       </div>
 
       <!-- Error / Invalid Token State -->
       <div
         *ngIf="!isLoading() && errorMessage()"
-        class="py-16 text-center space-y-4 rounded-3xl border border-dashed border-error/30 p-8 bg-surface-container shadow-sm print:hidden"
+        class="py-16 px-6 text-center rounded-xl border border-dashed border-light-error/40 dark:border-dark-error/40 bg-light-surface-container dark:bg-dark-surface-container shadow-sm flex flex-col items-center gap-4 print:hidden"
       >
-        <div class="w-16 h-16 rounded-full bg-error-container text-on-error-container flex items-center justify-center mx-auto text-2xl">
-          <i class="fa-solid fa-triangle-exclamation"></i>
+        <div class="w-16 h-16 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
         </div>
-        <h2 class="text-xl font-bold text-on-surface">Acceso no válido o boleto expirado</h2>
-        <p class="text-xs sm:text-sm text-on-surface-variant max-w-md mx-auto">
+        <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Acceso no válido o boleto expirado</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md mx-auto">
           {{ errorMessage() }}
         </p>
         <a routerLink="/search">
@@ -125,20 +125,20 @@ export interface PublicOrderData {
       </div>
 
       <!-- Main Public Ticket View -->
-      <div *ngIf="!isLoading() && order()" class="space-y-6 animate-fade-in">
+      <div *ngIf="!isLoading() && order()" class="flex flex-col gap-gutter-lg animate-fade-in">
         <!-- Event Header -->
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-start justify-between gap-gutter-sm">
           <div>
-            <p class="text-xs text-on-surface-variant font-mono">
+            <p class="font-mono text-mono-md tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Pase Digital · Orden #{{ order()!.id.substring(0, 8).toUpperCase() }}
             </p>
-            <h1 class="text-2xl sm:text-3xl font-bold text-on-surface leading-tight">
+            <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface leading-tight">
               {{ order()!.event?.name || order()!.event?.title || 'Espectáculo en Vivo' }}
             </h1>
-            <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
-              <i class="fa-solid fa-location-dot text-primary mr-1"></i> {{ order()!.event?.venue?.name || 'Recinto Confirmado' }}
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+              <i class="fa-solid fa-location-dot text-light-primary dark:text-dark-primary mr-1" aria-hidden="true"></i> {{ order()!.event?.venue?.name || 'Recinto Confirmado' }}
               &nbsp;·&nbsp;
-              <i class="fa-regular fa-calendar text-primary mr-1"></i> {{ order()!.event?.event_date | date:'mediumDate' }}
+              <i class="fa-regular fa-calendar text-light-primary dark:text-dark-primary mr-1" aria-hidden="true"></i> {{ order()!.event?.event_date | date:'mediumDate' }}
             </p>
           </div>
 
@@ -148,7 +148,7 @@ export interface PublicOrderData {
             </tf-badge>
             <span
               *ngIf="order()!.status === 'refunded'"
-              class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-error-container text-on-error-container border border-error/20"
+              class="inline-flex items-center px-3 py-1 rounded-full font-label text-label-sm bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30"
             >
               Cancelado / Reembolsado
             </span>
@@ -158,16 +158,17 @@ export interface PublicOrderData {
         <!-- Refund Request Status Banner (if exists) -->
         <div
           *ngIf="order()!.refund_request"
-          class="p-4 rounded-2xl border text-xs space-y-1 print:hidden"
+          class="p-4 rounded-xl border font-body text-body-sm space-y-1 print:hidden"
           [ngClass]="{
-            'bg-secondary-container/60 border-secondary/30 text-on-surface': order()!.refund_request!.status === 'pending',
-            'bg-tertiary-container border-tertiary/30 text-on-tertiary-container': order()!.refund_request!.status === 'approved',
-            'bg-error-container border-error/30 text-on-error-container': order()!.refund_request!.status === 'rejected'
+            'bg-light-secondary-container dark:bg-dark-secondary-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-secondary-container dark:text-dark-on-secondary-container': order()!.refund_request!.status === 'pending',
+            'bg-light-tertiary-container dark:bg-dark-tertiary-container border-light-tertiary/40 dark:border-dark-tertiary/40 text-light-on-tertiary-container dark:text-dark-on-tertiary-container': order()!.refund_request!.status === 'approved',
+            'bg-light-error-container dark:bg-dark-error-container border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container': order()!.refund_request!.status === 'rejected'
           }"
         >
-          <p class="font-bold flex items-center gap-1.5">
+          <p class="font-label text-label-lg flex items-center gap-1.5">
             <i
               class="fa-solid"
+              aria-hidden="true"
               [ngClass]="{
                 'fa-clock': order()!.refund_request!.status === 'pending',
                 'fa-circle-check': order()!.refund_request!.status === 'approved',
@@ -178,7 +179,7 @@ export interface PublicOrderData {
             <span *ngIf="order()!.refund_request!.status === 'approved'">Reembolso aprobado y procesado</span>
             <span *ngIf="order()!.refund_request!.status === 'rejected'">Solicitud de reembolso rechazada</span>
           </p>
-          <p class="opacity-85">Motivo registrado: "{{ order()!.refund_request!.reason }}"</p>
+          <p class="opacity-90">Motivo registrado: "{{ order()!.refund_request!.reason }}"</p>
           <p *ngIf="order()!.refund_request!.admin_notes" class="font-semibold pt-1">
             Respuesta de administración: {{ order()!.refund_request!.admin_notes }}
           </p>
@@ -186,23 +187,23 @@ export interface PublicOrderData {
 
         <!-- Boarding Pass QR Card -->
         <div
-          class="rounded-3xl border bg-surface-container shadow-xl overflow-hidden print:bg-white print:shadow-none print:border-2"
-          [ngClass]="order()!.status === 'refunded' ? 'border-error/30' : 'border-outline-variant/30 print:border-black'"
+          class="rounded-xl border bg-light-surface-container dark:bg-dark-surface-container shadow-sm overflow-hidden print:bg-white print:shadow-none print:border-2"
+          [ngClass]="order()!.status === 'refunded' ? 'border-light-error/40 dark:border-dark-error/40' : 'border-light-outline-variant dark:border-dark-outline-variant print:border-black'"
         >
           <!-- Header Banner -->
           <div
-            class="px-6 py-4 flex items-center justify-between gap-4 text-inverse-on-surface"
-            [ngClass]="order()!.status === 'refunded' ? 'bg-error text-on-error' : 'bg-inverse-surface print:bg-black'"
+            class="px-6 py-4 flex items-center justify-between gap-4"
+            [ngClass]="order()!.status === 'refunded' ? 'bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error' : 'bg-light-inverse-surface text-light-inverse-on-surface print:bg-black'"
           >
             <div>
-              <span class="text-[10px] font-bold uppercase tracking-widest text-tertiary block">
+              <span class="font-label text-label-sm uppercase tracking-wider text-light-tertiary block">
                 {{ order()!.status === 'refunded' ? 'Boleto Invalidado' : 'Pase Oficial de Entrada' }}
               </span>
-              <span class="font-bold text-base leading-tight">
+              <span class="font-title text-title-lg leading-tight">
                 {{ order()!.event?.name || order()!.event?.title }}
               </span>
             </div>
-            <span *ngIf="order()!.status === 'refunded'" class="text-2xl"><i class="fa-solid fa-ban"></i></span>
+            <span *ngIf="order()!.status === 'refunded'" class="text-2xl"><i class="fa-solid fa-ban" aria-hidden="true"></i></span>
             <tf-brand-logo
               *ngIf="order()!.status !== 'refunded'"
               size="xs"
@@ -213,28 +214,28 @@ export interface PublicOrderData {
           </div>
 
           <!-- QR & Access Details -->
-          <div class="p-8 flex flex-col items-center gap-6">
+          <div class="p-6 sm:p-8 flex flex-col items-center gap-6">
             <!-- Refunded Warning Banner -->
             <div
               *ngIf="order()!.status === 'refunded'"
-              class="w-full p-4 rounded-2xl bg-error-container border border-error/20 text-on-error-container text-center space-y-1"
+              class="w-full p-4 rounded-lg bg-light-error-container dark:bg-dark-error-container border border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container text-center space-y-1"
             >
-              <p class="font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-ban"></i> Pase Cancelado
+              <p class="font-label text-label-lg uppercase tracking-wider flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-ban" aria-hidden="true"></i> Pase Cancelado
               </p>
-              <p class="text-[11px] opacity-85">Esta orden fue reembolsada y el código QR se encuentra inhabilitado.</p>
+              <p class="font-body text-body-sm opacity-85">Esta orden fue reembolsada y el código QR se encuentra inhabilitado.</p>
             </div>
 
             <!-- QR Code (kept bg-qr-surface for physical QR scanner contrast) -->
             <div
               *ngIf="order()!.status === 'confirmed'"
-              class="p-4 bg-qr-surface rounded-2xl border-2 border-outline-variant/30 shadow-inner print:border-black"
+              class="p-4 bg-qr-surface rounded-lg border-2 border-light-outline-variant dark:border-dark-outline-variant shadow-inner print:border-black"
             >
               <img
                 *ngIf="qrDataUrl()"
                 [src]="qrDataUrl()"
                 [alt]="'Código QR de acceso oficial BoletoCoqueto orden ' + order()!.id.substring(0, 8)"
-                class="w-56 h-56 sm:w-64 sm:h-64 rounded-lg object-contain"
+                class="w-56 h-56 sm:w-64 sm:h-64 rounded-md object-contain"
               />
               <div *ngIf="!qrDataUrl()" class="w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
                 <tf-spinner size="md" color="primary"></tf-spinner>
@@ -243,92 +244,93 @@ export interface PublicOrderData {
 
             <!-- Auth String -->
             <div class="text-center space-y-1">
-              <p class="font-mono text-xs text-on-surface-variant tracking-widest font-bold">
+              <p class="font-mono text-mono-md tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant tracking-widest font-semibold">
                 AUTH: {{ order()!.id.substring(0, 16).toUpperCase() }}
               </p>
-              <p *ngIf="order()!.status === 'confirmed'" class="text-[10px] text-on-surface-variant/80 print:text-black">
+              <p *ngIf="order()!.status === 'confirmed'" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant print:text-black">
                 Muestra este código QR desde tu pantalla o impreso en el control de acceso del recinto.
               </p>
             </div>
 
             <!-- Items Breakdown -->
-            <div class="w-full divide-y divide-outline-variant/20 border-t border-outline-variant/20 pt-4 text-xs">
+            <div class="w-full divide-y divide-light-outline-variant/40 dark:divide-dark-outline-variant/40 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 pt-4">
               <div
                 *ngFor="let item of order()!.items"
-                class="py-2.5 flex items-center justify-between text-on-surface"
+                class="py-2.5 flex items-center justify-between text-light-on-surface dark:text-dark-on-surface"
               >
                 <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-lg bg-secondary/15 text-secondary border border-secondary/30 font-bold text-xs flex items-center justify-center print:bg-slate-200 print:text-black">
+                  <span class="w-6 h-6 rounded-md bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-label-sm tabular-nums font-bold flex items-center justify-center print:bg-slate-200 print:text-black">
                     {{ item.quantity }}
                   </span>
-                  <span class="font-semibold">{{ item.ticket_type?.name || 'Localidad' }}</span>
+                  <span class="font-body text-body-sm font-semibold">{{ item.ticket_type?.name || 'Localidad' }}</span>
                 </div>
-                <span class="font-mono font-bold">\${{ item.unit_price | number:'1.2-2' }} c/u</span>
+                <span class="font-mono text-mono-md tabular-nums font-semibold">\${{ item.unit_price | number:'1.2-2' }} c/u</span>
               </div>
             </div>
 
             <!-- Financial Summary -->
-            <div class="w-full space-y-1 border-t border-outline-variant/20 pt-3 text-xs">
-              <div class="flex justify-between text-on-surface-variant">
+            <div class="w-full space-y-1.5 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 pt-3">
+              <div class="flex justify-between font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 <span>Subtotal</span>
-                <span class="font-mono">\${{ order()!.subtotal | number:'1.2-2' }}</span>
+                <span class="font-mono text-mono-md tabular-nums">\${{ order()!.subtotal | number:'1.2-2' }}</span>
               </div>
-              <div *ngIf="order()!.discount_amount > 0" class="flex justify-between text-primary font-bold">
+              <div *ngIf="order()!.discount_amount > 0" class="flex justify-between font-body text-body-sm text-light-primary dark:text-dark-primary font-semibold">
                 <span>Descuento</span>
-                <span class="font-mono">-\${{ order()!.discount_amount | number:'1.2-2' }}</span>
+                <span class="font-mono text-mono-md tabular-nums">-\${{ order()!.discount_amount | number:'1.2-2' }}</span>
               </div>
-              <div class="flex justify-between font-bold text-on-surface text-sm pt-1 border-t border-outline-variant/20">
+              <div class="flex justify-between font-title text-title-lg text-light-on-surface dark:text-dark-on-surface pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
                 <span>Total Pagado</span>
-                <span class="font-mono text-primary print:text-black">\${{ order()!.total | number:'1.2-2' }} MXN</span>
+                <span class="font-mono text-mono-md font-bold tabular-nums text-light-primary dark:text-dark-primary print:text-black">\${{ order()!.total | number:'1.2-2' }} MXN</span>
               </div>
             </div>
           </div>
 
           <!-- Holder Footer Strip -->
-          <div class="px-6 py-4 bg-surface border-t border-outline-variant/20 flex items-center justify-between text-xs text-on-surface-variant print:bg-slate-100">
+          <div class="px-6 py-4 bg-light-surface dark:bg-dark-surface-container-low border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant print:bg-slate-100">
             <div>
-              <span class="font-bold text-on-surface block">Titular / Comprador</span>
+              <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface block">Titular / Comprador</span>
               <span>{{ order()!.guest_name || order()!.guest_email || 'Invitado' }}</span>
             </div>
             <div class="text-right">
-              <span class="font-bold text-on-surface block">Fecha de Compra</span>
-              <span>{{ order()!.created_at | date:'short' }}</span>
+              <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface block">Fecha de Compra</span>
+              <span class="font-mono text-label-sm tabular-nums">{{ order()!.created_at | date:'short' }}</span>
             </div>
           </div>
         </div>
 
         <!-- Account Conversion Banner for Guest -->
-        <div *ngIf="!auth.user()" class="p-6 rounded-3xl bg-gradient-to-r from-primary via-primary to-secondary text-on-primary shadow-lg space-y-3 print:hidden">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl shrink-0">
-              <i class="fa-solid fa-user-plus text-on-primary"></i>
+        <div *ngIf="!auth.user()" class="p-6 rounded-xl bg-light-inverse-surface text-light-inverse-on-surface border border-light-outline-variant/30 shadow-sm space-y-4 print:hidden">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-lg bg-white/15 flex items-center justify-center text-lg shrink-0 text-light-tertiary">
+              <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
             </div>
             <div>
-              <h3 class="font-bold text-sm text-on-primary">¿Quieres guardar todos tus boletos en un solo lugar?</h3>
-              <p class="text-xs text-on-primary/80">Crea tu cuenta en BoletoCoqueto para acceder a tus compras cuando quieras.</p>
+              <h3 class="font-title text-title-lg text-light-inverse-on-surface">¿Quieres guardar todos tus boletos en un solo lugar?</h3>
+              <p class="font-body text-body-sm text-light-inverse-on-surface/80">Crea tu cuenta en BoletoCoqueto para acceder a tus compras cuando quieras.</p>
             </div>
           </div>
-          <div class="pt-1 flex justify-end">
+          <div class="flex justify-end">
             <a routerLink="/register">
               <button
                 type="button"
-                class="px-4 py-2 rounded-xl bg-inverse-surface hover:opacity-90 text-inverse-on-surface font-bold text-xs shadow-md transition-colors"
+                class="px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm inline-flex items-center gap-2"
               >
-                Crear Cuenta Gratis <i class="fa-solid fa-arrow-right ml-1"></i>
+                <span>Crear Cuenta Gratis</span>
+                <i class="fa-solid fa-arrow-right text-sm" aria-hidden="true"></i>
               </button>
             </a>
           </div>
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 print:hidden pt-2">
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-gutter-sm print:hidden pt-1">
           <button
             *ngIf="order()!.status === 'confirmed' && qrDataUrl()"
             type="button"
             (click)="downloadQrCode()"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-primary text-on-primary hover:bg-primary/90 font-bold text-xs transition-all shadow-md"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shadow-sm"
           >
-            <i class="fa-solid fa-download"></i>
+            <i class="fa-solid fa-download" aria-hidden="true"></i>
             <span>Descargar Imagen QR (.png)</span>
           </button>
 
@@ -336,9 +338,9 @@ export interface PublicOrderData {
             *ngIf="order()!.status === 'confirmed'"
             type="button"
             (click)="printPass()"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-surface-container text-on-surface hover:bg-surface-variant border border-outline-variant/30 font-bold text-xs transition-all shadow-sm"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary bg-transparent hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/40 font-label text-label-lg transition-colors"
           >
-            <i class="fa-solid fa-print"></i>
+            <i class="fa-solid fa-print" aria-hidden="true"></i>
             <span>Imprimir / Descargar en PDF</span>
           </button>
 
@@ -346,9 +348,9 @@ export interface PublicOrderData {
             *ngIf="canRequestRefund()"
             type="button"
             (click)="openRefundModal()"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-error-container text-on-error-container hover:bg-error/20 border border-error/30 font-bold text-xs transition-all"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container hover:opacity-90 border border-light-error/30 dark:border-dark-error/30 font-label text-label-lg transition-opacity"
           >
-            <i class="fa-solid fa-rotate-left"></i>
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
             <span>Solicitar Reembolso</span>
           </button>
         </div>
@@ -359,45 +361,46 @@ export interface PublicOrderData {
         *ngIf="showRefundModal()"
         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in print:hidden"
       >
-        <div class="relative w-full max-w-md bg-surface-container-high rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl border border-outline-variant/30">
+        <div class="relative w-full max-w-md bg-light-surface-container dark:bg-dark-surface-container rounded-xl p-6 sm:p-8 flex flex-col gap-gutter-md shadow-2xl border border-light-outline-variant dark:border-dark-outline-variant">
           <button
             type="button"
             (click)="closeRefundModal()"
-            class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-surface-variant text-on-surface-variant font-bold flex items-center justify-center transition"
+            aria-label="Cerrar modal de reembolso"
+            class="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center transition-colors"
           >
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
 
-          <div class="space-y-1">
-            <span class="text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full inline-block bg-error-container text-on-error-container border border-error/30">
+          <div class="space-y-1.5">
+            <span class="font-label text-label-sm uppercase tracking-wider px-2.5 py-0.5 rounded-full inline-block bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30">
               Solicitud Post-Venta
             </span>
-            <h3 class="text-xl font-bold text-on-surface">Solicitar Reembolso</h3>
-            <p class="text-xs text-on-surface-variant">
-              Orden #{{ order()!.id.substring(0, 8).toUpperCase() }} · Importe: <strong class="text-on-surface">\${{ order()!.total | number:'1.2-2' }} MXN</strong>
+            <h3 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Solicitar Reembolso</h3>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Orden <span class="font-mono tabular-nums">#{{ order()!.id.substring(0, 8).toUpperCase() }}</span> · Importe: <strong class="font-mono text-mono-md tabular-nums text-light-on-surface dark:text-dark-on-surface">\${{ order()!.total | number:'1.2-2' }} MXN</strong>
             </p>
           </div>
 
-          <div class="space-y-1.5 text-xs">
-            <label class="font-bold text-on-surface">Describe el motivo de tu solicitud:</label>
+          <div class="space-y-1.5">
+            <label class="block font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Describe el motivo de tu solicitud:</label>
             <textarea
               [(ngModel)]="refundReason"
               rows="3"
               placeholder="Ej. Cambio de fecha, imprevisto médico, error en la compra..."
-              class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/40 bg-surface text-on-surface text-xs focus:ring-2 focus:ring-primary/40 focus:outline-none resize-none"
+              class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm resize-none"
             ></textarea>
           </div>
 
-          <p *ngIf="refundError()" class="text-error font-bold text-xs">
+          <p *ngIf="refundError()" class="font-body text-body-sm text-light-error dark:text-dark-error font-semibold">
             {{ refundError() }}
           </p>
 
-          <div class="flex items-center justify-end gap-3 pt-2 border-t border-outline-variant/20">
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
             <button
               type="button"
               (click)="closeRefundModal()"
               [disabled]="isSubmittingRefund()"
-              class="px-4 py-2 rounded-xl text-on-surface-variant font-bold text-xs hover:bg-surface-variant transition"
+              class="px-4 py-2 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
             >
               Cancelar
             </button>
@@ -405,7 +408,7 @@ export interface PublicOrderData {
               type="button"
               (click)="submitRefundRequest()"
               [disabled]="isSubmittingRefund()"
-              class="px-5 py-2 rounded-xl bg-error hover:opacity-90 text-on-error font-bold text-xs shadow-md transition flex items-center gap-2"
+              class="px-5 py-2 rounded-md bg-light-error dark:bg-dark-error hover:opacity-90 text-light-on-error dark:text-dark-on-error font-label text-label-lg shadow-sm transition-opacity flex items-center gap-2"
             >
               <tf-spinner *ngIf="isSubmittingRefund()" size="sm" color="white"></tf-spinner>
               <span>{{ isSubmittingRefund() ? 'Enviando...' : 'Enviar Solicitud' }}</span>

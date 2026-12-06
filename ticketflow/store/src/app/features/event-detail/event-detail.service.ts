@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '@ticketflow/data-access';
 import type {
+  EventLineupItem,
   EventWithRelations,
   TicketTypeWithAvailability,
   ReserveTicketsResult,
@@ -25,7 +26,7 @@ export class EventDetailService {
   async getEvent(id: string): Promise<EventDetailPublic | null> {
     const { data, error } = await this.supabase
       .from('events')
-      .select('*, artists(id, name, photo_url, description, gallery_urls, meta_pixel_id), venues(id, name, latitude, longitude, map_url, verified), venue_configurations(id, name, capacity), event_types(*), ticket_types(*)')
+      .select('*, artists(id, name, photo_url, description, gallery_urls, meta_pixel_id), venues(id, name, address, latitude, longitude, map_url, verified), venue_configurations(id, name, capacity), event_types(*), ticket_types(*), event_lineup(*)')
       .eq('id', id)
       .eq('status', 'published')
       .maybeSingle();
@@ -46,9 +47,21 @@ export class EventDetailService {
       }))
       .sort((a, b) => Number(a.price) - Number(b.price));
 
+    const sortedLineup = ((data.event_lineup || []) as EventLineupItem[])
+      .slice()
+      .sort((a, b) => {
+        const orderDiff = (a.sort_order ?? 0) - (b.sort_order ?? 0);
+        if (orderDiff !== 0) return orderDiff;
+        if (a.starts_at && b.starts_at) return a.starts_at.localeCompare(b.starts_at);
+        if (a.starts_at) return -1;
+        if (b.starts_at) return 1;
+        return 0;
+      });
+
     return {
       ...data,
       ticket_types: activeTickets,
+      event_lineup: sortedLineup,
     } as EventDetailPublic;
   }
 
