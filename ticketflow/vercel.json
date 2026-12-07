@@ -1,6 +1,25 @@
 {
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/events/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Ww]hats[Aa]pp|[Ff]acebookexternalhit|[Ff]acebot|[Tt]witterbot|[Tt]elegram[Bb]ot|[Ss]lackbot|[Dd]iscordbot|[Ll]inked[Ii]n[Bb]ot|[Aa]pplebot|[Pp]interest|[Gg]ooglebot|[Bb]ingbot).*"
+        }
+      ],
+      "destination": "/api/event-og?id=:id"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

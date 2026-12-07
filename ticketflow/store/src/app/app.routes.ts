@@ -191,6 +191,24 @@ export const appRoutes: Route[] = [
     redirectTo: 'thank-you',
   },
   {
+    path: 'vender',
+    data: {
+      title: 'Vende Boletos Online para Conciertos, Stand-up y Teatro en México',
+      description:
+        'Publica tu evento en 5 minutos sin contratos forzosos. $0 cargos ocultos al comprador, escáner QR offline, Meta Pixel propio y liquidaciones en MXN.',
+      keywords:
+        'vender boletos online mexico, plataforma para vender boletos de conciertos, boletera independiente mexico, boletos qr para eventos',
+    },
+    loadComponent: () =>
+      import('./features/sell-tickets/sell-tickets.component').then(
+        (m) => m.SellTicketsComponent
+      ),
+  },
+  {
+    path: 'organizadores',
+    redirectTo: 'vender',
+  },
+  {
     path: 'privacy',
     data: {
       title: 'Política de Privacidad y Garantía del Comprador',

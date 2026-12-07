@@ -28,6 +28,7 @@ import { RouterModule } from '@angular/router';
           <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-label text-label-sm text-light-inverse-on-surface/80">
             <a routerLink="/search" class="hover:text-light-tertiary transition-colors">Explorar Cartelera</a>
             <a routerLink="/my-tickets" class="hover:text-light-tertiary transition-colors">Mis Boletos</a>
+            <a routerLink="/vender" class="hover:text-light-tertiary transition-colors">Para Organizadores</a>
             <a
               href="https://admin.boletocoqueto.com/"
               target="_blank"
