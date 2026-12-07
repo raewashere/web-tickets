@@ -122,62 +122,71 @@ serve(async (req: Request) => {
     const adminAppUrl = Deno.env.get('ADMIN_APP_URL') || 'https://admin.boletocoqueto.com';
     const inviteUrl = `${adminAppUrl}/staff-invite?token=${token}`;
 
-    // 2. Build HTML Template (BoletoCoqueto Electric Fiesta M3 Theme)
+    // 2. Build HTML Template (BoletoCoqueto M3 Dark Neutral Theme)
     const htmlContent = `
       <!DOCTYPE html>
       <html lang="es-MX">
       <head>
         <meta charset="UTF-8">
-        <title>Invitación al Control de Admisión — BoletoCoqueto</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Invitación al Control de Acceso — BoletoCoqueto</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
       </head>
-      <body style="margin: 0; padding: 0; background-color: #160E1A; font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #FEFAFF;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #160E1A; padding: 40px 15px;">
+      <body style="margin: 0; padding: 0; background-color: #151315; font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #E7E1E6;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #151315; padding: 36px 14px;">
           <tr>
             <td align="center">
-              <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: #211626; border-radius: 24px; overflow: hidden; border: 1px solid #423649;">
+              <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: #211F21; border-radius: 16px; overflow: hidden; border: 1px solid #4B454C;">
+                <!-- Brand Header -->
                 <tr>
-                  <td style="background: linear-gradient(135deg, #13071A 0%, #210B2C 60%, #BC96E6 100%); padding: 32px 30px; text-align: center; border-bottom: 1px solid #423649;">
-                    <div style="font-size: 22px; font-weight: 900; letter-spacing: -0.5px; color: #FEFAFF; margin-bottom: 10px;">
-                      Boleto<span style="color: #FFD166;">Coqueto</span> <span style="color: #FFD166;">✦</span>
+                  <td style="background-color: #210B2C; padding: 30px 28px; text-align: center; border-bottom: 1px solid #4B454C;">
+                    <div style="font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: #F7EDF9; margin-bottom: 14px;">
+                      Boleto<span style="color: #FFD166;">Coqueto</span>
                     </div>
-                    <span style="display: inline-block; background-color: rgba(255, 209, 102, 0.18); color: #FFD166; border: 1px solid rgba(255, 209, 102, 0.4); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;">
-                      🛡️ Aliado de Acceso Oficial
+                    <span style="display: inline-block; background-color: #543E00; color: #FFE09E; border: 1px solid rgba(255, 209, 102, 0.35); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;">
+                      Control de Acceso Oficial
                     </span>
-                    <h1 style="margin: 0; font-size: 22px; font-weight: 900; color: #FFFFFF;">Invitación de Validación de Boletos</h1>
+                    <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #F7EDF9; line-height: 1.25;">Invitación para validar boletos</h1>
                   </td>
                 </tr>
+
+                <!-- Body -->
                 <tr>
-                  <td style="padding: 32px 30px;">
-                    <p style="font-size: 15px; color: #EEE4F4; line-height: 1.6; margin-top: 0;">
-                      ¡Hola! Has sido invitado como parte del <strong>equipo oficial de control de acceso</strong> para dar la bienvenida al público y escanear los códigos QR en:
+                  <td style="padding: 28px;">
+                    <p style="font-size: 15px; color: #E7E1E6; line-height: 1.6; margin: 0 0 20px 0;">
+                      ¡Hola! Has sido invitado como parte del <strong style="font-weight: 700;">equipo oficial de control de acceso</strong> para recibir asistentes y escanear los códigos QR en puerta para:
                     </p>
 
-                    <div style="background-color: #160E1A; border-radius: 16px; padding: 20px; border: 1px solid #423649; margin: 22px 0;">
-                      <h2 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 800; color: #FFD166;">${eventName}</h2>
-                      <p style="margin: 4px 0; font-size: 13px; color: #D1C6D9;">📍 <strong>Recinto:</strong> ${venueName}</p>
-                      <p style="margin: 4px 0; font-size: 13px; color: #D1C6D9;">📅 <strong>Fecha:</strong> ${eventDate}</p>
+                    <div style="background-color: #1C1A1C; border-radius: 12px; padding: 18px 20px; border: 1px solid #4B454C; margin: 0 0 22px 0;">
+                      <h2 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 700; color: #FFD166;">${eventName}</h2>
+                      <p style="margin: 4px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Recinto:</strong> ${venueName}</p>
+                      <p style="margin: 4px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Fecha:</strong> ${eventDate}</p>
                     </div>
 
-                    <p style="font-size: 13px; color: #D1C6D9; line-height: 1.5;">
-                      Haz clic en el siguiente botón para activar tu acceso como validador y abrir el escáner en vivo:
+                    <p style="font-size: 13px; color: #CEC4CE; line-height: 1.6; margin: 0 0 24px 0;">
+                      Haz clic en el botón de abajo para aceptar tu invitación y habilitar tu escáner QR en vivo (con soporte offline en puerta):
                     </p>
 
-                    <div style="text-align: center; margin: 30px 0;">
-                      <a href="${inviteUrl}" style="display: inline-block; background-color: #BC96E6; color: #210B2C; font-size: 14px; font-weight: 800; padding: 14px 28px; border-radius: 999px; text-decoration: none; box-shadow: 0 4px 14px rgba(188, 150, 230, 0.4);">
-                        ✓ Activar Mi Acceso de Staff
+                    <div style="text-align: center; margin: 0 0 24px 0;">
+                      <a href="${inviteUrl}" style="display: inline-block; background-color: #FFD166; color: #261A00; font-size: 14px; font-weight: 700; padding: 13px 26px; border-radius: 8px; text-decoration: none;">
+                        Activar mi acceso de portero
                       </a>
                     </div>
 
-                    <p style="font-size: 11px; color: #93869A; line-height: 1.4;">
+                    <p style="font-size: 11px; color: #978E98; line-height: 1.5; margin: 0;">
                       Si el botón no abre directamente, copia y pega este enlace seguro en tu navegador:<br>
-                      <a href="${inviteUrl}" style="color: #FFD166; word-break: break-all;">${inviteUrl}</a>
+                      <a href="${inviteUrl}" style="color: #DCBCE7; word-break: break-all; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">${inviteUrl}</a>
                     </p>
                   </td>
                 </tr>
+
+                <!-- Footer -->
                 <tr>
-                  <td style="background-color: #160E1A; padding: 20px 30px; text-align: center; border-top: 1px solid #423649;">
-                    <p style="margin: 0; font-size: 11px; color: #93869A;">
-                      © 2026 BoletoCoqueto · Tu aliado creativo en música en vivo · boletocoqueto.com
+                  <td style="background-color: #1C1A1C; padding: 18px 28px; text-align: center; border-top: 1px solid #4B454C;">
+                    <p style="margin: 0; font-size: 11px; color: #978E98; line-height: 1.6;">
+                      © 2026 BoletoCoqueto · boletocoqueto.com · Panel de organizadores y staff en puerta.
                     </p>
                   </td>
                 </tr>

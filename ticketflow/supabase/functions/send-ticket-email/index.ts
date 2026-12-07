@@ -126,86 +126,98 @@ serve(async (req: Request) => {
     const ticketUrl = `${storeBaseUrl}/ticket/${order.id}?token=${order.access_token}`;
     const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=TICKETFLOW-AUTH-${order.id}`;
 
-    // 3. Build Items HTML table
+    // 3. Build Items HTML table (BoletoCoqueto M3 Dark Neutral Theme)
     const itemsHtml = (order.order_items || [])
       .map((item: { ticket_types?: { name: string; sku: string }; quantity: number; unit_price: number; total: number }) => `
         <tr>
-          <td style="padding: 10px 0; border-bottom: 1px solid #2d3748; color: #edf2f7; font-size: 14px;">
-            <strong>${item.ticket_types?.name || 'Entrada'}</strong>
-            <span style="font-size: 11px; color: #a0aec0; display: block; font-family: monospace;">SKU: ${item.ticket_types?.sku || '-'}</span>
+          <td style="padding: 12px 0; border-bottom: 1px solid #4B454C; color: #E7E1E6; font-size: 14px;">
+            <strong style="font-weight: 700;">${item.ticket_types?.name || 'Boleto'}</strong>
+            <span style="font-size: 11px; color: #CEC4CE; display: block; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px;">SKU: ${item.ticket_types?.sku || '-'}</span>
           </td>
-          <td style="padding: 10px 0; border-bottom: 1px solid #2d3748; color: #edf2f7; text-align: center; font-size: 14px;">
+          <td style="padding: 12px 8px; border-bottom: 1px solid #4B454C; color: #E7E1E6; text-align: center; font-size: 14px; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">
             ${item.quantity}
           </td>
-          <td style="padding: 10px 0; border-bottom: 1px solid #2d3748; color: #edf2f7; text-align: right; font-size: 14px; font-family: monospace;">
+          <td style="padding: 12px 0; border-bottom: 1px solid #4B454C; color: #E7E1E6; text-align: right; font-size: 14px; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap;">
             $${Number(item.unit_price).toFixed(2)} MXN
           </td>
         </tr>
       `)
       .join('');
 
-    // 4. Email Theme Configuration & Responsive HTML Email Template
+    // 4. Email Theme Configuration & Responsive HTML Email Template (BoletoCoqueto M3)
     const EMAIL_THEME = {
-      primary: '#210B2C',           /* Dominante — Berenjena profundo */
-      accent: '#BC96E6',            /* Secundario — Lavanda radiante */
-      surface: '#FDFAFF',           /* MD3 surface — light violet tint */
-      dark: '#210B2C',              /* Dominante profundo */
-      cardBg: '#2D103A',            /* primary tone */
-      headerBg: '#13071A',          /* deep night tone */
-      contrast: '#FFD166',          /* Acento — Ámbar dorado */
-      border: 'rgba(253, 250, 255, 0.1)',
-      borderAccent: 'rgba(188, 150, 230, 0.3)',
-      primaryAlertBg: 'rgba(33, 11, 44, 0.35)',
+      surface: '#151315',
+      cardBg: '#211F21',
+      subcardBg: '#1C1A1C',
+      headerBg: '#210B2C',
+      text: '#E7E1E6',
+      textVariant: '#CEC4CE',
+      muted: '#978E98',
+      primary: '#DCBCE7',
+      primaryContainer: '#3B234A',
+      onPrimaryContainer: '#F2DAFF',
+      ctaBg: '#FFD166',
+      ctaText: '#261A00',
+      tertiaryContainer: '#543E00',
+      onTertiaryContainer: '#FFE09E',
+      border: '#4B454C',
     };
+
+    const orderShortId = order.id.substring(0, 8).toUpperCase();
+    const isCourtesy = Number(order.total) === 0;
 
     const htmlEmail = `
       <!DOCTYPE html>
-      <html lang="es">
+      <html lang="es-MX">
       <head>
         <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Confirmación de Compra — BoletoCoqueto</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
       </head>
-      <body style="margin: 0; padding: 0; background-color: ${EMAIL_THEME.dark}; font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: ${EMAIL_THEME.surface};">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: ${EMAIL_THEME.dark}; padding: 40px 15px;">
+      <body style="margin: 0; padding: 0; background-color: ${EMAIL_THEME.surface}; font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: ${EMAIL_THEME.text};">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: ${EMAIL_THEME.surface}; padding: 36px 14px;">
           <tr>
             <td align="center">
-              <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: ${EMAIL_THEME.cardBg}; border-radius: 24px; overflow: hidden; border: 1px solid ${EMAIL_THEME.border}; box-shadow: 0 20px 30px -5px rgba(0, 0, 0, 0.6);">
-                <!-- Header -->
+              <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: ${EMAIL_THEME.cardBg}; border-radius: 16px; overflow: hidden; border: 1px solid ${EMAIL_THEME.border};">
+                <!-- Brand Header -->
                 <tr>
-                  <td style="background-color: ${EMAIL_THEME.headerBg}; padding: 32px 30px; text-align: center; border-bottom: 1px solid ${EMAIL_THEME.border};">
-                    <span style="display: inline-block; background-color: ${EMAIL_THEME.primary}; color: ${EMAIL_THEME.surface}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; padding: 6px 14px; border-radius: 999px; margin-bottom: 12px; border: 1px solid ${EMAIL_THEME.accent};">
-                      BoletoCoqueto Pass
+                  <td style="background-color: ${EMAIL_THEME.headerBg}; padding: 30px 28px; text-align: center; border-bottom: 1px solid ${EMAIL_THEME.border};">
+                    <div style="font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: #F7EDF9; margin-bottom: 14px;">
+                      Boleto<span style="color: ${EMAIL_THEME.ctaBg};">Coqueto</span>
+                    </div>
+                    <span style="display: inline-block; background-color: ${EMAIL_THEME.primaryContainer}; color: ${EMAIL_THEME.onPrimaryContainer}; border: 1px solid rgba(220, 188, 231, 0.35); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;">
+                      Pase Digital Oficial
                     </span>
-                    <h1 style="margin: 0; font-size: 24px; font-weight: 700; color: ${EMAIL_THEME.surface};">¡Tus Boletos Están Listos!</h1>
-                    <p style="margin: 6px 0 0 0; font-size: 13px; color: ${EMAIL_THEME.accent}; font-family: monospace; font-weight: 700;">Orden #${order.id.substring(0, 8).toUpperCase()}</p>
+                    <h1 style="margin: 0; font-size: 24px; font-weight: 700; color: #F7EDF9; line-height: 1.25;">¡Tus boletos están listos!</h1>
+                    <p style="margin: 8px 0 0 0; font-size: 13px; color: ${EMAIL_THEME.primary}; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600;">Orden #${orderShortId}</p>
                   </td>
                 </tr>
 
                 <!-- Body -->
                 <tr>
-                  <td style="padding: 30px;">
-                    <p style="font-size: 15px; line-height: 1.5; color: ${EMAIL_THEME.surface}; margin-top: 0;">
-                      Hola <strong>${customerName}</strong>, tu compra ha sido confirmada con éxito. A continuación encontrarás el resumen oficial de tu acceso.
+                  <td style="padding: 28px;">
+                    <p style="font-size: 15px; line-height: 1.6; color: ${EMAIL_THEME.text}; margin: 0 0 20px 0;">
+                      Hola <strong style="font-weight: 700;">${customerName}</strong>, tu orden ha sido confirmada con éxito. Aquí tienes tu pase digital con código QR oficial.
                     </p>
 
-                    <!-- Event Card -->
-                    <div style="background-color: ${EMAIL_THEME.dark}; border-radius: 16px; padding: 20px; border: 1px solid ${EMAIL_THEME.border}; margin: 24px 0;">
-                      <h2 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 700; color: ${EMAIL_THEME.surface};">${eventName}</h2>
-                      <p style="margin: 4px 0; font-size: 13px; color: ${EMAIL_THEME.surface}; opacity: 0.8;">📍 <strong>Lugar:</strong> ${venueName}</p>
-                      <p style="margin: 4px 0; font-size: 13px; color: ${EMAIL_THEME.surface}; opacity: 0.8;">📅 <strong>Fecha:</strong> ${eventDate}</p>
+                    <!-- Event Summary Subcard -->
+                    <div style="background-color: ${EMAIL_THEME.subcardBg}; border-radius: 12px; padding: 18px 20px; border: 1px solid ${EMAIL_THEME.border}; margin: 0 0 24px 0;">
+                      <h2 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 700; color: ${EMAIL_THEME.text};">${eventName}</h2>
+                      <p style="margin: 4px 0; font-size: 13px; color: ${EMAIL_THEME.textVariant};"><strong style="color: ${EMAIL_THEME.text};">Recinto:</strong> ${venueName}</p>
+                      <p style="margin: 4px 0; font-size: 13px; color: ${EMAIL_THEME.textVariant};"><strong style="color: ${EMAIL_THEME.text};">Fecha:</strong> ${eventDate}</p>
                     </div>
 
                     <!-- Items Table -->
-                    <h3 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: ${EMAIL_THEME.accent}; margin: 24px 0 10px 0;">Detalle de Boletos</h3>
-                    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+                    <h3 style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: ${EMAIL_THEME.primary}; margin: 0 0 10px 0;">Detalle de boletos</h3>
+                    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 18px;">
                       <thead>
                         <tr>
-                          <th align="left" style="padding-bottom: 8px; font-size: 11px; text-transform: uppercase; color: ${EMAIL_THEME.surface}; opacity: 0.6; border-bottom: 1px solid ${EMAIL_THEME.border};">Tipo</th>
-                          <th align="center" style="padding-bottom: 8px; font-size: 11px; text-transform: uppercase; color: ${EMAIL_THEME.surface}; opacity: 0.6; border-bottom: 1px solid ${EMAIL_THEME.border};">Cant.</th>
-                          <th align="right" style="padding-bottom: 8px; font-size: 11px; text-transform: uppercase; color: ${EMAIL_THEME.surface}; opacity: 0.6; border-bottom: 1px solid ${EMAIL_THEME.border};">Precio</th>
+                          <th align="left" style="padding-bottom: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: ${EMAIL_THEME.muted}; border-bottom: 1px solid ${EMAIL_THEME.border};">Localidad</th>
+                          <th align="center" style="padding-bottom: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: ${EMAIL_THEME.muted}; border-bottom: 1px solid ${EMAIL_THEME.border};">Cant.</th>
+                          <th align="right" style="padding-bottom: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: ${EMAIL_THEME.muted}; border-bottom: 1px solid ${EMAIL_THEME.border};">Precio</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -214,42 +226,44 @@ serve(async (req: Request) => {
                     </table>
 
                     <!-- Totals -->
-                    <table width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px solid ${EMAIL_THEME.border}; padding-top: 14px;">
+                    <table width="100%" cellpadding="0" cellspacing="0" style="padding-top: 6px; margin-bottom: 24px;">
                       <tr>
-                        <td style="font-size: 13px; color: ${EMAIL_THEME.surface}; opacity: 0.7; padding: 4px 0;">Subtotal:</td>
-                        <td align="right" style="font-size: 13px; color: ${EMAIL_THEME.surface}; font-family: monospace; font-weight: 700;">$${Number(order.subtotal).toFixed(2)} MXN</td>
+                        <td style="font-size: 13px; color: ${EMAIL_THEME.textVariant}; padding: 4px 0;">Subtotal:</td>
+                        <td align="right" style="font-size: 13px; color: ${EMAIL_THEME.text}; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600;">$${Number(order.subtotal).toFixed(2)} MXN</td>
                       </tr>
                       ${order.discount_amount > 0 ? `
                       <tr>
-                        <td style="font-size: 13px; color: ${EMAIL_THEME.accent}; padding: 4px 0; font-weight: 700;">Descuento:</td>
-                        <td align="right" style="font-size: 13px; color: ${EMAIL_THEME.accent}; font-family: monospace; font-weight: 700;">-$${Number(order.discount_amount).toFixed(2)} MXN</td>
+                        <td style="font-size: 13px; color: ${EMAIL_THEME.primary}; padding: 4px 0; font-weight: 700;">Descuento:</td>
+                        <td align="right" style="font-size: 13px; color: ${EMAIL_THEME.primary}; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600;">-$${Number(order.discount_amount).toFixed(2)} MXN</td>
                       </tr>` : ''}
                       <tr>
-                        <td style="font-size: 16px; font-weight: 700; color: ${EMAIL_THEME.surface}; padding: 10px 0 0 0; border-top: 1px solid ${EMAIL_THEME.border};">Total Pagado:</td>
-                        <td align="right" style="font-size: 18px; font-weight: 700; color: ${EMAIL_THEME.accent}; font-family: monospace; padding: 10px 0 0 0; border-top: 1px solid ${EMAIL_THEME.border};">$${Number(order.total).toFixed(2)} MXN</td>
+                        <td style="font-size: 15px; font-weight: 700; color: ${EMAIL_THEME.text}; padding: 12px 0 0 0; border-top: 1px solid ${EMAIL_THEME.border};">Total pagado:</td>
+                        <td align="right" style="font-size: 17px; font-weight: 700; color: ${EMAIL_THEME.ctaBg}; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; padding: 12px 0 0 0; border-top: 1px solid ${EMAIL_THEME.border};">
+                          ${isCourtesy ? 'Cortesía ($0.00 MXN)' : `$${Number(order.total).toFixed(2)} MXN`}
+                        </td>
                       </tr>
                     </table>
 
-                    <!-- QR Code & Direct Ticket Link (works for both Guests and Registered Users) -->
-                    <div style="background-color: ${EMAIL_THEME.dark}; border-radius: 16px; padding: 24px; margin: 24px 0; text-align: center; border: 1px solid ${EMAIL_THEME.borderAccent};">
-                      <p style="margin: 0 0 12px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: ${EMAIL_THEME.contrast};">
+                    <!-- QR Code & Direct Ticket Link -->
+                    <div style="background-color: ${EMAIL_THEME.subcardBg}; border-radius: 12px; padding: 24px 20px; margin: 0 0 20px 0; text-align: center; border: 1px solid ${EMAIL_THEME.border};">
+                      <p style="margin: 0 0 14px 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: ${EMAIL_THEME.ctaBg};">
                         Código QR Oficial de Acceso
                       </p>
-                      <div style="display: inline-block; background-color: #ffffff; padding: 14px; border-radius: 16px;">
-                        <img src="${qrImageUrl}" alt="Código QR de acceso Orden ${order.id}" width="200" height="200" style="display: block; border: 0;" />
+                      <div style="display: inline-block; background-color: #FFFFFF; padding: 14px; border-radius: 12px;">
+                        <img src="${qrImageUrl}" alt="Código QR de acceso Orden #${orderShortId}" width="200" height="200" style="display: block; border: 0;" />
                       </div>
-                      <p style="margin: 12px 0 16px 0; font-size: 11px; font-family: monospace; color: ${EMAIL_THEME.surface}; opacity: 0.75;">
-                        BOLETOCOQUETO-PASS-${order.id.substring(0, 8).toUpperCase()}
+                      <p style="margin: 12px 0 18px 0; font-size: 12px; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; color: ${EMAIL_THEME.textVariant};">
+                        BOLETOCOQUETO-PASS-${orderShortId}
                       </p>
-                      <a href="${ticketUrl}" target="_blank" style="display: inline-block; background-color: ${EMAIL_THEME.accent}; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 999px;">
-                        Ver y Descargar Mi Boleto Digital
+                      <a href="${ticketUrl}" target="_blank" style="display: inline-block; background-color: ${EMAIL_THEME.ctaBg}; color: ${EMAIL_THEME.ctaText}; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 8px;">
+                        Ver y descargar mi boleto digital
                       </a>
                     </div>
 
-                    <!-- Instructions / CTA -->
-                    <div style="background-color: ${EMAIL_THEME.primaryAlertBg}; border-radius: 16px; padding: 18px; margin: 24px 0; border: 1px solid ${EMAIL_THEME.borderAccent};">
-                      <p style="margin: 0; font-size: 13px; color: ${EMAIL_THEME.surface}; line-height: 1.5;">
-                        📲 <strong>Instrucciones de Acceso:</strong> Presenta el código QR de este correo o abre el enlace superior desde tu celular en la entrada del evento. No compartas este enlace ni tu código QR con terceros.
+                    <!-- Access Instructions -->
+                    <div style="background-color: ${EMAIL_THEME.primaryContainer}; border-radius: 12px; padding: 16px 18px; border: 1px solid rgba(220, 188, 231, 0.3);">
+                      <p style="margin: 0; font-size: 13px; color: ${EMAIL_THEME.onPrimaryContainer}; line-height: 1.55;">
+                        <strong style="font-weight: 700;">Instrucciones de acceso:</strong> Presenta el código QR de este correo o abre el enlace superior desde tu celular en la entrada del recinto. No compartas tu enlace ni tu código QR con terceros.
                       </p>
                     </div>
                   </td>
@@ -257,10 +271,10 @@ serve(async (req: Request) => {
 
                 <!-- Footer -->
                 <tr>
-                  <td style="background-color: ${EMAIL_THEME.headerBg}; padding: 20px 30px; text-align: center; border-top: 1px solid ${EMAIL_THEME.border};">
-                    <p style="margin: 0; font-size: 11px; color: ${EMAIL_THEME.surface}; opacity: 0.6; line-height: 1.5;">
-                      © 2026 BoletoCoqueto · Tu entrada directa a la música en vivo · boletocoqueto.com<br>
-                      Boleto digital protegido con código QR antifraude y respaldo PayPal.
+                  <td style="background-color: ${EMAIL_THEME.subcardBg}; padding: 18px 28px; text-align: center; border-top: 1px solid ${EMAIL_THEME.border};">
+                    <p style="margin: 0; font-size: 11px; color: ${EMAIL_THEME.muted}; line-height: 1.6;">
+                      © 2026 BoletoCoqueto · boletocoqueto.com<br>
+                      Boletos digitales con código QR antifraude · Todos los precios en MXN.
                     </p>
                   </td>
                 </tr>

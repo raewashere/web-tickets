@@ -290,9 +290,10 @@ serve(async (req: Request) => {
             ? `${storeBaseUrl.replace(/\/$/, '')}/ticket/${order.id}?token=${order.access_token}`
             : `${storeBaseUrl.replace(/\/$/, '')}/my-tickets/${order.id}`;
 
-          const badgeBg = approved ? 'rgba(16, 185, 129, 0.2)' : 'rgba(245, 158, 11, 0.2)';
-          const badgeColor = approved ? '#34d399' : '#fbbf24';
-          const badgeLabel = approved ? '✓ Reembolso Aprobado' : 'ℹ Solicitud de Reembolso Declinada';
+          const badgeBg = approved ? '#543E00' : '#93000A';
+          const badgeColor = approved ? '#FFE09E' : '#FFDAD6';
+          const badgeBorder = approved ? 'rgba(255, 209, 102, 0.35)' : 'rgba(255, 180, 171, 0.35)';
+          const badgeLabel = approved ? 'Reembolso Aprobado' : 'Solicitud Declinada';
           const headline = approved
             ? 'Tu reembolso ha sido procesado'
             : 'Actualización sobre tu solicitud de reembolso';
@@ -302,63 +303,73 @@ serve(async (req: Request) => {
 
           const htmlEmail = `
             <!DOCTYPE html>
-            <html lang="es">
+            <html lang="es-MX">
             <head>
               <meta charset="UTF-8">
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
               <title>${headline} — BoletoCoqueto</title>
+              <link rel="preconnect" href="https://fonts.googleapis.com">
+              <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+              <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
             </head>
-            <body style="margin: 0; padding: 0; background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f8fafc;">
-              <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0f172a; padding: 40px 15px;">
+            <body style="margin: 0; padding: 0; background-color: #151315; font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #E7E1E6;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #151315; padding: 36px 14px;">
                 <tr>
                   <td align="center">
-                    <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: #1e293b; border-radius: 24px; overflow: hidden; border: 1px solid #334155;">
+                    <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: #211F21; border-radius: 16px; overflow: hidden; border: 1px solid #4B454C;">
+                      <!-- Brand Header -->
                       <tr>
-                        <td style="background-color: #090d16; padding: 30px; text-align: center; border-bottom: 1px solid #334155;">
-                          <span style="display: inline-block; background-color: ${badgeBg}; color: ${badgeColor}; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;">
+                        <td style="background-color: #210B2C; padding: 30px 28px; text-align: center; border-bottom: 1px solid #4B454C;">
+                          <div style="font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: #F7EDF9; margin-bottom: 14px;">
+                            Boleto<span style="color: #FFD166;">Coqueto</span>
+                          </div>
+                          <span style="display: inline-block; background-color: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;">
                             ${badgeLabel}
                           </span>
-                          <h1 style="margin: 0; font-size: 22px; font-weight: 900; color: #ffffff;">${headline}</h1>
-                          <p style="margin: 8px 0 0 0; font-size: 13px; color: #94a3b8;">Orden #${orderShortId} · ${eventName}</p>
+                          <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #F7EDF9; line-height: 1.25;">${headline}</h1>
+                          <p style="margin: 8px 0 0 0; font-size: 13px; color: #DCBCE7; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600;">Orden #${orderShortId} · ${eventName}</p>
                         </td>
                       </tr>
+
+                      <!-- Body -->
                       <tr>
-                        <td style="padding: 30px;">
-                          <p style="font-size: 15px; color: #cbd5e1; line-height: 1.6; margin-top: 0;">
-                            Hola <strong style="color: #ffffff;">${customerName}</strong>,
+                        <td style="padding: 28px;">
+                          <p style="font-size: 15px; color: #E7E1E6; line-height: 1.6; margin: 0 0 12px 0;">
+                            Hola <strong style="font-weight: 700;">${customerName}</strong>,
                           </p>
-                          <p style="font-size: 14px; color: #cbd5e1; line-height: 1.6;">
+                          <p style="font-size: 14px; color: #CEC4CE; line-height: 1.6; margin: 0 0 22px 0;">
                             ${
                               approved
-                                ? `Te confirmamos que tu solicitud de reembolso para <strong>${eventName}</strong> (${venueName}) ha sido <strong>aprobada</strong>.`
-                                : `Hemos revisado tu solicitud de reembolso para <strong>${eventName}</strong> (${venueName}) y en esta ocasión ha sido <strong>declinada</strong>.`
+                                ? `Te confirmamos que tu solicitud de reembolso para <strong style="color: #E7E1E6;">${eventName}</strong> (${venueName}) ha sido <strong style="color: #FFD166;">aprobada</strong>.`
+                                : `Hemos revisado tu solicitud de reembolso para <strong style="color: #E7E1E6;">${eventName}</strong> (${venueName}) y en esta ocasión ha sido <strong style="color: #E7E1E6;">declinada</strong>.`
                             }
                           </p>
 
-                          <div style="background-color: #0f172a; border-radius: 16px; padding: 20px; border: 1px solid #334155; margin: 24px 0;">
-                            <p style="margin: 4px 0; font-size: 13px; color: #94a3b8;">
-                              <strong>Orden:</strong> #${orderShortId}
+                          <div style="background-color: #1C1A1C; border-radius: 12px; padding: 18px 20px; border: 1px solid #4B454C; margin: 0 0 22px 0;">
+                            <p style="margin: 4px 0; font-size: 13px; color: #CEC4CE;">
+                              <strong style="color: #E7E1E6;">Orden:</strong>
+                              <span style="font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">#${orderShortId}</span>
                             </p>
                             ${
                               approved
-                                ? `<p style="margin: 8px 0 4px 0; font-size: 15px; color: #34d399; font-weight: 800;">
+                                ? `<p style="margin: 10px 0 4px 0; font-size: 15px; color: #FFD166; font-weight: 700; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">
                                      Monto reembolsado: ${refundAmountFormatted}
                                    </p>`
                                 : ''
                             }
                             ${
                               paypalRefundId
-                                ? `<p style="margin: 4px 0; font-size: 12px; color: #94a3b8; font-family: monospace;">
+                                ? `<p style="margin: 4px 0; font-size: 12px; color: #CEC4CE; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">
                                      Folio PayPal: ${paypalRefundId}
                                    </p>`
                                 : ''
                             }
-                            <p style="margin: 12px 0 0 0; padding-top: 12px; border-top: 1px solid #1e293b; font-size: 13px; color: #e2e8f0;">
+                            <p style="margin: 12px 0 0 0; padding-top: 12px; border-top: 1px solid #4B454C; font-size: 13px; color: #E7E1E6; line-height: 1.55;">
                               <strong>Nota de administración:</strong> "${cleanAdminNotes}"
                             </p>
                           </div>
 
-                          <p style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
+                          <p style="font-size: 13px; color: #CEC4CE; line-height: 1.6; margin: 0 0 24px 0;">
                             ${
                               approved
                                 ? 'El saldo se verá reflejado automáticamente en tu cuenta de PayPal o tarjeta bancaria según los tiempos de procesamiento de tu institución financiera (generalmente de 1 a 5 días hábiles). El código QR de esta orden ha quedado cancelado.'
@@ -366,17 +377,19 @@ serve(async (req: Request) => {
                             }
                           </p>
 
-                          <div style="text-align: center; margin: 28px 0 10px 0;">
-                            <a href="${ticketUrl}" style="display: inline-block; background-color: #06b6d4; color: #020617; font-size: 13px; font-weight: 900; padding: 12px 24px; border-radius: 12px; text-decoration: none;">
-                              Ver Estado de mi Orden
+                          <div style="text-align: center; margin: 0 0 6px 0;">
+                            <a href="${ticketUrl}" style="display: inline-block; background-color: #FFD166; color: #261A00; font-size: 14px; font-weight: 700; padding: 12px 24px; border-radius: 8px; text-decoration: none;">
+                              Ver estado de mi orden
                             </a>
                           </div>
                         </td>
                       </tr>
+
+                      <!-- Footer -->
                       <tr>
-                        <td style="background-color: #090d16; padding: 20px 30px; text-align: center; border-top: 1px solid #334155;">
-                          <p style="margin: 0; font-size: 11px; color: #64748b;">
-                            © 2026 BoletoCoqueto · Notificación automática de reembolsos.
+                        <td style="background-color: #1C1A1C; padding: 18px 28px; text-align: center; border-top: 1px solid #4B454C;">
+                          <p style="margin: 0; font-size: 11px; color: #978E98; line-height: 1.6;">
+                            © 2026 BoletoCoqueto · boletocoqueto.com · Notificación automática de reembolsos.
                           </p>
                         </td>
                       </tr>

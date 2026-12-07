@@ -46,32 +46,38 @@ function buildWaitlistEmailHtml(params: {
 
   return `
     <!DOCTYPE html>
-    <html lang="es">
+    <html lang="es-MX">
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>¡Boletos Liberados para ${eventName}! — BoletoCoqueto</title>
+      <title>¡Boletos liberados para ${eventName}! — BoletoCoqueto</title>
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
     </head>
-    <body style="margin: 0; padding: 0; background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f8fafc;">
-      <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0f172a; padding: 40px 15px;">
+    <body style="margin: 0; padding: 0; background-color: #151315; font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #E7E1E6;">
+      <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #151315; padding: 36px 14px;">
         <tr>
           <td align="center">
-            <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: #1e293b; border-radius: 24px; overflow: hidden; border: 1px solid #334155;">
-              <!-- Header -->
+            <table width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: #211F21; border-radius: 16px; overflow: hidden; border: 1px solid #4B454C;">
+              <!-- Brand Header -->
               <tr>
-                <td style="background-color: #090d16; padding: 30px; text-align: center; border-bottom: 1px solid #334155;">
-                  <span style="display: inline-block; background-color: rgba(245, 158, 11, 0.2); color: #fbbf24; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;">
-                    🔔 Alerta Prioritaria · Lista de Espera
+                <td style="background-color: #210B2C; padding: 30px 28px; text-align: center; border-bottom: 1px solid #4B454C;">
+                  <div style="font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: #F7EDF9; margin-bottom: 14px;">
+                    Boleto<span style="color: #FFD166;">Coqueto</span>
+                  </div>
+                  <span style="display: inline-block; background-color: #543E00; color: #FFE09E; border: 1px solid rgba(255, 209, 102, 0.35); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;">
+                    Alerta Prioritaria · Lista de Espera
                   </span>
-                  <h1 style="margin: 0; font-size: 24px; font-weight: 900; color: #ffffff;">¡Se liberaron boletos!</h1>
-                  <p style="margin: 8px 0 0 0; font-size: 13px; color: #94a3b8;">${artistName ? `${artistName} · ` : ''}${eventName}</p>
+                  <h1 style="margin: 0; font-size: 24px; font-weight: 700; color: #F7EDF9; line-height: 1.25;">¡Se liberaron boletos!</h1>
+                  <p style="margin: 8px 0 0 0; font-size: 13px; color: #DCBCE7; font-weight: 600;">${artistName ? `${artistName} · ` : ''}${eventName}</p>
                 </td>
               </tr>
 
               ${
                 flyerUrl
                   ? `<tr>
-                      <td style="padding: 0; background-color: #090d16; text-align: center;">
+                      <td style="padding: 0; background-color: #1C1A1C; text-align: center; border-bottom: 1px solid #4B454C;">
                         <img src="${flyerUrl}" alt="${eventName}" style="width: 100%; max-height: 240px; object-fit: cover; display: block;" />
                       </td>
                     </tr>`
@@ -80,40 +86,42 @@ function buildWaitlistEmailHtml(params: {
 
               <!-- Body -->
               <tr>
-                <td style="padding: 30px;">
-                  <p style="font-size: 15px; color: #cbd5e1; line-height: 1.6; margin-top: 0;">
-                    Estabas anotado en la lista de espera y tenemos excelentes noticias: <strong>acaban de liberarse lugares</strong> para el evento:
+                <td style="padding: 28px;">
+                  <p style="font-size: 15px; color: #E7E1E6; line-height: 1.6; margin: 0 0 20px 0;">
+                    Estabas anotado en la lista de espera y tenemos excelentes noticias: <strong style="font-weight: 700;">acaban de liberarse lugares</strong> para el show:
                   </p>
 
-                  <div style="background-color: #0f172a; border-radius: 16px; padding: 20px; border: 1px solid #334155; margin: 22px 0;">
-                    <h2 style="margin: 0 0 10px 0; font-size: 18px; font-weight: 800; color: #ffffff;">${eventName}</h2>
-                    <p style="margin: 5px 0; font-size: 13px; color: #cbd5e1;">📍 <strong>Recinto:</strong> ${venueName}</p>
-                    <p style="margin: 5px 0; font-size: 13px; color: #cbd5e1;">📅 <strong>Fecha:</strong> ${eventDateFormatted}</p>
-                    <p style="margin: 5px 0; font-size: 13px; color: #fbbf24;">🎟️ <strong>Localidad solicitada:</strong> ${ticketTypeName || 'Cualquier localidad'}</p>
+                  <div style="background-color: #1C1A1C; border-radius: 12px; padding: 18px 20px; border: 1px solid #4B454C; margin: 0 0 20px 0;">
+                    <h2 style="margin: 0 0 10px 0; font-size: 18px; font-weight: 700; color: #E7E1E6;">${eventName}</h2>
+                    <p style="margin: 5px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Recinto:</strong> ${venueName}</p>
+                    <p style="margin: 5px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Fecha:</strong> ${eventDateFormatted}</p>
+                    <p style="margin: 5px 0; font-size: 13px; color: #FFD166; font-weight: 600;"><strong>Localidad solicitada:</strong> ${ticketTypeName || 'Cualquier localidad'}</p>
                   </div>
 
-                  <p style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
-                    ⚠️ <strong>Importante:</strong> Los boletos liberados son limitados y se asignan conforme se complete la compra en la plataforma. Te recomendamos asegurar tus entradas lo antes posible.
-                  </p>
+                  <div style="background-color: #3B234A; border-radius: 12px; padding: 14px 16px; border: 1px solid rgba(220, 188, 231, 0.3); margin: 0 0 24px 0;">
+                    <p style="margin: 0; font-size: 13px; color: #F2DAFF; line-height: 1.55;">
+                      <strong style="font-weight: 700;">Importante:</strong> Los boletos liberados son limitados y se asignan conforme se complete la compra en la plataforma. Te recomendamos asegurar tus boletos lo antes posible.
+                    </p>
+                  </div>
 
-                  <div style="text-align: center; margin: 30px 0 12px 0;">
-                    <a href="${eventUrl}" style="display: inline-block; background-color: #f59e0b; color: #020617; font-size: 14px; font-weight: 900; padding: 14px 28px; border-radius: 14px; text-decoration: none; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);">
-                      🎟️ Comprar mis Boletos Ahora
+                  <div style="text-align: center; margin: 0 0 20px 0;">
+                    <a href="${eventUrl}" style="display: inline-block; background-color: #FFD166; color: #261A00; font-size: 14px; font-weight: 700; padding: 13px 26px; border-radius: 8px; text-decoration: none;">
+                      Comprar mis boletos ahora
                     </a>
                   </div>
 
-                  <p style="font-size: 11px; color: #64748b; text-align: center; margin-top: 20px;">
+                  <p style="font-size: 11px; color: #978E98; text-align: center; margin: 0; line-height: 1.5;">
                     Si el botón no abre directamente, copia y pega este enlace en tu navegador:<br>
-                    <a href="${eventUrl}" style="color: #38bdf8; word-break: break-all;">${eventUrl}</a>
+                    <a href="${eventUrl}" style="color: #DCBCE7; word-break: break-all; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">${eventUrl}</a>
                   </p>
                 </td>
               </tr>
 
               <!-- Footer -->
               <tr>
-                <td style="background-color: #090d16; padding: 20px 30px; text-align: center; border-top: 1px solid #334155;">
-                  <p style="margin: 0; font-size: 11px; color: #64748b;">
-                    © 2026 BoletoCoqueto · Recibiste este correo porque te registraste en la lista de espera del evento.
+                <td style="background-color: #1C1A1C; padding: 18px 28px; text-align: center; border-top: 1px solid #4B454C;">
+                  <p style="margin: 0; font-size: 11px; color: #978E98; line-height: 1.6;">
+                    © 2026 BoletoCoqueto · boletocoqueto.com · Recibiste este correo porque te registraste en la lista de espera del evento.
                   </p>
                 </td>
               </tr>
