@@ -9,13 +9,14 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { DateTimeInputComponent } from '@ticketflow/shared-ui';
 import type { EventType } from '@ticketflow/models';
 import type { SearchFilterParams } from './search.service';
 
 @Component({
   selector: 'store-filter-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DateTimeInputComponent],
   template: `
     <div class="flex flex-col gap-gutter-lg p-5 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface">
       <div class="flex items-center justify-between pb-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
@@ -79,23 +80,23 @@ import type { SearchFilterParams } from './search.service';
 
         <div class="space-y-2.5">
           <div>
-            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block mb-1">A partir de:</span>
-            <input
-              type="date"
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block mb-1">A partir de (dd/MM/aaaa):</span>
+            <tf-date-time-input
               [(ngModel)]="dateFrom"
               (ngModelChange)="onFilterChange()"
-              class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm transition-colors duration-state-change"
-            />
+              [includeTime]="false"
+              ariaLabel="Fecha desde en formato dd/MM/aaaa"
+            ></tf-date-time-input>
           </div>
 
           <div>
-            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block mb-1">Hasta:</span>
-            <input
-              type="date"
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block mb-1">Hasta (dd/MM/aaaa):</span>
+            <tf-date-time-input
               [(ngModel)]="dateTo"
               (ngModelChange)="onFilterChange()"
-              class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm transition-colors duration-state-change"
-            />
+              [includeTime]="false"
+              ariaLabel="Fecha hasta en formato dd/MM/aaaa"
+            ></tf-date-time-input>
           </div>
         </div>
       </div>

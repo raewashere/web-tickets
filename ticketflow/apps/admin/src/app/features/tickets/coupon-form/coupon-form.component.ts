@@ -19,7 +19,7 @@ import {
 import { TicketsService, UpsertCouponDto } from '../tickets.service';
 import { AuthService } from '@ticketflow/data-access';
 import type { Coupon, CouponType, TicketType } from '@ticketflow/models';
-import { SpinnerComponent } from '@ticketflow/shared-ui';
+import { DateTimeInputComponent, SpinnerComponent } from '@ticketflow/shared-ui';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
 @Component({
@@ -29,6 +29,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
     CommonModule,
     ReactiveFormsModule,
     SpinnerComponent,
+    DateTimeInputComponent,
     RouterModule,
   ],
   template: `
@@ -175,26 +176,29 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Valid From -->
             <div>
-              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
-                Válido Desde *
+              <label for="couponValidFrom" class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                Válido Desde * <span class="font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">(dd/MM/aaaa)</span>
               </label>
-              <input
-                type="datetime-local"
+              <tf-date-time-input
+                inputId="couponValidFrom"
                 formControlName="valid_from"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-              />
+                [includeTime]="true"
+                [required]="true"
+                ariaLabel="Fecha de inicio del cupón en formato dd/MM/aaaa"
+              ></tf-date-time-input>
             </div>
 
             <!-- Valid Until -->
             <div>
-              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
+              <label for="couponValidUntil" class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Válido Hasta (opcional)
               </label>
-              <input
-                type="datetime-local"
+              <tf-date-time-input
+                inputId="couponValidUntil"
                 formControlName="valid_until"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-              />
+                [includeTime]="true"
+                ariaLabel="Fecha de expiración del cupón en formato dd/MM/aaaa"
+              ></tf-date-time-input>
             </div>
           </div>
 

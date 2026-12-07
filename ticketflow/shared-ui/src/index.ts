@@ -20,4 +20,13 @@ export type {
   BrandLogoSize,
   BrandLogoTheme,
 } from './lib/brand-logo/brand-logo';
+export {
+  DateTimeInputComponent,
+  parseMxDateString,
+  parseTime24String,
+  splitIsoToMxDisplay,
+  formatMxDateKeystroke,
+  formatTime24Keystroke,
+} from './lib/date-time-input/date-time-input';
+export type { ParsedMxDate } from './lib/date-time-input/date-time-input';
 

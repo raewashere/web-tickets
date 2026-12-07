@@ -22,7 +22,7 @@ import type {
   VenueWithConfigurations,
   CouponType,
 } from '@ticketflow/models';
-import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
+import { DateTimeInputComponent, SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
 
 export interface SkuTierRow {
   id?: string;
@@ -75,6 +75,7 @@ export interface VenueSelectOption {
     FormsModule,
     RouterModule,
     SpinnerComponent,
+    DateTimeInputComponent,
     EventAddressPickerComponent,
   ],
   template: `
@@ -209,16 +210,20 @@ export interface VenueSelectOption {
                 />
               </label>
 
-              <label class="flex flex-col gap-1.5">
-                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Fecha y hora del show *</span>
-                <input
-                  type="datetime-local"
+              <div class="flex flex-col gap-1.5">
+                <label for="eventDateInput" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                  Fecha y hora del show * <span class="font-normal text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">(dd/MM/aaaa · 24h)</span>
+                </label>
+                <tf-date-time-input
+                  inputId="eventDateInput"
                   [(ngModel)]="eventDateInput"
                   name="eventDateInput"
-                  required
-                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-body-sm"
-                />
-              </label>
+                  [includeTime]="true"
+                  [required]="true"
+                  [showPreview]="true"
+                  ariaLabel="Fecha del evento en formato dd/MM/aaaa"
+                ></tf-date-time-input>
+              </div>
 
               <label class="flex flex-col gap-1.5">
                 <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Apertura de puertas (opcional)</span>
@@ -877,14 +882,14 @@ export interface VenueSelectOption {
                   <label [for]="'recurringDate_' + dIdx" class="font-label text-label-sm text-light-primary dark:text-dark-primary shrink-0">
                     Fecha #{{ dIdx + 2 }}
                   </label>
-                  <input
-                    [id]="'recurringDate_' + dIdx"
-                    type="datetime-local"
+                  <tf-date-time-input
+                    [inputId]="'recurringDate_' + dIdx"
                     [(ngModel)]="dRow.dateInput"
                     [name]="'recurringDate_' + dIdx"
-                    [attr.aria-label]="'Fecha y hora adicional #' + (dIdx + 2)"
-                    class="w-full sm:max-w-xs px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
-                  />
+                    [includeTime]="true"
+                    [ariaLabel]="'Fecha adicional #' + (dIdx + 2) + ' en formato dd/MM/aaaa'"
+                    class="w-full sm:max-w-sm"
+                  ></tf-date-time-input>
                   <span
                     *ngIf="dRow.dateInput"
                     class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
