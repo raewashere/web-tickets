@@ -176,7 +176,7 @@ export class OrderConfirmationComponent implements OnInit {
     try {
       const { data, error } = await this.supabase
         .from('orders')
-        .select('*, events(*, venues(*), artists(*)), order_items(*, ticket_types(*)), coupons(*)')
+        .select('*, events(*, venues(*), artists(id, name, photo_url)), order_items(*, ticket_types(*)), coupons(*)')
         .eq('id', id)
         .single();
 

@@ -179,6 +179,12 @@ export interface Order {
   guest_name: string | null;
   /** Unique token for public ticket access (/ticket/:id?token=...) */
   access_token: string;
+  /** Signed rotating QR payload (BC2.<order_id>.<qr_version>.<hmac32>) */
+  qr_token?: string | null;
+  /** Incremented on each ticket transfer to revoke previous QR codes */
+  qr_version?: number;
+  /** Timestamp of the last ticket email sent for rate limiting */
+  last_email_sent_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -284,6 +290,20 @@ export interface Payout {
   processed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type SecurityAuditSeverity = 'info' | 'warn' | 'high' | 'critical';
+
+export interface SecurityAuditLog {
+  id: string;
+  created_at: string;
+  severity: SecurityAuditSeverity;
+  event_type: string;
+  actor_user_id: string | null;
+  actor_ip: string | null;
+  target_table: string | null;
+  target_id: string | null;
+  metadata: Record<string, unknown>;
 }
 
 

@@ -126,102 +126,52 @@ export class EventStaffService {
   }
 
   /**
-   * Look up invitation by secure token (public for accept-invite page).
+   * Look up invitation by secure token via SECURITY DEFINER RPC (public for accept-invite page).
    */
   async getInvitationByToken(token: string): Promise<StaffInvitationWithRelations | null> {
-    const { data, error } = await this.supabase
-      .from('staff_invitations')
-      .select('*, events(id, name, event_date, flyer_url)')
-      .eq('token', token)
-      .maybeSingle();
+    const { data, error } = await this.supabase.rpc('get_staff_invitation_by_token', {
+      p_token: token,
+    });
 
     if (error) {
       console.error('Error fetching invitation by token:', error);
       throw error;
     }
 
-    return data as StaffInvitationWithRelations | null;
+    if (!data) return null;
+    const row = Array.isArray(data) ? (data[0] ?? null) : data;
+    if (!row || typeof row !== 'object' || (row as { found?: boolean }).found === false) {
+      return null;
+    }
+    return row as StaffInvitationWithRelations;
   }
 
   /**
-   * Accept an invitation with the logged-in user account.
+   * Accept an invitation with the logged-in user account exclusively via SECURITY DEFINER RPC.
    */
   async acceptInvitation(
     token: string,
-    userId: string
+    _userId?: string
   ): Promise<{ success: boolean; eventId?: string; error?: string }> {
-    // Primary path: atomic SECURITY DEFINER RPC (Migration 023)
     const { data: rpcRes, error: rpcErr } = await this.supabase.rpc('accept_staff_invitation', {
       p_token: token,
     });
 
-    if (!rpcErr && rpcRes) {
-      const parsed = rpcRes as { success: boolean; eventId?: string; error?: string };
-      return parsed;
-    }
-
-    // Fallback path if RPC is not yet deployed
-    const invite = await this.getInvitationByToken(token);
-
-    if (!invite) {
-      return { success: false, error: 'Invitación no encontrada o token inválido.' };
-    }
-
-    if (invite.status === 'revoked' || invite.status === 'expired') {
-      return { success: false, error: 'Esta invitación ha sido revocada o expiró.' };
-    }
-
-    if (new Date(invite.expires_at) < new Date()) {
-      return { success: false, error: 'Esta invitación ha expirado.' };
-    }
-
-    const { data: activeAssignments } = await this.supabase
-      .from('event_staff')
-      .select('id, event_id, events(name)')
-      .eq('user_id', userId)
-      .eq('status', 'accepted');
-
-    const otherActive = (activeAssignments || []).find((a) => a.event_id !== invite.event_id);
-    if (otherActive) {
-      const eventName = (otherActive as unknown as { events?: { name?: string } }).events?.name || 'otro evento';
+    if (rpcErr) {
+      console.error('Error accepting staff invitation:', rpcErr);
       return {
         success: false,
-        error: `Ya tienes una asignación activa para el evento "${eventName}". Un validador solo puede trabajar en un evento a la vez.`,
+        error: rpcErr.message || 'No fue posible aceptar la invitación.',
       };
     }
 
-    const { data: roles } = await this.supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId);
-
-    const hasDoormanRole = (roles || []).some((r: { role: string }) => r.role === 'doorman');
-    if (!hasDoormanRole) {
-      await this.supabase.from('user_roles').insert({ user_id: userId, role: 'doorman' });
+    if (!rpcRes) {
+      return {
+        success: false,
+        error: 'No se recibió respuesta al aceptar la invitación.',
+      };
     }
 
-    const { error: staffErr } = await this.supabase
-      .from('event_staff')
-      .upsert(
-        {
-          event_id: invite.event_id,
-          user_id: userId,
-          invited_by: invite.invited_by,
-          status: 'accepted',
-        },
-        { onConflict: 'event_id,user_id' }
-      );
-
-    if (staffErr) {
-      console.error('Error inserting event_staff:', staffErr);
-      return { success: false, error: 'Error al registrar la asignación de personal.' };
-    }
-
-    await this.supabase
-      .from('staff_invitations')
-      .update({ status: 'accepted' })
-      .eq('id', invite.id);
-
-    return { success: true, eventId: invite.event_id };
+    return rpcRes as { success: boolean; eventId?: string; error?: string };
   }
 }

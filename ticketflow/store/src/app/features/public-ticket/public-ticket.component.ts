@@ -15,6 +15,7 @@ import { ButtonComponent, BadgeComponent, SpinnerComponent, BrandLogoComponent }
 
 export interface PublicOrderData {
   id: string;
+  qr_token?: string | null;
   status: string;
   guest_name?: string | null;
   guest_email?: string | null;
@@ -476,7 +477,7 @@ export class PublicTicketComponent implements OnInit {
         this.order.set(orderData);
 
         if (orderData.status === 'confirmed' && isPlatformBrowser(this.platformId)) {
-          const payload = `TICKETFLOW-AUTH-${orderData.id}`;
+          const payload = orderData.qr_token || `TICKETFLOW-AUTH-${orderData.id}`;
           const url = await generateQrDataUrl(payload, 400);
           this.qrDataUrl.set(url);
         }

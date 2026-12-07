@@ -19,11 +19,21 @@ export interface MetaPixelParams {
   num_items?: number;
 }
 
+/** Typed Meta Pixel fbq stub function */
+interface MetaFbqFunction {
+  (...args: unknown[]): void;
+  callMethod?: (...args: unknown[]) => void;
+  queue: unknown[][];
+  push: MetaFbqFunction;
+  loaded: boolean;
+  version: string;
+}
+
 /** Augment the global window to include fbq */
 declare global {
   interface Window {
-    fbq?: (...args: unknown[]) => void;
-    _fbq?: unknown;
+    fbq?: MetaFbqFunction;
+    _fbq?: MetaFbqFunction;
   }
 }
 
@@ -52,8 +62,11 @@ export class MetaPixelService {
   load(pixelId: string | null | undefined): void {
     if (!pixelId || typeof window === 'undefined') return;
 
+    const cleanId = pixelId.trim();
+    if (!/^[0-9]{10,20}$/.test(cleanId)) return;
+
     // Already loaded for the same artist — nothing to do
-    if (this.activePixelId === pixelId) {
+    if (this.activePixelId === cleanId) {
       this.track('PageView');
       return;
     }
@@ -63,8 +76,8 @@ export class MetaPixelService {
       this.unload();
     }
 
-    this.activePixelId = pixelId;
-    this.injectScript(pixelId);
+    this.activePixelId = cleanId;
+    this.injectScript(cleanId);
   }
 
   /**
@@ -108,13 +121,38 @@ export class MetaPixelService {
     const doc = this.document;
     const head = doc.head || doc.getElementsByTagName('head')[0];
 
-    // Inline Meta Pixel base code (minimized)
+    // Initialize window.fbq stub directly in TypeScript (no inline script evaluation)
+    if (!window.fbq) {
+      const fbqStub: MetaFbqFunction = Object.assign(
+        (...args: unknown[]) => {
+          if (fbqStub.callMethod) {
+            fbqStub.callMethod.apply(fbqStub, args);
+          } else {
+            fbqStub.queue.push(args);
+          }
+        },
+        {
+          queue: [] as unknown[][],
+          loaded: true,
+          version: '2.0',
+        }
+      ) as MetaFbqFunction;
+      fbqStub.push = fbqStub;
+      window.fbq = fbqStub;
+      if (!window._fbq) {
+        window._fbq = fbqStub;
+      }
+    }
+
+    // Load Meta Pixel SDK exclusively via script.src
     const script = doc.createElement('script');
     script.id = this.SCRIPT_ID;
-    script.type = 'text/javascript';
     script.async = true;
-    script.innerHTML = this.buildPixelSnippet(pixelId);
+    script.src = 'https://connect.facebook.net/en_US/fbevents.js';
     head.appendChild(script);
+
+    window.fbq('init', pixelId);
+    window.fbq('track', 'PageView');
 
     // <noscript> fallback img
     const noscript = doc.createElement('noscript');
@@ -123,14 +161,8 @@ export class MetaPixelService {
     img.height = 1;
     img.width = 1;
     img.style.display = 'none';
-    img.src = `https://www.facebook.com/tr?id=${pixelId}&ev=PageView&noscript=1`;
+    img.src = `https://www.facebook.com/tr?id=${encodeURIComponent(pixelId)}&ev=PageView&noscript=1`;
     noscript.appendChild(img);
     head.appendChild(noscript);
-  }
-
-  private buildPixelSnippet(pixelId: string): string {
-    // Standard Meta Pixel base code (from Meta documentation)
-    // eslint-disable-next-line max-len
-    return `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixelId}');fbq('track','PageView');`;
   }
 }

@@ -313,9 +313,12 @@ export class LoginComponent implements OnInit {
     this.successMessage.set(null);
     const target = mode === 'register' ? '/register' : '/login';
     if (!this.router.url.startsWith(target)) {
-      const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      const rawReturnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      const safeReturnUrl = this.isSafeRelativePath(rawReturnUrl)
+        ? rawReturnUrl.trim()
+        : null;
       this.router.navigate([target], {
-        queryParams: returnUrl ? { returnUrl } : undefined,
+        queryParams: safeReturnUrl ? { returnUrl: safeReturnUrl } : undefined,
         replaceUrl: true,
       });
     }
@@ -390,7 +393,10 @@ export class LoginComponent implements OnInit {
     this.errorMessage.set(null);
 
     try {
-      const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/dashboard';
+      const rawReturnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      const returnUrl = this.isSafeRelativePath(rawReturnUrl)
+        ? rawReturnUrl.trim()
+        : '/dashboard';
       const { error } = await this.auth.signInWithGoogle('artist', returnUrl);
       if (error) {
         throw error;
@@ -470,19 +476,28 @@ export class LoginComponent implements OnInit {
     }
   }
 
+  private isSafeRelativePath(path: string | null | undefined): path is string {
+    if (!path) return false;
+    const trimmed = path.trim();
+    return /^\/(?!\/)/.test(trimmed) && !trimmed.includes('\\');
+  }
+
   private resolvePostLoginUrl(): string {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    const rawReturnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    const safeReturnUrl = this.isSafeRelativePath(rawReturnUrl)
+      ? rawReturnUrl.trim()
+      : null;
+
     if (this.auth.isDoormanOnly()) {
       if (
-        returnUrl &&
-        (returnUrl.startsWith('/access-control') ||
-          returnUrl.includes('/access-control') ||
-          returnUrl.startsWith('/staff-invite'))
+        safeReturnUrl &&
+        (safeReturnUrl.startsWith('/access-control') ||
+          safeReturnUrl.startsWith('/staff-invite'))
       ) {
-        return returnUrl;
+        return safeReturnUrl;
       }
       return '/access-control';
     }
-    return returnUrl || '/dashboard';
+    return safeReturnUrl || '/dashboard';
   }
 }

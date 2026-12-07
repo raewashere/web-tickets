@@ -177,7 +177,18 @@ export class AcceptInviteComponent implements OnInit {
         return;
       }
 
-      if (new Date(invite.expires_at) < new Date()) {
+      if (invite.status === 'accepted') {
+        this.errorMessage.set('Esta invitación ya fue aceptada anteriormente.');
+        return;
+      }
+
+      const expiresAt = invite.expires_at ? new Date(invite.expires_at) : null;
+      if (
+        invite.status === 'expired' ||
+        !expiresAt ||
+        Number.isNaN(expiresAt.getTime()) ||
+        expiresAt <= new Date()
+      ) {
         this.errorMessage.set('Esta invitación ha expirado.');
         return;
       }

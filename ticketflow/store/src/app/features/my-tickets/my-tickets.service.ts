@@ -12,7 +12,7 @@ export class MyTicketsService {
   async getMyOrders(customerId: string): Promise<OrderWithRelations[]> {
     const { data, error } = await this.supabase
       .from('orders')
-      .select('*, events(*, venues(*), artists(*)), order_items(*, ticket_types(*)), coupons(*), refund_requests(*)')
+      .select('*, events(*, venues(*), artists(id, name, photo_url)), order_items(*, ticket_types(*)), coupons(*), refund_requests(*)')
       .eq('customer_id', customerId)
       .in('status', ['confirmed', 'refunded'])
       .order('created_at', { ascending: false });

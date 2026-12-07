@@ -187,15 +187,48 @@ export class AuthService {
     return { error };
   }
 
+  private isSafeRelativePath(path: string | null | undefined): path is string {
+    if (!path) return false;
+    const trimmed = path.trim();
+    return /^\/(?!\/)/.test(trimmed) && !trimmed.includes('\\');
+  }
+
+  private clearOfflineEventCaches(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if (key.startsWith('bc_offline_event_')) {
+          keysToRemove.push(key);
+        } else if (key.startsWith('bc_offline_queue_')) {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+            if (!Array.isArray(parsed) || parsed.length === 0) {
+              keysToRemove.push(key);
+            }
+          } catch {
+            keysToRemove.push(key);
+          }
+        }
+      }
+      for (const key of keysToRemove) {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
   /** Sign in or register with Google OAuth. */
   async signInWithGoogle(
     role: RoleType = 'customer',
     returnUrl?: string
   ): Promise<{ error: AuthError | null }> {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const redirectTo = returnUrl
-      ? (returnUrl.startsWith('http') ? returnUrl : `${origin}${returnUrl.startsWith('/') ? '' : '/'}${returnUrl}`)
-      : `${origin}/`;
+    const safePath = this.isSafeRelativePath(returnUrl) ? returnUrl.trim() : '/';
+    const redirectTo = `${origin}${safePath}`;
 
     const { error } = await this.supabase.client.auth.signInWithOAuth({
       provider: 'google',
@@ -210,8 +243,9 @@ export class AuthService {
     return { error };
   }
 
-  /** Sign out and redirect to login page. */
+  /** Sign out, clear offline event caches (preserving unsynced queues), and redirect to login page. */
   async logout(): Promise<void> {
+    this.clearOfflineEventCaches();
     await this.supabase.client.auth.signOut();
     await this.router.navigate(['/login']);
   }

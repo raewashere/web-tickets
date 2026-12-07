@@ -94,9 +94,21 @@ export class EventDetailService {
     const KEY = 'tf_session_id';
     let sid = localStorage.getItem(KEY);
     if (!sid) {
-      sid = 'sess_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+      sid = `sess_${this.generateSecureSessionToken()}`;
       localStorage.setItem(KEY, sid);
     }
     return sid;
+  }
+
+  private generateSecureSessionToken(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
   }
 }

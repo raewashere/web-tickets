@@ -317,18 +317,37 @@ export class EventsService {
     }
   }
 
+  private static readonly ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+  private static readonly IMAGE_CONTENT_TYPES: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+  };
+
+  private getValidatedImageExtension(file: File): string {
+    const parts = file.name.split('.');
+    const ext = parts.length > 1 ? (parts.pop() || '').trim().toLowerCase() : '';
+    if (!EventsService.ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+      throw new Error(
+        'Formato de imagen no permitido. Solo se aceptan archivos JPG, JPEG, PNG o WEBP.'
+      );
+    }
+    return ext;
+  }
+
   /**
    * Upload flyer image to Supabase Storage bucket `event-flyers`.
    */
   async uploadFlyer(file: File, artistId: string): Promise<string> {
-    const ext = file.name.split('.').pop() || 'png';
+    const ext = this.getValidatedImageExtension(file);
     const filePath = `${artistId}/${Date.now()}.${ext}`;
 
     const { data, error } = await this.supabase.storage
       .from(STORAGE_BUCKETS.EVENT_FLYERS)
       .upload(filePath, file, {
         upsert: true,
-        contentType: file.type || 'image/png',
+        contentType: EventsService.IMAGE_CONTENT_TYPES[ext],
       });
 
     if (error) {

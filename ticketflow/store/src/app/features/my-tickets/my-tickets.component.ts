@@ -36,6 +36,7 @@ interface MappedOrder {
   statusLabel: string;
   statusVariant: 'success' | 'warning' | 'error' | 'neutral';
   publicToken: string | null;
+  qrToken: string | null;
   checkedInAt: string | null;
   canRefund: boolean;
   canTransfer: boolean;
@@ -921,6 +922,8 @@ export class MyTicketsComponent implements OnInit {
     const checkedInAt =
       (o as OrderWithRelations & { checked_in_at?: string | null })
         .checked_in_at ?? null;
+    const qrToken =
+      (o as OrderWithRelations & { qr_token?: string | null }).qr_token ?? null;
     const pendingTransfer = !isPastTab
       ? this.pendingTransfers().find(
           (t) =>
@@ -950,6 +953,7 @@ export class MyTicketsComponent implements OnInit {
       statusLabel,
       statusVariant,
       publicToken: o.access_token || null,
+      qrToken,
       checkedInAt,
       canRefund: this.checkCanRefund(o),
       canTransfer: !isPastTab && this.checkCanTransfer(o, checkedInAt),
@@ -1030,8 +1034,8 @@ export class MyTicketsComponent implements OnInit {
     }
 
     try {
-      // Exact payload expected by door scanner & validate_ticket_qr RPC
-      const payload = `TICKETFLOW-AUTH-${pass.id}`;
+      // Prefer signed qr_token (BC2.*) with fallback to legacy TICKETFLOW-AUTH-<id>
+      const payload = pass.qrToken || `TICKETFLOW-AUTH-${pass.id}`;
       const url = await generateQrDataUrl(payload, 320);
       this.passQrUrl.set(url);
     } catch {

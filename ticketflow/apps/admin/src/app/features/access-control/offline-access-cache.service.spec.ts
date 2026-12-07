@@ -93,6 +93,15 @@ describe('OfflineAccessCacheService', () => {
       const otherHash = await service.hashCode(`TICKETFLOW-AUTH-${orderId2}`);
       expect(otherHash).not.toBe(hashA);
     });
+
+    it('should preserve signed BC2 tokens verbatim without TICKETFLOW-AUTH prefix', async () => {
+      const signedToken = `BC2.${orderId1}.1.AbCdEf1234567890_sig`;
+      const canonical = service.buildCanonicalCode(`  ${signedToken}  `);
+
+      expect(canonical).toBe(signedToken);
+      const hash = await service.hashCode(canonical);
+      expect(hash).toBe(sha256FallbackHex(signedToken));
+    });
   });
 
   describe('Offline cache download & validation flows', () => {
@@ -291,7 +300,7 @@ describe('OfflineAccessCacheService', () => {
       expect(validateFn).toHaveBeenCalledTimes(2);
       expect(validateFn).toHaveBeenNthCalledWith(1, code1, eventId);
       expect(validateFn).toHaveBeenNthCalledWith(2, code2, eventId);
-      expect(syncResult).toEqual({ synced: 2, failed: 0 });
+      expect(syncResult).toEqual({ synced: 2, failed: 0, conflicts: 0 });
       expect(service.getPendingQueueCount(eventId)).toBe(0);
       expect(service.getPendingQueue(eventId)).toEqual([]);
     });
@@ -310,29 +319,129 @@ describe('OfflineAccessCacheService', () => {
 
       const syncResult = await service.syncPendingScans(eventId, validateFn);
 
-      expect(syncResult).toEqual({ synced: 1, failed: 1 });
+      expect(syncResult).toEqual({ synced: 1, failed: 1, conflicts: 0 });
       expect(service.getPendingQueueCount(eventId)).toBe(1);
       expect(service.getPendingQueue(eventId)[0].code).toBe(code2);
     });
 
-    it('should normalize BC- short manual codes when enqueuing so online sync matches validate_ticket_qr', async () => {
-      const shortHex = orderId1.slice(0, 8).toUpperCase();
-      const res = await service.validateOffline(eventId, `BC-${shortHex}`);
+    it('should remove refunded scans from the queue and report them in conflicts without retrying infinitely', async () => {
+      const code1 = `TICKETFLOW-AUTH-${orderId1}`;
+      const code2 = `TICKETFLOW-AUTH-${orderId2}`;
 
-      expect(res.success).toBe(true);
-      expect(res.result).toBe('valid');
-      expect(service.getPendingQueue(eventId)[0].code).toBe(shortHex);
+      await service.validateOffline(eventId, code1);
+      await service.validateOffline(eventId, code2);
 
       const validateFn = jest
         .fn()
+        .mockResolvedValueOnce({
+          success: false,
+          result: 'refunded',
+          message: 'Orden reembolsada',
+        })
         .mockResolvedValueOnce({ success: true, result: 'valid', message: 'OK' });
+
       const syncResult = await service.syncPendingScans(eventId, validateFn);
 
-      expect(validateFn).toHaveBeenCalledWith(shortHex, eventId);
-      expect(syncResult).toEqual({ synced: 1, failed: 0 });
+      expect(syncResult).toEqual({ synced: 1, failed: 0, conflicts: 1 });
+      expect(service.getPendingQueueCount(eventId)).toBe(0);
+      expect(service.getPendingQueue(eventId)).toEqual([]);
     });
 
-    it('should download offline manifest via SECURITY DEFINER RPC for doorman role', async () => {
+    it('should reject insecure 8-char short hex prefixes (BC-XXXXXXXX and XXXXXXXX)', async () => {
+      const shortHex = orderId1.slice(0, 8).toUpperCase();
+
+      const resWithPrefix = await service.validateOffline(eventId, `BC-${shortHex}`);
+      expect(resWithPrefix.success).toBe(false);
+      expect(resWithPrefix.result).toBe('not_found');
+      expect(resWithPrefix.offline).toBe(true);
+
+      const resRawShort = await service.validateOffline(eventId, shortHex);
+      expect(resRawShort.success).toBe(false);
+      expect(resRawShort.result).toBe('not_found');
+      expect(resRawShort.offline).toBe(true);
+
+      expect(service.getPendingQueueCount(eventId)).toBe(0);
+    });
+
+    it('should download server-prehashed manifest via RPC (without plaintext id) and validate BC2 and legacy codes', async () => {
+      const rpcEventId = 'evt-doorman-prehashed-rpc';
+      const signedCode1 = `BC2.${orderId1}.1.SignedTokenValue_ABC123`;
+      const signedCode2 = `BC2.${orderId2}.1.SignedTokenValue_XYZ789`;
+      const legacyCode1 = `TICKETFLOW-AUTH-${orderId1}`;
+      const legacyCode2 = `TICKETFLOW-AUTH-${orderId2}`;
+
+      const prehashedCode1 = await service.hashCode(signedCode1);
+      const prehashedLegacy1 = await service.hashCode(legacyCode1);
+      const prehashedCode2 = await service.hashCode(signedCode2);
+      const prehashedLegacy2 = await service.hashCode(legacyCode2);
+
+      const rpcMock = jest.fn().mockResolvedValue({
+        data: {
+          authorized: true,
+          event_id: rpcEventId,
+          event_name: 'Show Firmado BC2',
+          doors_open: null,
+          orders: [
+            {
+              code_hash: prehashedCode1,
+              legacy_code_hash: prehashedLegacy1,
+              order_short: orderId1.slice(0, 8).toUpperCase(),
+              checked_in_at: null,
+              customer_name: 'Ana Portería',
+              items: [{ ticket_type_name: 'VIP', quantity: 2, sku: 'SKU-VIP' }],
+            },
+            {
+              code_hash: prehashedCode2,
+              legacy_code_hash: prehashedLegacy2,
+              order_short: orderId2.slice(0, 8).toUpperCase(),
+              checked_in_at: null,
+              customer_name: 'Luis Legacy',
+              items: [{ ticket_type_name: 'General', quantity: 1, sku: 'SKU-GEN' }],
+            },
+          ],
+        },
+        error: null,
+      });
+      const supabaseWithRpc = { rpc: rpcMock } as unknown as SupabaseClient;
+
+      const cache = await service.downloadEventCache(rpcEventId, supabaseWithRpc);
+
+      expect(rpcMock).toHaveBeenCalledWith('get_event_offline_access_manifest', {
+        p_event_id: rpcEventId,
+      });
+      expect(cache.eventName).toBe('Show Firmado BC2');
+      expect(cache.tickets).toHaveLength(2);
+      expect(cache.tickets[0].codeHash).toBe(prehashedCode1);
+      expect(cache.tickets[0].legacyCodeHash).toBe(prehashedLegacy1);
+
+      // 1) Validate signed BC2 token directly
+      const bc2Res = await service.validateOffline(rpcEventId, signedCode1);
+      expect(bc2Res.success).toBe(true);
+      expect(bc2Res.result).toBe('valid');
+      expect(bc2Res.customer_name).toBe('Ana Portería');
+      expect(service.getPendingQueue(rpcEventId)[0].code).toBe(signedCode1);
+
+      // Re-scanning the same order with legacy format must be rejected as already_used
+      const dupLegacyRes = await service.validateOffline(rpcEventId, legacyCode1);
+      expect(dupLegacyRes.success).toBe(false);
+      expect(dupLegacyRes.result).toBe('already_used');
+
+      // 2) Validate second order with legacy TICKETFLOW-AUTH-<uuid> via legacyCodeHash
+      const legacyRes = await service.validateOffline(rpcEventId, legacyCode2);
+      expect(legacyRes.success).toBe(true);
+      expect(legacyRes.result).toBe('valid');
+      expect(legacyRes.customer_name).toBe('Luis Legacy');
+
+      // 3) Forged BC2 signature must fail
+      const forgedRes = await service.validateOffline(
+        rpcEventId,
+        `BC2.${orderId1}.1.ForgedSignature`
+      );
+      expect(forgedRes.success).toBe(false);
+      expect(forgedRes.result).toBe('not_found');
+    });
+
+    it('should remain compatible with legacy RPC rows returning plaintext id', async () => {
       const rpcEventId = 'evt-doorman-rpc';
       const rpcMock = jest.fn().mockResolvedValue({
         data: {

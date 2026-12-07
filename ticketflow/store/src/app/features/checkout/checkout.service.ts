@@ -331,7 +331,10 @@ export class CheckoutService {
         .filter(Boolean);
 
       const releasePromises = lockIds.map((lockId) =>
-        this.supabase.rpc('release_ticket_lock', { p_lock_id: lockId })
+        this.supabase.rpc('release_ticket_lock', {
+          p_lock_id: lockId,
+          p_session_id: c.sessionId,
+        })
       );
 
       await Promise.allSettled(releasePromises);

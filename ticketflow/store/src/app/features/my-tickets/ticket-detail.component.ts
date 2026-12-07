@@ -456,7 +456,8 @@ export class TicketDetailComponent implements OnInit {
 
       // Generate QR locally if in browser and order is confirmed
       if (found && found.status === 'confirmed' && isPlatformBrowser(this.platformId)) {
-        const payload = `TICKETFLOW-AUTH-${found.id}`;
+        const qrToken = (found as OrderWithRelations & { qr_token?: string | null }).qr_token;
+        const payload = qrToken || `TICKETFLOW-AUTH-${found.id}`;
         const url = await generateQrDataUrl(payload, 400);
         this.qrDataUrl.set(url);
       }

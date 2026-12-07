@@ -291,8 +291,14 @@ describe('CheckoutService', () => {
       await service.cancelCheckout();
 
       expect(mockRpc).toHaveBeenCalledTimes(2);
-      expect(mockRpc).toHaveBeenNthCalledWith(1, 'release_ticket_lock', { p_lock_id: 'lock-aaa' });
-      expect(mockRpc).toHaveBeenNthCalledWith(2, 'release_ticket_lock', { p_lock_id: 'lock-bbb' });
+      expect(mockRpc).toHaveBeenNthCalledWith(1, 'release_ticket_lock', {
+        p_lock_id: 'lock-aaa',
+        p_session_id: cart.sessionId,
+      });
+      expect(mockRpc).toHaveBeenNthCalledWith(2, 'release_ticket_lock', {
+        p_lock_id: 'lock-bbb',
+        p_session_id: cart.sessionId,
+      });
 
       expect(service.cart()).toBeNull();
       expect(service.appliedCoupon()).toBeNull();

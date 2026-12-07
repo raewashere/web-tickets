@@ -8,6 +8,7 @@ import type {
 
 export interface OfflineCachedTicket {
   codeHash: string;
+  legacyCodeHash?: string | null;
   orderShort: string;
   customerName: string;
   items: ValidationItem[];
@@ -46,6 +47,7 @@ export interface OfflineCacheSummary {
 export interface SyncOfflineResult {
   synced: number;
   failed: number;
+  conflicts: number;
 }
 
 export interface OfflineEventMetadata {
@@ -68,6 +70,7 @@ interface OrderItemRow {
 
 interface OrderCacheRow {
   id: string;
+  qr_token?: string | null;
   checked_in_at: string | null;
   guest_name?: string | null;
   guest_email?: string | null;
@@ -274,10 +277,17 @@ export class OfflineAccessCacheService implements OnDestroy {
   }
 
   /**
-   * Builds the canonical auth code (`TICKETFLOW-AUTH-<order_id>`) used for SHA-256 hashing.
+   * Builds the canonical auth code used for SHA-256 hashing.
+   * Preserves signed `BC2.<uuid>.<ver>.<sig>` tokens verbatim without prefixing,
+   * and normalizes legacy codes to `TICKETFLOW-AUTH-<order_id>`.
    */
   buildCanonicalCode(rawCodeOrOrderId: string): string {
-    const id = this.extractOrderIdentifier(rawCodeOrOrderId);
+    const trimmed = (rawCodeOrOrderId || '').trim();
+    if (!trimmed) return '';
+    if (/^BC2\./.test(trimmed)) {
+      return trimmed;
+    }
+    const id = this.extractOrderIdentifier(trimmed);
     if (!id) return '';
     return `TICKETFLOW-AUTH-${id.toLowerCase()}`;
   }
@@ -342,7 +352,11 @@ export class OfflineAccessCacheService implements OnDestroy {
           event_name?: string;
           doors_open?: string | null;
           orders?: Array<{
-            id: string;
+            id?: string;
+            qr_token?: string | null;
+            code_hash?: string | null;
+            legacy_code_hash?: string | null;
+            order_short?: string | null;
             checked_in_at: string | null;
             customer_name?: string | null;
             items?: ValidationItem[];
@@ -362,11 +376,39 @@ export class OfflineAccessCacheService implements OnDestroy {
               doorsOpen = manifest.doors_open;
             }
             for (const row of manifest.orders) {
-              const canonical = this.buildCanonicalCode(row.id);
-              const codeHash = await this.hashCode(canonical);
+              let codeHash: string | null = null;
+              let legacyCodeHash: string | null = null;
+
+              if (row.code_hash && typeof row.code_hash === 'string') {
+                codeHash = row.code_hash.trim().toLowerCase();
+                legacyCodeHash =
+                  row.legacy_code_hash && typeof row.legacy_code_hash === 'string'
+                    ? row.legacy_code_hash.trim().toLowerCase()
+                    : null;
+              } else if (row.legacy_code_hash && typeof row.legacy_code_hash === 'string') {
+                const normalizedLegacy = row.legacy_code_hash.trim().toLowerCase();
+                codeHash = normalizedLegacy;
+                legacyCodeHash = normalizedLegacy;
+              } else if (row.id) {
+                const legacyCanonical = this.buildCanonicalCode(row.id);
+                const computedLegacyHash = await this.hashCode(legacyCanonical);
+                legacyCodeHash = computedLegacyHash;
+                codeHash = row.qr_token
+                  ? await this.hashCode(row.qr_token.trim())
+                  : computedLegacyHash;
+              }
+
+              if (!codeHash) continue;
+
+              const orderShort = (
+                row.order_short ||
+                (row.id ? row.id.slice(0, 8) : '')
+              ).toUpperCase();
+
               tickets.push({
                 codeHash,
-                orderShort: row.id.slice(0, 8).toUpperCase(),
+                legacyCodeHash,
+                orderShort,
                 customerName: row.customer_name || 'Asistente',
                 items: Array.isArray(row.items) ? row.items : [],
                 checkedInAt: row.checked_in_at ?? null,
@@ -437,8 +479,11 @@ export class OfflineAccessCacheService implements OnDestroy {
       }
 
       for (const row of rows) {
-        const canonical = this.buildCanonicalCode(row.id);
-        const codeHash = await this.hashCode(canonical);
+        const legacyCanonical = this.buildCanonicalCode(row.id);
+        const legacyCodeHash = await this.hashCode(legacyCanonical);
+        const codeHash = row.qr_token
+          ? await this.hashCode(row.qr_token.trim())
+          : legacyCodeHash;
 
         const profileObj = Array.isArray(row.profiles)
           ? row.profiles[0]
@@ -462,6 +507,7 @@ export class OfflineAccessCacheService implements OnDestroy {
 
         tickets.push({
           codeHash,
+          legacyCodeHash,
           orderShort: row.id.slice(0, 8).toUpperCase(),
           customerName,
           items,
@@ -591,27 +637,15 @@ export class OfflineAccessCacheService implements OnDestroy {
       };
     }
 
+    const isSignedCode = /^BC2\./.test(trimmedRaw);
     const codeHash = await this.hashCode(canonical);
-    let ticketIndex = cache.tickets.findIndex((t) => t.codeHash === codeHash);
-    let codeToQueue = trimmedRaw;
-
-    // Optional fallback for unique 8-char orderShort manual input (e.g. A1B2C3D4 or BC-A1B2C3D4)
-    if (ticketIndex === -1) {
-      const shortCandidate = this.extractOrderIdentifier(trimmedRaw)
-        .replace(/^BC-/i, '')
-        .toUpperCase();
-      if (/^[0-9A-F]{8}$/.test(shortCandidate)) {
-        const matchingIndices = cache.tickets
-          .map((t, idx) => (t.orderShort.toUpperCase() === shortCandidate ? idx : -1))
-          .filter((idx) => idx !== -1);
-        if (matchingIndices.length === 1) {
-          ticketIndex = matchingIndices[0];
-          // Enqueue normalized 8-char hex prefix without `BC-` so online `validate_ticket_qr`
-          // matches `orders.id::text ILIKE v_raw_id || '%'` cleanly during sync.
-          codeToQueue = shortCandidate;
-        }
-      }
-    }
+    const ticketIndex = cache.tickets.findIndex((t) =>
+      isSignedCode
+        ? t.codeHash === codeHash
+        : t.codeHash === codeHash ||
+          (Boolean(t.legacyCodeHash) && t.legacyCodeHash === codeHash)
+    );
+    const codeToQueue = trimmedRaw;
 
     if (ticketIndex === -1) {
       return {
@@ -624,11 +658,7 @@ export class OfflineAccessCacheService implements OnDestroy {
 
     const ticket = cache.tickets[ticketIndex];
     const pendingQueue = this.getPendingQueue(eventId);
-    const queuedEntry = await this.findMatchingQueueEntry(
-      pendingQueue,
-      ticket.codeHash,
-      ticket.orderShort
-    );
+    const queuedEntry = await this.findMatchingQueueEntry(pendingQueue, ticket);
 
     const existingCheckIn = ticket.checkedInAt || queuedEntry?.scannedAt || null;
     if (existingCheckIn) {
@@ -693,8 +723,9 @@ export class OfflineAccessCacheService implements OnDestroy {
 
   /**
    * Replays queued offline scans against Supabase using `validateFn(code, eventId)`.
-   * Removes successfully synced entries (including server-confirmed `already_used`)
-   * and keeps failed entries in the queue for retry.
+   * Removes successfully synced entries (including server-confirmed `already_used`),
+   * removes `refunded` conflicts without retrying forever, and keeps failed entries
+   * in the queue for retry.
    */
   async syncPendingScans(
     eventId: string,
@@ -702,16 +733,18 @@ export class OfflineAccessCacheService implements OnDestroy {
   ): Promise<SyncOfflineResult> {
     const queue = this.getPendingQueue(eventId);
     if (queue.length === 0) {
-      return { synced: 0, failed: 0 };
+      return { synced: 0, failed: 0, conflicts: 0 };
     }
 
     let synced = 0;
     let failed = 0;
+    let conflicts = 0;
     const remaining: PendingOfflineScan[] = [];
 
     for (const entry of queue) {
       try {
         const res = await validateFn(entry.code, entry.eventId);
+        const isConflict = Boolean(res) && res.result === 'refunded';
         const isSynced =
           Boolean(res) &&
           (res.success === true ||
@@ -720,6 +753,8 @@ export class OfflineAccessCacheService implements OnDestroy {
 
         if (isSynced) {
           synced++;
+        } else if (isConflict) {
+          conflicts++;
         } else {
           failed++;
           remaining.push(entry);
@@ -736,27 +771,23 @@ export class OfflineAccessCacheService implements OnDestroy {
       this.writeStorage(this.getQueueStorageKey(eventId), remaining);
     }
 
-    return { synced, failed };
+    return { synced, failed, conflicts };
   }
 
   private async findMatchingQueueEntry(
     queue: PendingOfflineScan[],
-    targetHash: string,
-    targetOrderShort: string
+    ticket: OfflineCachedTicket
   ): Promise<PendingOfflineScan | null> {
     for (const entry of queue) {
       const canonical = this.buildCanonicalCode(entry.code);
       if (canonical) {
         const entryHash = await this.hashCode(canonical);
-        if (entryHash === targetHash) {
+        if (
+          entryHash === ticket.codeHash ||
+          (Boolean(ticket.legacyCodeHash) && entryHash === ticket.legacyCodeHash)
+        ) {
           return entry;
         }
-      }
-      const shortCandidate = this.extractOrderIdentifier(entry.code)
-        .replace(/^BC-/i, '')
-        .toUpperCase();
-      if (shortCandidate === targetOrderShort.toUpperCase()) {
-        return entry;
       }
     }
     return null;

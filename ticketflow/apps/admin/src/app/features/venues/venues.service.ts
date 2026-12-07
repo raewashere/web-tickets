@@ -295,16 +295,51 @@ export class VenuesService {
     await query;
   }
 
+  private static readonly ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+  private static readonly IMAGE_CONTENT_TYPES: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+  };
+
+  private getValidatedImageExtension(file: File): string {
+    const parts = file.name.split('.');
+    const ext = parts.length > 1 ? (parts.pop() || '').trim().toLowerCase() : '';
+    if (!VenuesService.ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+      throw new Error(
+        'Formato de imagen no permitido. Solo se aceptan archivos JPG, JPEG, PNG o WEBP.'
+      );
+    }
+    return ext;
+  }
+
   /**
    * Upload venue map / croquis to Supabase Storage.
    */
   async uploadMap(file: File, prefix?: string): Promise<string> {
-    const ext = file.name.split('.').pop() || 'png';
-    const filePath = `${prefix || 'general'}/${Date.now()}.${ext}`;
+    const ext = this.getValidatedImageExtension(file);
+    const {
+      data: { user },
+      error: authError,
+    } = await this.supabase.auth.getUser();
+
+    if (authError || !user?.id) {
+      throw new Error('Debes iniciar sesión para subir mapas de recintos.');
+    }
+
+    const sanitizedPrefix =
+      prefix && prefix !== user.id
+        ? prefix.replace(/[^a-zA-Z0-9_-]/g, '') || 'venue'
+        : 'venue';
+    const filePath = `${user.id}/${sanitizedPrefix}-${Date.now()}.${ext}`;
 
     const { data, error } = await this.supabase.storage
       .from(STORAGE_BUCKETS.VENUE_MAPS)
-      .upload(filePath, file, { upsert: true });
+      .upload(filePath, file, {
+        upsert: true,
+        contentType: VenuesService.IMAGE_CONTENT_TYPES[ext],
+      });
 
     if (error) {
       console.error('Error uploading venue map:', error);

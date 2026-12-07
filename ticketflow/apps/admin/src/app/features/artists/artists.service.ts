@@ -136,19 +136,38 @@ export class ArtistsService {
     return data as Artist;
   }
 
+  private static readonly ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+  private static readonly IMAGE_CONTENT_TYPES: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+  };
+
+  private getValidatedImageExtension(file: File): string {
+    const parts = file.name.split('.');
+    const ext = parts.length > 1 ? (parts.pop() || '').trim().toLowerCase() : '';
+    if (!ArtistsService.ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+      throw new Error(
+        'Formato de imagen no permitido. Solo se aceptan archivos JPG, JPEG, PNG o WEBP.'
+      );
+    }
+    return ext;
+  }
+
   /** Upload multiple gallery photos to Supabase Storage and get their public URLs */
   async uploadGalleryPhotos(files: File[], userId: string): Promise<string[]> {
     const urls: string[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const fileExt = file.name.split('.').pop();
+      const fileExt = this.getValidatedImageExtension(file);
       const filePath = `${userId}/gallery-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
 
       const { error: uploadError } = await this.supabase.storage
         .from(STORAGE_BUCKETS.ARTIST_PHOTOS)
         .upload(filePath, file, {
           upsert: true,
-          contentType: file.type || 'image/png',
+          contentType: ArtistsService.IMAGE_CONTENT_TYPES[fileExt],
         });
 
       if (uploadError) {
@@ -169,14 +188,14 @@ export class ArtistsService {
 
   /** Upload artist photo to Supabase Storage and get public URL */
   async uploadPhoto(file: File, userId: string): Promise<string> {
-    const fileExt = file.name.split('.').pop();
+    const fileExt = this.getValidatedImageExtension(file);
     const filePath = `${userId}/photo-${Date.now()}.${fileExt}`;
 
     const { error: uploadError } = await this.supabase.storage
       .from(STORAGE_BUCKETS.ARTIST_PHOTOS)
       .upload(filePath, file, {
         upsert: true,
-        contentType: file.type || 'image/png',
+        contentType: ArtistsService.IMAGE_CONTENT_TYPES[fileExt],
       });
 
     if (uploadError) {
