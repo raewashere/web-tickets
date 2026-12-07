@@ -21,6 +21,40 @@ export interface BackofficeEventItem {
   total_gross: number;
 }
 
+export type SecurityAuditSeverity = 'info' | 'warn' | 'high' | 'critical';
+
+export interface SecurityAuditLog {
+  id: string;
+  created_at: string;
+  severity: SecurityAuditSeverity;
+  event_type: string;
+  actor_user_id: string | null;
+  actor_ip: string | null;
+  target_table: string | null;
+  target_id: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface SecurityAuditFilter {
+  severity?: SecurityAuditSeverity | 'all';
+  dateFrom?: string;
+  dateTo?: string;
+  limit?: number;
+}
+
+export interface SecurityAnomalyCheckResult {
+  checked_at: string;
+  window_minutes: number;
+  alerts_created: number;
+  alerts: Array<{
+    log_id: string;
+    event_type: string;
+    target_id: string;
+    count?: number;
+    locked_pct?: number;
+  }>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BackofficeService {
   private readonly supabase = inject(SupabaseService).client;
@@ -223,5 +257,68 @@ export class BackofficeService {
     if (data && data.success === false) {
       throw new Error(data.error || 'Error al procesar el reembolso');
     }
+  }
+
+  /** Fetch security audit logs (Super-Admin only via RLS) */
+  async getSecurityAuditLogs(
+    filter: SecurityAuditFilter = {}
+  ): Promise<{ logs: SecurityAuditLog[]; total: number }> {
+    const limit = Math.min(500, Math.max(10, filter.limit ?? 200));
+
+    let query = this.supabase
+      .from('security_audit_logs')
+      .select(
+        'id, created_at, severity, event_type, actor_user_id, actor_ip, target_table, target_id, metadata',
+        { count: 'exact' }
+      )
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (filter.severity && filter.severity !== 'all') {
+      query = query.eq('severity', filter.severity);
+    }
+
+    if (filter.dateFrom) {
+      const start = new Date(`${filter.dateFrom}T00:00:00`);
+      if (!isNaN(start.getTime())) {
+        query = query.gte('created_at', start.toISOString());
+      }
+    }
+
+    if (filter.dateTo) {
+      const end = new Date(`${filter.dateTo}T23:59:59.999`);
+      if (!isNaN(end.getTime())) {
+        query = query.lte('created_at', end.toISOString());
+      }
+    }
+
+    const { data, count, error } = await query;
+
+    if (error) {
+      console.error('Error fetching security audit logs:', error);
+      throw error;
+    }
+
+    return {
+      logs: (data || []) as SecurityAuditLog[],
+      total: count ?? (data?.length || 0),
+    };
+  }
+
+  /** Trigger server-side intrusion & anomaly detection scan (last 5 minutes) */
+  async runSecurityAnomalyCheck(): Promise<SecurityAnomalyCheckResult> {
+    const { data, error } = await this.supabase.rpc('check_security_anomalies');
+
+    if (error) {
+      console.error('Error running security anomaly check:', error);
+      throw error;
+    }
+
+    return (data || {
+      checked_at: new Date().toISOString(),
+      window_minutes: 5,
+      alerts_created: 0,
+      alerts: [],
+    }) as SecurityAnomalyCheckResult;
   }
 }

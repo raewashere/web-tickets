@@ -113,6 +113,7 @@ export class BackofficeSidebarComponent {
     { label: 'Gestión de Reembolsos', route: '/refunds', icon: 'fa-solid fa-rotate-left' },
     { label: 'Moderar Recintos', route: '/venues', icon: 'fa-solid fa-location-dot' },
     { label: 'Usuarios y Roles', route: '/users', icon: 'fa-solid fa-users-gear' },
+    { label: 'Auditoría de Seguridad', route: '/security', icon: 'fa-solid fa-shield-halved' },
   ];
 
   get userInitial(): string {

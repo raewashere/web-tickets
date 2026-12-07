@@ -74,6 +74,13 @@ export const appRoutes: Route[] = [
             (m) => m.UserManagementComponent
           ),
       },
+      {
+        path: 'security',
+        loadComponent: () =>
+          import('./features/security/security-audit.component').then(
+            (m) => m.SecurityAuditComponent
+          ),
+      },
     ],
   },
 
