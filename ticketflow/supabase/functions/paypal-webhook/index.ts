@@ -9,35 +9,41 @@
 //   - CHECKOUT.ORDER.APPROVED
 //
 // Security & Reliability:
-//   1. Verifies webhook signature via PayPal `/v1/notifications/verify-webhook-signature`
-//      when PAYPAL_WEBHOOK_ID is configured AND/OR verifies the capture/order state
-//      directly against PayPal REST API (`/v2/payments/captures/{id}`) using server
-//      credentials (defense-in-depth against spoofed webhooks).
-//   2. Logs every event idempotently in `public.paypal_webhook_events`.
+//   1. Fail-closed cryptographic webhook signature verification via PayPal
+//      `/v1/notifications/verify-webhook-signature` (PAYPAL_WEBHOOK_ID is mandatory)
+//      PLUS direct capture/order state verification against PayPal REST API.
+//   2. Logs every event idempotently in `public.paypal_webhook_events` and records
+//      high/critical anomalies in `public.security_audit_logs`.
 //   3. On `PAYMENT.CAPTURE.COMPLETED`:
 //      - If the order already exists in `public.orders`, marks the intent as `completed`.
-//      - If the order does NOT exist (e.g., buyer closed browser before `create-order`
-//        finished), looks up `public.paypal_payment_intents`:
+//      - If the order does NOT exist and a `paypal_payment_intents` row exists:
 //          a) Attempts to recover and create the order via `create_order_atomic`
 //             and dispatches the QR ticket email via `send-ticket-email`.
 //          b) If locks already expired or stock is unavailable, automatically refunds
 //             the capture via PayPal Refund API and records `auto_refunded` (or
 //             `needs_manual_refund` if the refund API fails).
+//      - If NO `paypal_payment_intents` row exists (orphaned capture), NEVER blindly
+//        auto-refunds; marks `needs_manual_review` and logs a critical security event.
+//   4. On `PAYMENT.CAPTURE.REFUNDED` / `PAYMENT.CAPTURE.REVERSED`:
+//      - Verifies state against PayPal API, marks matching order as `refunded`,
+//        cancels any pending `ticket_transfers`, updates `paypal_payment_intents`,
+//        and logs a critical security event.
 //
 // Environment variables required:
 //   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_MODE ("sandbox" | "live")
-//   PAYPAL_WEBHOOK_ID (optional but recommended: Webhook ID from PayPal Developer Dashboard)
+//   PAYPAL_WEBHOOK_ID (REQUIRED: Webhook ID from PayPal Developer Dashboard)
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  getClientIp,
+  getCorsHeaders,
+  logSecurityEvent,
+} from '../_shared/security.ts';
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers':
-    'authorization, x-client-info, apikey, content-type, paypal-auth-algo, paypal-cert-url, paypal-transmission-id, paypal-transmission-sig, paypal-transmission-time',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const PAYPAL_WEBHOOK_ALLOW_HEADERS =
+  'paypal-auth-algo, paypal-cert-url, paypal-transmission-id, paypal-transmission-sig, paypal-transmission-time';
 
 interface PayPalWebhookPayload {
   id: string;
@@ -55,8 +61,13 @@ interface PayPalWebhookPayload {
     supplementary_data?: {
       related_ids?: {
         order_id?: string;
+        capture_id?: string;
       };
     };
+    links?: Array<{
+      href?: string;
+      rel?: string;
+    }>;
     purchase_units?: Array<{
       custom_id?: string;
       amount?: {
@@ -207,14 +218,16 @@ async function refundPayPalCapture(
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req, PAYPAL_WEBHOOK_ALLOW_HEADERS);
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: CORS_HEADERS });
+    return new Response(null, { headers: corsHeaders });
   }
 
   const jsonResponse = (payload: unknown, status = 200) =>
     new Response(JSON.stringify(payload), {
       status,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
   if (req.method !== 'POST') {
@@ -225,10 +238,35 @@ serve(async (req: Request) => {
     const clientId     = Deno.env.get('PAYPAL_CLIENT_ID');
     const clientSecret = Deno.env.get('PAYPAL_CLIENT_SECRET');
     const mode         = Deno.env.get('PAYPAL_MODE') ?? 'sandbox';
-    const webhookId    = Deno.env.get('PAYPAL_WEBHOOK_ID') ?? '';
+    const webhookId    = (Deno.env.get('PAYPAL_WEBHOOK_ID') ?? '').trim();
+    const clientIp     = getClientIp(req);
 
     if (!clientId || !clientSecret) {
       return jsonResponse({ error: 'PayPal credentials not configured' }, 503);
+    }
+
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+    );
+
+    // SEC-07 Fail-closed: NEVER process webhooks without PAYPAL_WEBHOOK_ID configured
+    if (!webhookId) {
+      console.error('CRITICAL: PAYPAL_WEBHOOK_ID is not configured. Rejecting webhook fail-closed.');
+      await logSecurityEvent(supabaseAdmin, {
+        severity: 'high',
+        eventType: 'webhook_misconfigured',
+        source: 'paypal-webhook',
+        ipAddress: clientIp,
+        targetTable: 'paypal_webhook_events',
+        targetId: 'paypal-webhook',
+        metadata: {
+          reason: 'PAYPAL_WEBHOOK_ID environment variable is missing',
+          mode,
+          user_agent: req.headers.get('user-agent'),
+        },
+      });
+      return jsonResponse({ error: 'PayPal webhook verification is not configured' }, 503);
     }
 
     const paypalBase =
@@ -236,17 +274,48 @@ serve(async (req: Request) => {
         ? 'https://api-m.paypal.com'
         : 'https://api-m.sandbox.paypal.com';
 
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
-
     const payload = (await req.json()) as PayPalWebhookPayload;
     if (!payload?.id || !payload?.event_type) {
       return jsonResponse({ error: 'Invalid PayPal webhook payload' }, 400);
     }
 
-    // 1. Check idempotency in paypal_webhook_events
+    // 1. Authenticate with PayPal API and ALWAYS verify cryptographic webhook signature (SEC-07)
+    const ppAccessToken = await getPayPalAccessToken(paypalBase, clientId, clientSecret);
+
+    const signatureVerified = await verifyPayPalWebhookSignature(
+      req,
+      paypalBase,
+      ppAccessToken,
+      webhookId,
+      payload,
+    );
+
+    if (!signatureVerified) {
+      console.warn(`PayPal webhook signature verification failed for event ${payload.id}`);
+      await logSecurityEvent(supabaseAdmin, {
+        severity: 'high',
+        eventType: 'webhook_signature_failed',
+        source: 'paypal-webhook',
+        ipAddress: clientIp,
+        targetTable: 'paypal_webhook_events',
+        targetId: payload.id,
+        metadata: {
+          paypal_event_id: payload.id,
+          event_type: payload.event_type,
+          headers: {
+            paypal_auth_algo: req.headers.get('paypal-auth-algo'),
+            paypal_cert_url: req.headers.get('paypal-cert-url'),
+            paypal_transmission_id: req.headers.get('paypal-transmission-id'),
+            paypal_transmission_time: req.headers.get('paypal-transmission-time'),
+            has_transmission_sig: Boolean(req.headers.get('paypal-transmission-sig')),
+            user_agent: req.headers.get('user-agent'),
+          },
+        },
+      });
+      return jsonResponse({ error: 'Invalid PayPal webhook signature' }, 401);
+    }
+
+    // 2. Check idempotency in paypal_webhook_events (only after valid signature)
     const { data: existingEvent } = await supabaseAdmin
       .from('paypal_webhook_events')
       .select('id, processing_status, order_id')
@@ -255,9 +324,14 @@ serve(async (req: Request) => {
 
     if (
       existingEvent &&
-      ['reconciled', 'recovered_order_created', 'auto_refunded', 'ignored'].includes(
-        existingEvent.processing_status,
-      )
+      [
+        'reconciled',
+        'recovered_order_created',
+        'auto_refunded',
+        'needs_manual_review',
+        'needs_manual_refund',
+        'ignored',
+      ].includes(existingEvent.processing_status)
     ) {
       return jsonResponse({
         received: true,
@@ -267,38 +341,34 @@ serve(async (req: Request) => {
       });
     }
 
-    // 2. Authenticate with PayPal API and verify webhook signature (if PAYPAL_WEBHOOK_ID is set)
-    const ppAccessToken = await getPayPalAccessToken(paypalBase, clientId, clientSecret);
-
-    let signatureVerified = false;
-    if (webhookId) {
-      signatureVerified = await verifyPayPalWebhookSignature(
-        req,
-        paypalBase,
-        ppAccessToken,
-        webhookId,
-        payload,
-      );
-      if (!signatureVerified) {
-        console.warn(`PayPal webhook signature verification failed for event ${payload.id}`);
-        return jsonResponse({ error: 'Invalid PayPal webhook signature' }, 401);
-      }
-    }
-
     const eventType = payload.event_type;
     const resource  = payload.resource ?? {};
 
     // Extract order and capture IDs depending on event type
     let paypalOrderId: string | null =
       resource.supplementary_data?.related_ids?.order_id ?? null;
-    let captureId: string | null = null;
+    let captureId: string | null =
+      resource.supplementary_data?.related_ids?.capture_id ?? null;
     let amountValue: number | null = resource.amount?.value
       ? Number(resource.amount.value)
       : null;
     let currencyCode: string | null = resource.amount?.currency_code ?? 'MXN';
 
-    if (eventType.startsWith('PAYMENT.CAPTURE.')) {
-      captureId = resource.id ?? null;
+    if (eventType === 'PAYMENT.CAPTURE.REFUNDED') {
+      // In refund webhooks, resource.id is typically the Refund ID and the original
+      // capture URL is linked via rel="up" (e.g. /v2/payments/captures/{captureId})
+      if (!captureId && Array.isArray(resource.links)) {
+        const upHref = resource.links.find((l) => l.rel === 'up')?.href;
+        const match = upHref?.match(/\/captures\/([^/?]+)/i);
+        if (match?.[1]) {
+          captureId = match[1];
+        }
+      }
+      if (!captureId) {
+        captureId = resource.id ?? null;
+      }
+    } else if (eventType.startsWith('PAYMENT.CAPTURE.')) {
+      captureId = captureId ?? resource.id ?? null;
     } else if (eventType.startsWith('CHECKOUT.ORDER.')) {
       paypalOrderId = resource.id ?? null;
       const unit = resource.purchase_units?.[0];
@@ -335,12 +405,13 @@ serve(async (req: Request) => {
         | 'recovered_order_created'
         | 'auto_refunded'
         | 'needs_manual_refund'
+        | 'needs_manual_review'
         | 'ignored'
         | 'failed',
       notes: string,
       orderId: string | null = null,
     ) => {
-      await supabaseAdmin
+      const { error: updateErr } = await supabaseAdmin
         .from('paypal_webhook_events')
         .update({
           paypal_order_id:   paypalOrderId,
@@ -351,6 +422,21 @@ serve(async (req: Request) => {
           processed_at:      new Date().toISOString(),
         })
         .eq('paypal_event_id', payload.id);
+
+      // Graceful fallback if DB check constraint has not yet added 'needs_manual_review'
+      if (updateErr && status === 'needs_manual_review' && updateErr.code === '23514') {
+        await supabaseAdmin
+          .from('paypal_webhook_events')
+          .update({
+            paypal_order_id:   paypalOrderId,
+            paypal_capture_id: captureId,
+            processing_status: 'needs_manual_refund',
+            processing_notes:  `[needs_manual_review] ${notes}`,
+            order_id:          orderId,
+            processed_at:      new Date().toISOString(),
+          })
+          .eq('paypal_event_id', payload.id);
+      }
 
       return jsonResponse({
         received: true,
@@ -573,38 +659,193 @@ serve(async (req: Request) => {
         );
       }
 
-      // No matching intent row found — auto-refund orphaned capture to protect buyer
-      const refundResult = await refundPayPalCapture(
-        paypalBase,
-        ppAccessToken,
-        captureId,
-        'Reembolso automático BoletoCoqueto: orden no encontrada en el sistema.',
-      );
+      // SEC-07: Do NOT blindly auto-refund orphaned captures without an intent record.
+      // Mark as needs_manual_review and alert security team for manual inspection.
+      await logSecurityEvent(supabaseAdmin, {
+        severity: 'critical',
+        eventType: 'paypal_orphaned_capture_manual_review',
+        source: 'paypal-webhook',
+        ipAddress: clientIp,
+        targetTable: 'paypal_webhook_events',
+        targetId: captureId,
+        metadata: {
+          paypal_event_id: payload.id,
+          paypal_order_id: paypalOrderId,
+          paypal_capture_id: captureId,
+          amount: verifiedAmount,
+          currency: currencyCode,
+        },
+      });
 
       return await finishWebhook(
-        refundResult.ok ? 'auto_refunded' : 'needs_manual_refund',
-        `Orphaned capture ${captureId} (order ${paypalOrderId ?? 'unknown'}) had no intent record. Auto-refund ${
-          refundResult.ok ? 'succeeded' : 'FAILED'
-        }.`,
+        'needs_manual_review',
+        `Orphaned capture ${captureId} (order ${paypalOrderId ?? 'unknown'}) has no matching paypal_payment_intents record. Marked for manual review without auto-refund.`,
       );
     }
 
     // -------------------------------------------------------------------------
-    // Case 3: PAYMENT.CAPTURE.REFUNDED / REVERSED / DENIED
+    // Case 3: PAYMENT.CAPTURE.REFUNDED / REVERSED / DENIED (SEC-07)
     // -------------------------------------------------------------------------
     if (
       eventType === 'PAYMENT.CAPTURE.REFUNDED' ||
-      eventType === 'PAYMENT.CAPTURE.REVERSED' ||
-      eventType === 'PAYMENT.CAPTURE.DENIED'
+      eventType === 'PAYMENT.CAPTURE.REVERSED'
     ) {
-      const targetStatus =
-        eventType === 'PAYMENT.CAPTURE.DENIED' ? 'denied' : 'refunded_externally';
+      let verifiedCaptureStatus: string | null = null;
 
+      // Verify real capture state against PayPal API whenever captureId is available
+      if (captureId) {
+        const verifiedCapture = await fetchVerifiedCapture(
+          paypalBase,
+          ppAccessToken,
+          captureId,
+        );
+        if (verifiedCapture) {
+          verifiedCaptureStatus = verifiedCapture.status ?? null;
+          if (!paypalOrderId) {
+            paypalOrderId =
+              verifiedCapture.supplementary_data?.related_ids?.order_id ?? null;
+          }
+          // Reject contradictory state if PayPal API still reports capture as COMPLETED
+          if (verifiedCapture.status === 'COMPLETED') {
+            await logSecurityEvent(supabaseAdmin, {
+              severity: 'high',
+              eventType: 'paypal_refund_state_mismatch',
+              source: 'paypal-webhook',
+              ipAddress: clientIp,
+              metadata: {
+                paypal_event_id: payload.id,
+                paypal_event_type: eventType,
+                paypal_order_id: paypalOrderId,
+                paypal_capture_id: captureId,
+                verified_capture_status: verifiedCapture.status,
+              },
+            });
+            return await finishWebhook(
+              'failed',
+              `PayPal API still reports capture ${captureId} as COMPLETED despite ${eventType}.`,
+            );
+          }
+        }
+      }
+
+      // Resolve paypalOrderId / order_id from paypal_payment_intents if still missing
+      let intentOrderId: string | null = null;
+      if (!paypalOrderId && captureId) {
+        const { data: intentByCapture } = await supabaseAdmin
+          .from('paypal_payment_intents')
+          .select('paypal_order_id, order_id')
+          .eq('paypal_capture_id', captureId)
+          .maybeSingle();
+        if (intentByCapture) {
+          paypalOrderId = intentByCapture.paypal_order_id ?? null;
+          intentOrderId = intentByCapture.order_id ?? null;
+        }
+      }
+
+      // Locate matching order in public.orders
+      let matchedOrder: { id: string; status: string } | null = null;
+      if (paypalOrderId) {
+        const { data: ordByOrderId } = await supabaseAdmin
+          .from('orders')
+          .select('id, status')
+          .eq('payment_provider', 'paypal')
+          .eq('payment_reference', paypalOrderId)
+          .maybeSingle();
+        matchedOrder = ordByOrderId;
+      }
+      if (!matchedOrder && captureId) {
+        const { data: ordByCaptureId } = await supabaseAdmin
+          .from('orders')
+          .select('id, status')
+          .eq('payment_provider', 'paypal')
+          .eq('payment_reference', captureId)
+          .maybeSingle();
+        matchedOrder = ordByCaptureId;
+      }
+      if (!matchedOrder && intentOrderId) {
+        const { data: ordById } = await supabaseAdmin
+          .from('orders')
+          .select('id, status')
+          .eq('id', intentOrderId)
+          .maybeSingle();
+        matchedOrder = ordById;
+      }
+
+      if (matchedOrder) {
+        if (matchedOrder.status !== 'refunded') {
+          await supabaseAdmin
+            .from('orders')
+            .update({
+              status: 'refunded',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', matchedOrder.id);
+        }
+
+        // Cancel any pending ticket transfers for this refunded/charged-back order
+        await supabaseAdmin
+          .from('ticket_transfers')
+          .update({ status: 'cancelled' })
+          .eq('order_id', matchedOrder.id)
+          .eq('status', 'pending');
+      }
+
+      // Update reconciliation intent ledger
       if (paypalOrderId) {
         await supabaseAdmin
           .from('paypal_payment_intents')
           .update({
-            status:     targetStatus,
+            status: 'refunded_externally',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('paypal_order_id', paypalOrderId)
+          .neq('status', 'auto_refunded');
+      } else if (captureId) {
+        await supabaseAdmin
+          .from('paypal_payment_intents')
+          .update({
+            status: 'refunded_externally',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('paypal_capture_id', captureId)
+          .neq('status', 'auto_refunded');
+      }
+
+      await logSecurityEvent(supabaseAdmin, {
+        severity: 'critical',
+        eventType: 'paypal_external_refund_or_chargeback',
+        source: 'paypal-webhook',
+        ipAddress: clientIp,
+        targetTable: matchedOrder ? 'orders' : 'paypal_webhook_events',
+        targetId: matchedOrder?.id ?? paypalOrderId ?? captureId ?? payload.id,
+        metadata: {
+          paypal_event_id: payload.id,
+          paypal_event_type: eventType,
+          paypal_order_id: paypalOrderId,
+          paypal_capture_id: captureId,
+          order_id: matchedOrder?.id ?? null,
+          previous_order_status: matchedOrder?.status ?? null,
+          amount: amountValue,
+          currency: currencyCode,
+          verified_capture_status: verifiedCaptureStatus,
+        },
+      });
+
+      return await finishWebhook(
+        'reconciled',
+        `Processed ${eventType} for PayPal order ${paypalOrderId ?? 'unknown'}${
+          matchedOrder ? ` (order ${matchedOrder.id} marked refunded & pending transfers cancelled)` : ''
+        }.`,
+        matchedOrder?.id ?? null,
+      );
+    }
+
+    if (eventType === 'PAYMENT.CAPTURE.DENIED') {
+      if (paypalOrderId) {
+        await supabaseAdmin
+          .from('paypal_payment_intents')
+          .update({
+            status:     'denied',
             updated_at: new Date().toISOString(),
           })
           .eq('paypal_order_id', paypalOrderId)

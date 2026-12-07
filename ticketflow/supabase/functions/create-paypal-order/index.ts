@@ -12,12 +12,7 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+import { getCorsHeaders } from '../_shared/security.ts';
 
 // ---------------------------------------------------------------------------
 // PayPal helpers
@@ -86,15 +81,17 @@ async function createPayPalOrder(
 // ---------------------------------------------------------------------------
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
+
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: CORS_HEADERS });
+    return new Response(null, { headers: corsHeaders });
   }
 
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 
@@ -142,14 +139,14 @@ serve(async (req: Request) => {
     if (!user && (!guestEmail || guestEmail.trim() === '')) {
       return new Response(
         JSON.stringify({ error: 'Se requiere autenticación o correo electrónico de invitado.' }),
-        { status: 401, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
     if (!eventId || !sessionId) {
       return new Response(
         JSON.stringify({ error: 'Payload inválido. Se requiere eventId y sessionId.' }),
-        { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
@@ -166,7 +163,7 @@ serve(async (req: Request) => {
       console.warn('calculate_checkout_quote error:', quoteErr);
       return new Response(
         JSON.stringify({ error: 'No se encontraron reservas activas válidas para este evento. Por favor reinicia el checkout.' }),
-        { status: 409, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
@@ -175,7 +172,7 @@ serve(async (req: Request) => {
     if (!(amountMXN > 0)) {
       return new Response(
         JSON.stringify({ error: 'Esta orden no requiere pago.' }),
-        { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
@@ -196,7 +193,7 @@ serve(async (req: Request) => {
       console.error('Missing PayPal credentials in env');
       return new Response(
         JSON.stringify({ error: 'Pasarela de pago no configurada. Contacta a soporte.' }),
-        { status: 503, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
@@ -257,14 +254,14 @@ serve(async (req: Request) => {
       }),
       {
         status: 200,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       },
     );
   } catch (err) {
     console.error('create-paypal-order error:', err);
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   }
 });

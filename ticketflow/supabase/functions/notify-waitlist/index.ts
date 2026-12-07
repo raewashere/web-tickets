@@ -4,12 +4,12 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+import {
+  escapeHtml,
+  getCorsHeaders,
+  sanitizeHttpsUrl,
+  sanitizeSubject,
+} from '../_shared/security.ts';
 
 interface NotifyWaitlistPayload {
   eventId: string;
@@ -44,13 +44,22 @@ function buildWaitlistEmailHtml(params: {
     flyerUrl,
   } = params;
 
+  const safeEventName = escapeHtml(eventName);
+  const safeArtistName = escapeHtml(artistName);
+  const safeVenueName = escapeHtml(venueName);
+  const safeEventDate = escapeHtml(eventDateFormatted);
+  const safeTicketTypeName = escapeHtml(ticketTypeName || 'Cualquier localidad');
+  const safeEventUrl = escapeHtml(sanitizeHttpsUrl(eventUrl) ?? 'https://boletocoqueto.com');
+  const validatedFlyerUrl = sanitizeHttpsUrl(flyerUrl);
+  const safeFlyerUrl = validatedFlyerUrl ? escapeHtml(validatedFlyerUrl) : null;
+
   return `
     <!DOCTYPE html>
     <html lang="es-MX">
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>¡Boletos liberados para ${eventName}! — BoletoCoqueto</title>
+      <title>¡Boletos liberados para ${safeEventName}! — BoletoCoqueto</title>
       <link rel="preconnect" href="https://fonts.googleapis.com">
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
       <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -70,15 +79,15 @@ function buildWaitlistEmailHtml(params: {
                     Alerta Prioritaria · Lista de Espera
                   </span>
                   <h1 style="margin: 0; font-size: 24px; font-weight: 700; color: #F7EDF9; line-height: 1.25;">¡Se liberaron boletos!</h1>
-                  <p style="margin: 8px 0 0 0; font-size: 13px; color: #DCBCE7; font-weight: 600;">${artistName ? `${artistName} · ` : ''}${eventName}</p>
+                  <p style="margin: 8px 0 0 0; font-size: 13px; color: #DCBCE7; font-weight: 600;">${safeArtistName ? `${safeArtistName} · ` : ''}${safeEventName}</p>
                 </td>
               </tr>
 
               ${
-                flyerUrl
+                safeFlyerUrl
                   ? `<tr>
                       <td style="padding: 0; background-color: #1C1A1C; text-align: center; border-bottom: 1px solid #4B454C;">
-                        <img src="${flyerUrl}" alt="${eventName}" style="width: 100%; max-height: 240px; object-fit: cover; display: block;" />
+                        <img src="${safeFlyerUrl}" alt="${safeEventName}" style="width: 100%; max-height: 240px; object-fit: cover; display: block;" />
                       </td>
                     </tr>`
                   : ''
@@ -92,10 +101,10 @@ function buildWaitlistEmailHtml(params: {
                   </p>
 
                   <div style="background-color: #1C1A1C; border-radius: 12px; padding: 18px 20px; border: 1px solid #4B454C; margin: 0 0 20px 0;">
-                    <h2 style="margin: 0 0 10px 0; font-size: 18px; font-weight: 700; color: #E7E1E6;">${eventName}</h2>
-                    <p style="margin: 5px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Recinto:</strong> ${venueName}</p>
-                    <p style="margin: 5px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Fecha:</strong> ${eventDateFormatted}</p>
-                    <p style="margin: 5px 0; font-size: 13px; color: #FFD166; font-weight: 600;"><strong>Localidad solicitada:</strong> ${ticketTypeName || 'Cualquier localidad'}</p>
+                    <h2 style="margin: 0 0 10px 0; font-size: 18px; font-weight: 700; color: #E7E1E6;">${safeEventName}</h2>
+                    <p style="margin: 5px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Recinto:</strong> ${safeVenueName}</p>
+                    <p style="margin: 5px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Fecha:</strong> ${safeEventDate}</p>
+                    <p style="margin: 5px 0; font-size: 13px; color: #FFD166; font-weight: 600;"><strong>Localidad solicitada:</strong> ${safeTicketTypeName}</p>
                   </div>
 
                   <div style="background-color: #3B234A; border-radius: 12px; padding: 14px 16px; border: 1px solid rgba(220, 188, 231, 0.3); margin: 0 0 24px 0;">
@@ -105,14 +114,14 @@ function buildWaitlistEmailHtml(params: {
                   </div>
 
                   <div style="text-align: center; margin: 0 0 20px 0;">
-                    <a href="${eventUrl}" style="display: inline-block; background-color: #FFD166; color: #261A00; font-size: 14px; font-weight: 700; padding: 13px 26px; border-radius: 8px; text-decoration: none;">
+                    <a href="${safeEventUrl}" style="display: inline-block; background-color: #FFD166; color: #261A00; font-size: 14px; font-weight: 700; padding: 13px 26px; border-radius: 8px; text-decoration: none;">
                       Comprar mis boletos ahora
                     </a>
                   </div>
 
                   <p style="font-size: 11px; color: #978E98; text-align: center; margin: 0; line-height: 1.5;">
                     Si el botón no abre directamente, copia y pega este enlace en tu navegador:<br>
-                    <a href="${eventUrl}" style="color: #DCBCE7; word-break: break-all; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">${eventUrl}</a>
+                    <a href="${safeEventUrl}" style="color: #DCBCE7; word-break: break-all; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">${safeEventUrl}</a>
                   </p>
                 </td>
               </tr>
@@ -135,21 +144,23 @@ function buildWaitlistEmailHtml(params: {
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: CORS_HEADERS });
+    return new Response(null, { headers: corsHeaders });
   }
 
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 
   const jsonResponse = (payload: unknown, status = 200) =>
     new Response(JSON.stringify(payload), {
       status,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
   try {
@@ -225,7 +236,7 @@ serve(async (req: Request) => {
       Deno.env.get('STORE_BASE_URL') ||
       Deno.env.get('PUBLIC_STORE_URL') ||
       'https://boletocoqueto.com';
-    const eventUrl = `${storeBaseUrl.replace(/\/$/, '')}/events/${eventId}`;
+    const eventUrl = `${storeBaseUrl.replace(/\/$/, '')}/events/${encodeURIComponent(eventId)}`;
 
     // 3. Dispatch emails via Resend Batch API
     const resendApiKey = Deno.env.get('RESEND_API_KEY');
@@ -238,10 +249,12 @@ serve(async (req: Request) => {
     let emailsSent = 0;
 
     if (resendApiKey) {
+      const safeSubject = sanitizeSubject(`🎟️ ¡Boletos disponibles para ${eventName}! — Lista de Espera`);
+      const safeFlyerUrl = sanitizeHttpsUrl(event?.flyer_url ?? null);
       const batchPayload = rows.map((row) => ({
         from: fromEmail,
         to: [row.email],
-        subject: `🎟️ ¡Boletos disponibles para ${eventName}! — Lista de Espera`,
+        subject: safeSubject,
         html: buildWaitlistEmailHtml({
           eventName,
           artistName,
@@ -249,7 +262,7 @@ serve(async (req: Request) => {
           eventDateFormatted,
           ticketTypeName: row.ticket_type_name || 'Cualquier localidad',
           eventUrl,
-          flyerUrl: event?.flyer_url || null,
+          flyerUrl: safeFlyerUrl,
         }),
       }));
 

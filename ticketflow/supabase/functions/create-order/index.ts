@@ -21,12 +21,11 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+import {
+  getClientIp,
+  getCorsHeaders,
+  logSecurityEvent,
+} from '../_shared/security.ts';
 
 // ---------------------------------------------------------------------------
 // PayPal helpers
@@ -128,18 +127,67 @@ function amountsMatch(paypalValue: string | undefined, expected: number): boolea
   return Math.abs(Number(paypalValue) - expected) < 0.01;
 }
 
+/**
+ * SEC-11: Verifies that the caller owns an already-created order before
+ * returning it (along with its access_token / ticketUrl) from an idempotent branch.
+ */
+async function verifyIdempotentOrderOwnership(params: {
+  supabaseAdmin: ReturnType<typeof createClient>;
+  existingOrder: { id: string; customer_id: string | null; guest_email?: string | null };
+  paypalOrderId: string;
+  user: { id: string; email?: string } | null;
+  sessionId: string;
+  guestEmail?: string;
+}): Promise<boolean> {
+  const { supabaseAdmin, existingOrder, paypalOrderId, user, sessionId, guestEmail } = params;
+
+  // Authenticated order: require matching authenticated user ID
+  if (existingOrder.customer_id !== null) {
+    return Boolean(user && user.id === existingOrder.customer_id);
+  }
+
+  // Guest order: require sessionId + matching guest email
+  const normalizedSessionId = (sessionId ?? '').trim();
+  const normalizedGuestEmail = (guestEmail ?? '').trim().toLowerCase();
+  if (!normalizedSessionId || !normalizedGuestEmail) {
+    return false;
+  }
+
+  const { data: intent } = await supabaseAdmin
+    .from('paypal_payment_intents')
+    .select('session_id, guest_email')
+    .eq('paypal_order_id', paypalOrderId)
+    .maybeSingle();
+
+  if (intent) {
+    const intentSessionId = String(intent.session_id ?? '').trim();
+    const intentGuestEmail = String(intent.guest_email ?? '').trim().toLowerCase();
+    return (
+      intentSessionId !== '' &&
+      intentGuestEmail !== '' &&
+      intentSessionId === normalizedSessionId &&
+      intentGuestEmail === normalizedGuestEmail
+    );
+  }
+
+  // Fail closed when no paypal_payment_intents record exists for a guest order
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Main handler
 // ---------------------------------------------------------------------------
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: CORS_HEADERS });
+    return new Response(null, { headers: corsHeaders });
   }
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 
@@ -187,7 +235,7 @@ serve(async (req: Request) => {
     const jsonResponse = (payload: unknown, status: number) =>
       new Response(JSON.stringify(payload), {
         status,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
 
     // Must have a logged-in user OR guest email
@@ -206,7 +254,7 @@ serve(async (req: Request) => {
 
     // -------------------------------------------------------------------------
     // 2b. Idempotency check: if paypalOrderId was already processed (e.g. by
-    //     paypal-webhook or a retry), return the existing order immediately.
+    //     paypal-webhook or a retry), verify ownership (SEC-11) before returning.
     // -------------------------------------------------------------------------
     if (paypalOrderId) {
       const { data: existingOrder } = await supabaseAdmin
@@ -217,6 +265,38 @@ serve(async (req: Request) => {
         .maybeSingle();
 
       if (existingOrder) {
+        const isOwner = await verifyIdempotentOrderOwnership({
+          supabaseAdmin,
+          existingOrder,
+          paypalOrderId,
+          user,
+          sessionId,
+          guestEmail,
+        });
+
+        if (!isOwner) {
+          await logSecurityEvent(supabaseAdmin, {
+            severity: 'high',
+            eventType: 'idempotent_order_access_denied',
+            source: 'create-order',
+            actorId: user?.id ?? null,
+            ipAddress: getClientIp(req),
+            targetTable: 'orders',
+            targetId: existingOrder.id,
+            metadata: {
+              stage: 'pre_quote',
+              order_id: existingOrder.id,
+              paypal_order_id: paypalOrderId,
+              is_authenticated: Boolean(user),
+              has_guest_email: Boolean(guestEmail?.trim()),
+            },
+          });
+          return jsonResponse(
+            { error: 'Esta orden de pago ya fue procesada.' },
+            409,
+          );
+        }
+
         const existingTicketUrl = `${storeBaseUrl.replace(/\/$/, '')}/ticket/${existingOrder.id}?token=${existingOrder.access_token}`;
         return jsonResponse(
           {
@@ -354,6 +434,38 @@ serve(async (req: Request) => {
           .maybeSingle();
 
         if (concurrentOrder) {
+          const isOwner = await verifyIdempotentOrderOwnership({
+            supabaseAdmin,
+            existingOrder: concurrentOrder,
+            paypalOrderId,
+            user,
+            sessionId,
+            guestEmail,
+          });
+
+          if (!isOwner) {
+            await logSecurityEvent(supabaseAdmin, {
+              severity: 'high',
+              eventType: 'idempotent_order_access_denied',
+              source: 'create-order',
+              actorId: user?.id ?? null,
+              ipAddress: getClientIp(req),
+              targetTable: 'orders',
+              targetId: concurrentOrder.id,
+              metadata: {
+                stage: 'concurrent_recovery',
+                order_id: concurrentOrder.id,
+                paypal_order_id: paypalOrderId,
+                is_authenticated: Boolean(user),
+                has_guest_email: Boolean(guestEmail?.trim()),
+              },
+            });
+            return jsonResponse(
+              { error: 'Esta orden de pago ya fue procesada.' },
+              409,
+            );
+          }
+
           const concurrentTicketUrl = `${storeBaseUrl.replace(/\/$/, '')}/ticket/${concurrentOrder.id}?token=${concurrentOrder.access_token}`;
           return jsonResponse(
             {
@@ -448,14 +560,14 @@ serve(async (req: Request) => {
       }),
       {
         status: 200,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       },
     );
   } catch (err) {
     console.error('create-order error:', err);
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   }
 });

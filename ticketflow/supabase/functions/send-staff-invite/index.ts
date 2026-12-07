@@ -4,12 +4,12 @@
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+import {
+  escapeHtml,
+  getCorsHeaders,
+  sanitizeHttpsUrl,
+  sanitizeSubject,
+} from '../_shared/security.ts';
 
 interface InviteStaffPayload {
   eventId: string;
@@ -19,14 +19,16 @@ interface InviteStaffPayload {
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: CORS_HEADERS });
+    return new Response(null, { headers: corsHeaders });
   }
 
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 
@@ -35,7 +37,7 @@ serve(async (req: Request) => {
     if (!authHeader) {
       return new Response(JSON.stringify({ error: 'Unauthorized: missing token.' }), {
         status: 401,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -50,7 +52,7 @@ serve(async (req: Request) => {
     if (authErr || !caller) {
       return new Response(JSON.stringify({ error: 'Unauthorized: invalid session.' }), {
         status: 401,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -62,7 +64,7 @@ serve(async (req: Request) => {
     if (!eventId || !email || !token) {
       return new Response(
         JSON.stringify({ error: 'Missing required parameters (eventId, email, token).' }),
-        { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
@@ -76,7 +78,7 @@ serve(async (req: Request) => {
     if (eventErr || !event) {
       return new Response(JSON.stringify({ error: 'Event not found.' }), {
         status: 404,
-        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -92,7 +94,7 @@ serve(async (req: Request) => {
       if (!adminRole) {
         return new Response(
           JSON.stringify({ error: 'Forbidden: only the event organizer or an admin can invite staff.' }),
-          { status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
         );
       }
     }
@@ -109,7 +111,7 @@ serve(async (req: Request) => {
     if (!inviteRow) {
       return new Response(
         JSON.stringify({ error: 'Invalid staff invitation token.' }),
-        { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 
@@ -120,7 +122,14 @@ serve(async (req: Request) => {
       : 'Fecha programada';
 
     const adminAppUrl = Deno.env.get('ADMIN_APP_URL') || 'https://admin.boletocoqueto.com';
-    const inviteUrl = `${adminAppUrl}/staff-invite?token=${token}`;
+    const rawInviteUrl = `${adminAppUrl.replace(/\/$/, '')}/staff-invite?token=${encodeURIComponent(token)}`;
+    const inviteUrl = sanitizeHttpsUrl(rawInviteUrl) ?? 'https://admin.boletocoqueto.com';
+
+    // SEC-12: Escape all dynamic fields before HTML interpolation
+    const safeEventName = escapeHtml(eventName);
+    const safeVenueName = escapeHtml(venueName);
+    const safeEventDate = escapeHtml(eventDate);
+    const safeInviteUrl = escapeHtml(inviteUrl);
 
     // 2. Build HTML Template (BoletoCoqueto M3 Dark Neutral Theme)
     const htmlContent = `
@@ -160,9 +169,9 @@ serve(async (req: Request) => {
                     </p>
 
                     <div style="background-color: #1C1A1C; border-radius: 12px; padding: 18px 20px; border: 1px solid #4B454C; margin: 0 0 22px 0;">
-                      <h2 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 700; color: #FFD166;">${eventName}</h2>
-                      <p style="margin: 4px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Recinto:</strong> ${venueName}</p>
-                      <p style="margin: 4px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Fecha:</strong> ${eventDate}</p>
+                      <h2 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 700; color: #FFD166;">${safeEventName}</h2>
+                      <p style="margin: 4px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Recinto:</strong> ${safeVenueName}</p>
+                      <p style="margin: 4px 0; font-size: 13px; color: #CEC4CE;"><strong style="color: #E7E1E6;">Fecha:</strong> ${safeEventDate}</p>
                     </div>
 
                     <p style="font-size: 13px; color: #CEC4CE; line-height: 1.6; margin: 0 0 24px 0;">
@@ -170,14 +179,14 @@ serve(async (req: Request) => {
                     </p>
 
                     <div style="text-align: center; margin: 0 0 24px 0;">
-                      <a href="${inviteUrl}" style="display: inline-block; background-color: #FFD166; color: #261A00; font-size: 14px; font-weight: 700; padding: 13px 26px; border-radius: 8px; text-decoration: none;">
+                      <a href="${safeInviteUrl}" style="display: inline-block; background-color: #FFD166; color: #261A00; font-size: 14px; font-weight: 700; padding: 13px 26px; border-radius: 8px; text-decoration: none;">
                         Activar mi acceso de portero
                       </a>
                     </div>
 
                     <p style="font-size: 11px; color: #978E98; line-height: 1.5; margin: 0;">
                       Si el botón no abre directamente, copia y pega este enlace seguro en tu navegador:<br>
-                      <a href="${inviteUrl}" style="color: #DCBCE7; word-break: break-all; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">${inviteUrl}</a>
+                      <a href="${safeInviteUrl}" style="color: #DCBCE7; word-break: break-all; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;">${safeInviteUrl}</a>
                     </p>
                   </td>
                 </tr>
@@ -217,7 +226,7 @@ serve(async (req: Request) => {
         body: JSON.stringify({
           from: fromEmail,
           to: [email],
-          subject: `🛡️ Invitación de Control de Acceso — ${eventName}`,
+          subject: sanitizeSubject(`🛡️ Invitación de Control de Acceso — ${eventName}`),
           html: htmlContent,
         }),
       });
@@ -242,13 +251,13 @@ serve(async (req: Request) => {
         error: emailError,
         inviteUrl,
       }),
-      { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (err) {
     console.error('send-staff-invite error:', err);
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
 });
