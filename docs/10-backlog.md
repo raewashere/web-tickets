@@ -134,16 +134,14 @@ updated: 2026-12-06
 - [x] **[M2] Validar acceso solo desde apertura de puertas (`doors_open`)**
   - **Completado:** Creada migración SQL 007 (`validate_doors_open`) y adaptado `access-control.service` y `access-control.component` con estado `doors_not_open`.
 
-- [ ] **Verificar `Failed to fetch` en Admin desplegado**
-  - Revisar env vars `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en Vercel → Settings → Redeploy.
-  - Revisar en DevTools (F12 → Network) qué endpoint falla.
-  - Comprobar si extensiones del navegador interfieren (Brave Shields, adblockers).
+- [x] **Verificar `Failed to fetch` en Admin desplegado**
+  - **Completado (2026-12-06):** Admin desplegado en `admin.boletocoqueto.com` verificado y operativo sin errores `Failed to fetch`.
 
 - [x] **Migrar Admin App y Backoffice a tokens Material Design 3 / BoletoCoqueto**
   - **Completado (2026-12-06):** Admin App (mocks eliminados, 14 vistas secundarias + super-admin unificadas) y Backoffice App (11 vistas migradas a tokens `light-*`/`dark-*`) completamente alineados con la paleta aubergine `#210B2C` / lavanda `#BC96E6` / ámbar `#FFD166` y Quicksand. Store también unificada (checkout 2 pasos restaurado en MXN, QR `TICKETFLOW-AUTH-*` + `bg-qr-surface`, `PASSWORD_RECOVERY` y 10 vistas secundarias).
 
-- [x] **Actualizar plantilla de email Resend a la paleta aubergine/lavanda/ámbar**
-  - **Completado:** `send-ticket-email` usa `EMAIL_THEME` con berenjena `#210B2C`, lavanda `#BC96E6`, ámbar `#FFD166`, fuente Quicksand y marca BoletoCoqueto (`boletocoqueto.com`).
+- [x] **Actualizar plantillas de email Resend al sistema visual BoletoCoqueto M3**
+  - **Completado (2026-12-06):** Las 4 Edge Functions de correo (`send-ticket-email`, `send-staff-invite`, `notify-waitlist`, `process-refund`) están unificadas a la paleta dark charcoal `#151315`/`#211F21`, cabecera `#210B2C`, lavanda `#DCBCE7`, CTA `#FFD166`/`#261A00`, Quicksand + JetBrains Mono, URLs oficiales `boletocoqueto.com`/`admin.boletocoqueto.com` y desplegadas en Supabase.
 
 - [x] **Google OAuth y Supabase Auth URL Configuration para `boletocoqueto.com`**
   - **Completado:** 
@@ -189,7 +187,7 @@ updated: 2026-12-06
 
 > Ideas y mejoras para versiones posteriores. Cuatro features clave ya fueron implementadas en código durante la sesión del 6 de diciembre de 2026.
 
-> **⚠️ Nota importante para producción (Supabase):** Las 4 nuevas migraciones SQL — **027** (`20250127000000_ticket_transfers.sql`), **028** (`20250128000000_event_lineup_and_series.sql`), **029** (`20250129000000_offline_access_doorman_rpc.sql`) y **030** (`20250130000000_fix_create_order_atomic_search_path.sql`) — **deben aplicarse en Supabase ejecutando `supabase db push`** para activar en producción las features P4 y corregir el `search_path` de `create_order_atomic`.
+> **✅ Estado de migraciones SQL (Supabase):** Las 4 migraciones nuevas — **027** (`20250127000000_ticket_transfers.sql`), **028** (`20250128000000_event_lineup_and_series.sql`), **029** (`20250129000000_offline_access_doorman_rpc.sql`) y **030** (`20250130000000_fix_create_order_atomic_search_path.sql`) — ya fueron aplicadas en Supabase junto con el re-despliegue de las Edge Functions de correo.
 
 - [ ] Integración automatizada con PayPal Payouts API para dispersión masiva de pagos a artistas
 - [ ] PWA / Capacitor para app móvil nativa para iOS y Android
@@ -210,17 +208,17 @@ updated: 2026-12-06
 |-----------|-------|-----------|-----------|
 | P0 — Blockers & Producción | 10 | 9 | 1 (PayPal Live; + pasos 3–4 de Webhook en PayPal Dashboard) |
 | P1 — Alta prioridad | 15 | 14 | 1 (Prueba E2E Sandbox) |
-| P2 — Media prioridad | 6 | 5 | 1 (Verificar `Failed to fetch` Admin) |
+| P2 — Media prioridad | 6 | 6 | 0 |
 | P3 — Super Admin, Backoffice & UX M3 | 8 | 8 | 0 |
 | P4 — Roadmap | 10 | 4 | 6 |
-| **Total** | **49** | **40** | **9** |
+| **Total** | **49** | **41** | **8** |
 
 ---
 
 ## ✅ Completado (historial)
 
 - [x] Monorepo Nx 23 + Angular 22 + TailwindCSS configurado (3 apps: `store`, `admin`, `backoffice`) y suite de tests Jest
-- [x] Schema completo de base de datos (26 migraciones aplicadas en Supabase + 4 nuevas migraciones 027, 028, 029 y 030 listas para `supabase db push`)
+- [x] Schema completo de base de datos (30 migraciones aplicadas en Supabase)
 - [x] Auth con Google OAuth (Admin + Store)
 - [x] Configuración de URLs de redirección y Google OAuth para el dominio oficial `boletocoqueto.com`
 - [x] Verificación de upload y persistencia en los 3 buckets de Supabase Storage (`artist-photos`, `event-flyers`, `venue-maps`)

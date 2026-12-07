@@ -72,18 +72,16 @@ updated: 2026-12-06
 | `20250124000000_paypal_webhook_reconciliation.sql` | ✅ Aplicada | Tablas `paypal_payment_intents`, `paypal_webhook_events` y reconciliación |
 | `20250125000000_add_event_address_and_maps.sql` | ✅ Aplicada | Dirección física y geolocalización (`address`, `latitude`, `longitude`) para Leaflet/OSM |
 | `20250126000000_coupon_bogo_2x1.sql` | ✅ Aplicada | Tipo de cupón `bogo` (Ofertas 2x1) en enum y `calculate_checkout_quote` |
-| `20250127000000_ticket_transfers.sql` | ⏳ Pendiente `db push` | **Nueva (027):** Tabla `ticket_transfers`, RLS y RPCs para transferencia segura de boletos entre usuarios (`/transfer/:token`) |
-| `20250128000000_event_lineup_and_series.sql` | ⏳ Pendiente `db push` | **Nueva (028):** Tablas/columnas para `event_lineup` (múltiples artistas por evento con horarios) y `series` (eventos recurrentes) |
-| `20250129000000_offline_access_doorman_rpc.sql` | ⏳ Pendiente `db push` | **Nueva (029):** RPC `SECURITY DEFINER` `get_event_offline_access_manifest` para que porteros (`doorman` en `event_staff`), artistas y admins preparen caché offline sin ampliar RLS directo sobre `orders` |
-| `20250130000000_fix_create_order_atomic_search_path.sql` | ⏳ Pendiente `db push` | **Nueva (030 — Crítica):** Corrige `search_path = public, extensions` en `create_order_atomic` para resolver `gen_random_bytes(16)` (`pgcrypto`) y eliminar el HTTP 500 en `create-order` (cortesías y PayPal) |
-
-> ⚠️ **Acción requerida en Supabase:** Ejecutar `supabase db push` para aplicar las migraciones **027** (`ticket_transfers`), **028** (`event_lineup` + `series`), **029** (`get_event_offline_access_manifest` para porteros) y **030** (fix `search_path` de `create_order_atomic`) en producción.
+| `20250127000000_ticket_transfers.sql` | ✅ Aplicada | **027:** Tabla `ticket_transfers`, RLS (solo RPCs `SECURITY DEFINER`) y validación estricta de `recipient_email` (`/transfer/:token`) |
+| `20250128000000_event_lineup_and_series.sql` | ✅ Aplicada | **028:** Tablas/columnas para `event_lineup` (múltiples artistas por evento con horarios) y `series` (eventos recurrentes) |
+| `20250129000000_offline_access_doorman_rpc.sql` | ✅ Aplicada | **029:** RPC `SECURITY DEFINER` `get_event_offline_access_manifest` + política RLS `ticket_validations` para porteros (`doorman`) |
+| `20250130000000_fix_create_order_atomic_search_path.sql` | ✅ Aplicada | **030:** Corrige `search_path = public, extensions` (`pgcrypto`) y elimina columna inexistente `subtotal` en `order_items` dentro de `create_order_atomic` |
 
 ### Despliegue & Producción
 
 | Aplicación / Servicio | Estado | Plataforma / URL |
 |-----------------------|:------:|------------------|
-| **Admin App** | ✅ Desplegado | Vercel (`ticketflow-admin.vercel.app`) |
+| **Admin App** | ✅ Desplegado | Vercel (`admin.boletocoqueto.com`) |
 | **Store App** | ✅ Desplegado | Vercel (`boletocoqueto.com`) |
 | **Backoffice App** | ✅ Desplegado | Vercel |
 | **Google OAuth Redirects** | ✅ Configurado | Supabase Dashboard & Google Cloud Console (`boletocoqueto.com`) |
@@ -158,12 +156,11 @@ updated: 2026-12-06
 
 ## 🏗️ Pendientes de Infraestructura & Producción
 
-1. **Aplicar nuevas migraciones SQL (027, 028, 029 y 030) en Supabase:**
-   * Ejecutar `supabase db push` para desplegar `20250127000000_ticket_transfers.sql` (`ticket_transfers`), `20250128000000_event_lineup_and_series.sql` (`event_lineup` + `series`), `20250129000000_offline_access_doorman_rpc.sql` (`get_event_offline_access_manifest`) y `20250130000000_fix_create_order_atomic_search_path.sql` (fix `gen_random_bytes` en `create_order_atomic`).
-2. **PayPal Live Credentials & Webhook en PayPal Dashboard:**
-   * Tras completar la prueba E2E en Sandbox, cambiar `PAYPAL_MODE=live` y actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Edge Functions Secrets y frontend.
-   * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard y guardar `PAYPAL_WEBHOOK_ID` (opcional) en Secrets.
-3. **Mapas (Completado sin API Key):**
+1. **PayPal Webhook & Live Credentials en PayPal Dashboard:**
+   * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard (eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.*`) y guardar `PAYPAL_WEBHOOK_ID` en Supabase Secrets.
+   * Completar la prueba E2E de compra y reembolso en PayPal Sandbox.
+   * Al salir a cobro real, cambiar `PAYPAL_MODE=live` y actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Edge Functions Secrets y Store.
+2. **Mapas (Completado sin API Key):**
    * Los mapas de recintos y eventos usan **Leaflet + OpenStreetMap**, por lo que ya no se requiere `VITE_GOOGLE_MAPS_API_KEY`.
 
 ---
