@@ -23,3 +23,6 @@ verify_jwt = false
 
 [functions.paypal-webhook]
 verify_jwt = false
+
+[functions.security-alert]
+verify_jwt = false
