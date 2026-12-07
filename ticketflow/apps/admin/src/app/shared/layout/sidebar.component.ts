@@ -35,7 +35,11 @@ interface NavItem {
       <div class="flex flex-col gap-6 p-5 overflow-y-auto">
         <!-- Brand Header -->
         <div class="flex items-center justify-between gap-2">
-          <a routerLink="/dashboard" class="flex items-center gap-2.5" (click)="closeSidebar.emit()">
+          <a
+            [routerLink]="auth.isDoormanOnly() ? '/access-control' : '/dashboard'"
+            class="flex items-center gap-2.5"
+            (click)="closeSidebar.emit()"
+          >
             <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-tertiary text-light-on-tertiary">
               <i class="fa-solid fa-ticket" aria-hidden="true"></i>
             </span>
@@ -43,7 +47,9 @@ interface NavItem {
               <span class="font-headline text-title-lg text-light-inverse-on-surface block leading-none">
                 Boleto<span class="text-light-tertiary">Coqueto</span>
               </span>
-              <span class="font-label text-label-sm text-light-inverse-on-surface/65">Panel Admin</span>
+              <span class="font-label text-label-sm text-light-inverse-on-surface/65">
+                {{ auth.isDoormanOnly() ? 'Control de Acceso' : 'Panel Admin' }}
+              </span>
             </div>
           </a>
           <button
@@ -73,9 +79,10 @@ interface NavItem {
         </nav>
       </div>
 
-      <!-- Bottom Artist Identity & Theme Controls -->
+      <!-- Bottom Artist/Staff Identity & Theme Controls -->
       <div class="p-5 border-t border-light-inverse-on-surface/15 flex flex-col gap-4">
         <a
+          *ngIf="!auth.isDoormanOnly()"
           routerLink="/artist/profile"
           (click)="closeSidebar.emit()"
           class="flex items-center gap-3 group"
@@ -101,6 +108,29 @@ interface NavItem {
             </p>
           </div>
         </a>
+
+        <div *ngIf="auth.isDoormanOnly()" class="flex items-center gap-3">
+          <img
+            *ngIf="artistPhotoUrl"
+            [src]="artistPhotoUrl"
+            [alt]="displayName"
+            class="w-10 h-10 rounded-full object-cover border border-light-tertiary shrink-0"
+          />
+          <div
+            *ngIf="!artistPhotoUrl"
+            class="w-10 h-10 rounded-full bg-light-tertiary text-light-on-tertiary font-bold flex items-center justify-center border border-light-tertiary shrink-0 text-sm"
+          >
+            {{ userInitial }}
+          </div>
+          <div class="min-w-0">
+            <p class="font-label text-label-lg text-light-inverse-on-surface truncate">
+              {{ displayName }}
+            </p>
+            <p class="font-label text-label-sm text-light-inverse-on-surface/65 truncate">
+              {{ roleSubtitle }}
+            </p>
+          </div>
+        </div>
 
         <div class="flex items-center justify-between gap-2">
           <button
@@ -154,7 +184,7 @@ export class SidebarComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.auth.waitForAuthReady();
     const user = this.auth.user();
-    if (user) {
+    if (user && !this.auth.isDoormanOnly()) {
       try {
         const profile = await this.artistsService.getMyArtistProfile(user.id);
         this.artist.set(profile);
@@ -165,9 +195,7 @@ export class SidebarComponent implements OnInit {
   }
 
   get visibleNavItems(): NavItem[] {
-    const roles = this.auth.roles();
-    const isDoormanOnly = roles.includes('doorman') && !roles.includes('admin') && !roles.includes('artist');
-    if (isDoormanOnly) {
+    if (this.auth.isDoormanOnly()) {
       return this.artistNavItems.filter((item) => item.route === '/access-control');
     }
     return this.artistNavItems;
@@ -187,9 +215,8 @@ export class SidebarComponent implements OnInit {
   }
 
   get roleSubtitle(): string {
-    const roles = this.auth.roles();
-    if (roles.includes('doorman') && !roles.includes('artist') && !roles.includes('admin')) {
-      return 'Control de acceso';
+    if (this.auth.isDoormanOnly()) {
+      return 'Portero · Control de acceso';
     }
     return this.artist()?.artist_types?.name || this.auth.user()?.email || 'Portal de Artista';
   }

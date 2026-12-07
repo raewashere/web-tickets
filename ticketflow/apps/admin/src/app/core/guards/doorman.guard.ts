@@ -15,7 +15,10 @@ export const doormanGuard: CanActivateFn = async () => {
     return router.createUrlTree(['/login']);
   }
 
-  const roles = auth.roles();
+  let roles = auth.roles();
+  if (roles.length === 0) {
+    roles = await auth.refreshRoles();
+  }
   const isAllowed = roles.some((r) => ['admin', 'artist', 'doorman'].includes(r));
 
   if (isAllowed) {

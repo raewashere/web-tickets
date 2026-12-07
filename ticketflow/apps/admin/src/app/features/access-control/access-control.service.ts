@@ -50,16 +50,37 @@ export class AccessControlService {
     const isDoormanOnly = roles.includes('doorman') && !isAdmin && !isArtist;
 
     if (isDoormanOnly) {
-      const doormanEventId = await this.getDoormanEventId();
-      if (!doormanEventId) return [];
+      const userId = this.auth.user()?.id;
+      let eventIds: string[] = [];
+
+      if (userId) {
+        const { data: staffRows } = await this.supabase
+          .from('event_staff')
+          .select('event_id')
+          .eq('user_id', userId)
+          .eq('status', 'accepted');
+        eventIds = (staffRows || [])
+          .map((r: { event_id?: string | null }) => r.event_id)
+          .filter((id): id is string => Boolean(id));
+      }
+
+      if (eventIds.length === 0) {
+        const doormanEventId = await this.getDoormanEventId();
+        if (doormanEventId) {
+          eventIds = [doormanEventId];
+        }
+      }
+
+      if (eventIds.length === 0) return [];
 
       const { data, error } = await this.supabase
         .from('events')
         .select('*, venues(name), venue_configurations(name, capacity)')
-        .eq('id', doormanEventId);
+        .in('id', eventIds)
+        .order('event_date', { ascending: false });
 
       if (error) {
-        console.error('Error loading doorman event:', error);
+        console.error('Error loading doorman events:', error);
         return [];
       }
       return (data || []) as Event[];
@@ -149,6 +170,15 @@ export class AccessControlService {
    */
   async getStats(eventId: string): Promise<CheckInStats> {
     try {
+      // Doorman-only accounts cannot SELECT directly from `orders` under RLS;
+      // use the SECURITY DEFINER manifest RPC (migration 029) when available.
+      if (this.auth.isDoormanOnly()) {
+        const rpcStats = await this.getStatsViaManifestRpc(eventId);
+        if (rpcStats) {
+          return rpcStats;
+        }
+      }
+
       const { data: orders, error } = await this.supabase
         .from('orders')
         .select('id, status, checked_in_at, order_items(quantity)')
@@ -156,7 +186,15 @@ export class AccessControlService {
         .eq('status', 'confirmed');
 
       if (error || !orders) {
-        return { totalSoldTickets: 0, totalCheckedIn: 0, totalOrders: 0, checkedInOrders: 0 };
+        const rpcStats = await this.getStatsViaManifestRpc(eventId);
+        return (
+          rpcStats ?? {
+            totalSoldTickets: 0,
+            totalCheckedIn: 0,
+            totalOrders: 0,
+            checkedInOrders: 0,
+          }
+        );
       }
 
       let totalSoldTickets = 0;
@@ -185,6 +223,51 @@ export class AccessControlService {
     } catch (err) {
       console.error('getStats error:', err);
       return { totalSoldTickets: 0, totalCheckedIn: 0, totalOrders: 0, checkedInOrders: 0 };
+    }
+  }
+
+  private async getStatsViaManifestRpc(eventId: string): Promise<CheckInStats | null> {
+    try {
+      const { data, error } = await this.supabase.rpc(
+        'get_event_offline_access_manifest',
+        { p_event_id: eventId }
+      );
+      const manifest = data as {
+        authorized?: boolean;
+        orders?: Array<{
+          checked_in_at?: string | null;
+          items?: Array<{ quantity?: number }>;
+        }>;
+      } | null;
+
+      if (error || !manifest?.authorized || !Array.isArray(manifest.orders)) {
+        return null;
+      }
+
+      let totalSoldTickets = 0;
+      let totalCheckedIn = 0;
+      let checkedInOrders = 0;
+
+      for (const o of manifest.orders) {
+        const qty =
+          Array.isArray(o.items) && o.items.length > 0
+            ? o.items.reduce((sum, item) => sum + (item.quantity || 0), 0)
+            : 1;
+        totalSoldTickets += qty;
+        if (o.checked_in_at) {
+          checkedInOrders++;
+          totalCheckedIn += qty;
+        }
+      }
+
+      return {
+        totalSoldTickets,
+        totalCheckedIn,
+        totalOrders: manifest.orders.length,
+        checkedInOrders,
+      };
+    } catch {
+      return null;
     }
   }
 

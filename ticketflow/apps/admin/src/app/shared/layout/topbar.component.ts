@@ -21,13 +21,16 @@ import { AuthService } from '@ticketflow/data-access';
         >
           <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
-        <a routerLink="/dashboard" class="font-headline text-title-lg text-light-inverse-on-surface">
+        <a
+          [routerLink]="auth.isDoormanOnly() ? '/access-control' : '/dashboard'"
+          class="font-headline text-title-lg text-light-inverse-on-surface"
+        >
           Boleto<span class="text-light-tertiary">Coqueto</span>
         </a>
       </div>
 
       <a
-        *ngIf="quickAction() === 'new-venue'"
+        *ngIf="!auth.isDoormanOnly() && quickAction() === 'new-venue'"
         routerLink="/venues/new"
         class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
       >
@@ -36,7 +39,7 @@ import { AuthService } from '@ticketflow/data-access';
       </a>
 
       <a
-        *ngIf="quickAction() === 'new-event'"
+        *ngIf="!auth.isDoormanOnly() && quickAction() === 'new-event'"
         routerLink="/events/new"
         class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
       >
@@ -48,7 +51,7 @@ import { AuthService } from '@ticketflow/data-access';
 })
 export class TopbarComponent {
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   @Output() toggleSidebar = new EventEmitter<void>();
@@ -66,11 +69,7 @@ export class TopbarComponent {
   }
 
   private updateRouteState(url: string): void {
-    const roles = this.auth.roles();
-    const isDoormanOnly =
-      roles.includes('doorman') && !roles.includes('admin') && !roles.includes('artist');
-
-    if (isDoormanOnly) {
+    if (this.auth.isDoormanOnly()) {
       this.quickAction.set('none');
       return;
     }

@@ -18,18 +18,23 @@ export const artistRoleGuard: CanActivateFn = async (_route, state) => {
     return router.createUrlTree(['/login']);
   }
 
+  // Ensure roles are freshly loaded (avoids race right after login/OAuth)
+  let roles = auth.roles();
+  if (roles.length === 0) {
+    roles = await auth.refreshRoles();
+  }
+
   // Admins have full access
-  if (auth.isAdmin()) {
+  if (roles.includes('admin')) {
     return true;
   }
 
   // Artists can proceed
-  if (auth.isArtist()) {
+  if (roles.includes('artist')) {
     return true;
   }
 
-  // Doormen: redirect directly to access-control
-  const roles = auth.roles();
+  // Doormen (without admin/artist): restrict strictly to access-control
   if (roles.includes('doorman')) {
     return router.createUrlTree(['/access-control']);
   }

@@ -12,5 +12,9 @@ export const noAuthGuard: CanActivateFn = async () => {
     return true;
   }
 
+  if (auth.isDoormanOnly()) {
+    return router.parseUrl('/access-control');
+  }
+
   return router.parseUrl('/dashboard');
 };

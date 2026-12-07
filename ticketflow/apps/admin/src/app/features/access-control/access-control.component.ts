@@ -84,9 +84,9 @@ interface DisplayLogEntry {
         </div>
 
         <div *ngIf="!isLoading() && events().length > 0" class="flex flex-wrap items-center gap-gutter-sm">
-          <!-- Selector (Admin/Artist) -->
+          <!-- Selector (Admin/Artist, or Doorman assigned to multiple events) -->
           <select
-            *ngIf="!isDoormanMode()"
+            *ngIf="!isDoormanMode() || events().length > 1"
             aria-label="Seleccionar evento activo"
             [ngModel]="selectedEventId()"
             (ngModelChange)="onEventChanged($event)"
@@ -97,9 +97,9 @@ interface DisplayLogEntry {
             </option>
           </select>
 
-          <!-- Assigned Event Pill (Doorman) -->
+          <!-- Assigned Event Pill (Doorman with a single assigned event) -->
           <div
-            *ngIf="isDoormanMode() && selectedEvent() as assignedEv"
+            *ngIf="isDoormanMode() && events().length === 1 && selectedEvent() as assignedEv"
             class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg"
           >
             {{ formatEventOption(assignedEv) }}
@@ -706,20 +706,13 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     this.isLoading.set(true);
     try {
       await this.auth.waitForAuthReady();
-      const roles = this.auth.roles();
-      const isDoormanOnly =
-        roles.includes('doorman') && !this.auth.isAdmin() && !this.auth.isArtist();
+      const isDoormanOnly = this.auth.isDoormanOnly();
 
       const list = (await this.accessControl.getEvents()) as EventWithVenue[];
       this.events.set(list);
 
       if (isDoormanOnly) {
         this.isDoormanMode.set(true);
-        const doormanEventId = await this.accessControl.getDoormanEventId();
-        if (doormanEventId) {
-          await this.onEventChanged(doormanEventId);
-          return;
-        }
       }
 
       const routeId = this.route.snapshot.paramMap.get('id');

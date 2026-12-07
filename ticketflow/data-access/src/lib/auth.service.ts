@@ -33,6 +33,13 @@ export class AuthService {
   readonly roles = computed(() => this._state().roles);
   readonly isArtist = computed(() => this._state().roles.includes('artist'));
   readonly isAdmin = computed(() => this._state().roles.includes('admin'));
+  readonly isDoorman = computed(() => this._state().roles.includes('doorman'));
+  readonly isDoormanOnly = computed(
+    () =>
+      this._state().roles.includes('doorman') &&
+      !this._state().roles.includes('admin') &&
+      !this._state().roles.includes('artist')
+  );
   readonly avatarUrl = computed<string | null>(() => {
     const u = this._state().user;
     if (!u) return null;
@@ -103,6 +110,15 @@ export class AuthService {
     return (data ?? []).map((r: { role: RoleType }) => r.role);
   }
 
+  /** Re-fetch current user's roles from DB and sync signal state */
+  async refreshRoles(): Promise<RoleType[]> {
+    const current = this._state();
+    if (!current.user) return [];
+    const roles = await this.fetchRoles(current.user.id);
+    this._state.set({ ...current, roles });
+    return roles;
+  }
+
   /** Wait until initial auth check finishes */
   async waitForAuthReady(): Promise<AuthState> {
     if (!this._state().loading) {
@@ -149,16 +165,25 @@ export class AuthService {
     return { error };
   }
 
-  /** Sign in with email + password. */
+  /** Sign in with email + password and immediately hydrate roles before returning. */
   async login(
     email: string,
     password: string
   ): Promise<{ error: AuthError | null }> {
-    const { error } =
+    const { data, error } =
       await this.supabase.client.auth.signInWithPassword({
         email,
         password,
       });
+    if (!error && data.session) {
+      const roles = await this.fetchRoles(data.session.user.id);
+      this._state.set({
+        user: data.session.user,
+        session: data.session,
+        loading: false,
+        roles,
+      });
+    }
     return { error };
   }
 
@@ -225,6 +250,9 @@ export class AuthService {
     const { error } = await this.supabase.client
       .from('user_roles')
       .insert({ user_id: userId, role });
+    if (!error && this._state().user?.id === userId) {
+      await this.refreshRoles();
+    }
     return { error };
   }
 }

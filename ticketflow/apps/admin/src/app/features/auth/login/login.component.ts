@@ -354,8 +354,7 @@ export class LoginComponent implements OnInit {
       this.newPassword = '';
       this.confirmNewPassword = '';
       this.successMessage.set('¡Contraseña actualizada correctamente!');
-      const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/dashboard';
-      await this.router.navigateByUrl(returnUrl);
+      await this.router.navigateByUrl(this.resolvePostLoginUrl());
     } finally {
       this.isLoading.set(false);
     }
@@ -445,8 +444,7 @@ export class LoginComponent implements OnInit {
           );
           return;
         }
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/dashboard';
-        await this.router.navigateByUrl(returnUrl);
+        await this.router.navigateByUrl(this.resolvePostLoginUrl());
       } else {
         const { error } = await this.auth.register(
           cleanEmail,
@@ -470,5 +468,21 @@ export class LoginComponent implements OnInit {
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  private resolvePostLoginUrl(): string {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (this.auth.isDoormanOnly()) {
+      if (
+        returnUrl &&
+        (returnUrl.startsWith('/access-control') ||
+          returnUrl.includes('/access-control') ||
+          returnUrl.startsWith('/staff-invite'))
+      ) {
+        return returnUrl;
+      }
+      return '/access-control';
+    }
+    return returnUrl || '/dashboard';
   }
 }
