@@ -122,11 +122,11 @@ export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.map = L.map(this.mapEl.nativeElement).setView([this.lat, this.lng], 15);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>',
-      subdomains: 'abcd',
-      maxZoom: 20,
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+      referrerPolicy: 'strict-origin-when-cross-origin',
     }).addTo(this.map);
 
     // Fix default Leaflet icon paths

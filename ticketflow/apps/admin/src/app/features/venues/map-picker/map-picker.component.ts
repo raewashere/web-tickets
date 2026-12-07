@@ -201,12 +201,12 @@ export class MapPickerComponent implements OnInit, AfterViewInit, OnChanges, OnD
     });
     this.map.setView([centerLat, centerLng], zoom);
 
-    // CARTO Voyager tiles (OSM data, retina-ready, no API key needed)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    // OpenStreetMap official tile URL (no {s} subdomain, no API key required)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>',
-      subdomains: 'abcd',
-      maxZoom: 20,
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+      referrerPolicy: 'strict-origin-when-cross-origin',
     }).addTo(this.map);
 
     // Fix default Leaflet icon paths
