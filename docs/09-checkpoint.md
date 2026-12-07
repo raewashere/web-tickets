@@ -7,7 +7,7 @@ updated: 2026-12-06
 # 📋 Checkpoint — Estado del Proyecto BoletoCoqueto (TicketFlow)
 
 > **Fecha:** 6 de diciembre de 2026  
-> **Sesión:** Unificación completa Material Design 3 en las 3 apps (Store, Admin y Backoffice), restauración de checkout en 2 pasos en MXN, suite de tests Jest y nuevas features P4 (transferencia de boletos, modo offline de acceso, line-up multi-artista y eventos recurrentes)
+> **Sesión:** Unificación Material Design 3 (Store, Admin, Backoffice), suite de tests Jest, features P4 (transferencias, modo offline, line-up, series), Endurecimiento de Seguridad Bloques 1 y 2 (`SEC-01`–`SEC-15` + alertas en tiempo real), SEO & Marketing Sprints 1 y 2 (OG proxy, sitemap dinámico, landing `/vender`), Panel de Auditoría de Seguridad (`/security`), inputs `dd/MM/yyyy` y fix de mapas OSM.
 
 ---
 
@@ -76,6 +76,8 @@ updated: 2026-12-06
 | `20250128000000_event_lineup_and_series.sql` | ✅ Aplicada | **028:** Tablas/columnas para `event_lineup` (múltiples artistas por evento con horarios) y `series` (eventos recurrentes) |
 | `20250129000000_offline_access_doorman_rpc.sql` | ✅ Aplicada | **029:** RPC `SECURITY DEFINER` `get_event_offline_access_manifest` + política RLS `ticket_validations` para porteros (`doorman`) |
 | `20250130000000_fix_create_order_atomic_search_path.sql` | ✅ Aplicada | **030:** Corrige `search_path = public, extensions` (`pgcrypto`) y elimina columna inexistente `subtotal` en `order_items` dentro de `create_order_atomic` |
+| `20250131000000_security_hardening_and_audit_logs.sql` | ✅ Aplicada | **031:** Endurecimiento integral `SEC-01`–`SEC-14`: tablas `security_audit_logs` y `order_qr_secrets`, QR firmado `BC2`, `log_security_event()`, `check_security_anomalies()`, protección PII en `artists`, Storage RLS por dueño, `meta_pixel_id` numérico |
+| `20250132000000_fix_anon_rls_artists_column_grants.sql` | ✅ Aplicada | **032:** Restringe políticas RLS de propietario/admin a `TO authenticated` y separa lectura pública de `event_lineup`, manteniendo 100% intacta la protección PII de `artists` para `anon` |
 
 ### Despliegue & Producción
 
@@ -86,17 +88,23 @@ updated: 2026-12-06
 | **Backoffice App** | ✅ Desplegado | Vercel |
 | **Google OAuth Redirects** | ✅ Configurado | Supabase Dashboard & Google Cloud Console (`boletocoqueto.com`) |
 | **Resend API & Dominio** | ✅ Configurado | Dominio verificado (DKIM/SPF/DMARC) y secrets en Supabase |
+| **Alertas de Seguridad (`pg_net` → Resend)** | ✅ Activo | Trigger en `security_audit_logs` (`high`/`critical`) → Edge Function `security-alert` → correo inmediato |
+| **Vercel Serverless SEO (`/api/*`)** | ✅ Desplegado | `/api/event-og` (proxy OG/JSON-LD por User-Agent) y `/api/sitemap` (`/sitemap.xml` dinámico) |
 | **pg_cron Locks** | ✅ Programado | Supabase (`release-expired-locks` cada minuto) |
 
-### Edge Functions (Supabase Deno)
+### Edge Functions (Supabase Deno — 9 desplegadas)
 
 | Función | Estado | Descripción |
 |---------|--------|-------------|
-| `create-paypal-order` | ✅ Actualizada | Soporta compras de usuarios autenticados e invitados (`guestEmail`/`guestName`) sin JWT obligatorio |
-| `create-order` | ✅ Actualizada | Procesa pagos de usuarios e invitados, llama `create_order_atomic`, retorna `ticketUrl` y envía el correo directo vía Resend (`send-ticket-email`) |
-| `apply-coupon` | ✅ Actualizada | Valida y aplica cupones globales, por evento o por `ticket_sku` (soporta peticiones de invitados) |
-| `send-ticket-email` | ✅ Creada | Envío de confirmación de compra y resumen de acceso por correo |
-| `send-staff-invite` | ✅ Creada | Envío de invitación a Doormen |
+| `create-paypal-order` | ✅ Desplegada | Crea órdenes PayPal en MXN para usuarios autenticados e invitados con CORS endurecido e idempotencia |
+| `create-order` | ✅ Desplegada | Verifica pago PayPal, ejecuta `create_order_atomic`, firma QR `BC2` y dispara `send-ticket-email` |
+| `apply-coupon` | ✅ Desplegada | Valida y calcula cupones globales, por evento, por SKU y 2x1 (`bogo`) con CORS endurecido |
+| `paypal-webhook` | ✅ Desplegada | Reconciliación fail-closed de eventos PayPal (`PAYMENT.CAPTURE.*`) con verificación criptográfica de firma |
+| `process-refund` | ✅ Desplegada | Reembolsos reales vía PayPal Refund API (exclusivo Super-Admin) + actualización atómica + correo Resend |
+| `send-ticket-email` | ✅ Desplegada | Correo M3 BoletoCoqueto con pase digital, QR generado localmente (sin terceros) y HTML escapado |
+| `send-staff-invite` | ✅ Desplegada | Correo M3 BoletoCoqueto de invitación a porteros (`doorman`) hacia `admin.boletocoqueto.com` |
+| `notify-waitlist` | ✅ Desplegada | Notificación FIFO en lote vía Resend para asistentes en lista de espera |
+| `security-alert` | ✅ Desplegada | Recibe webhook `pg_net` desde `security_audit_logs` (`verify_jwt = false` + `x-webhook-secret`) y envía alerta por correo vía Resend |
 
 ### Mejoras Implementadas
 
@@ -140,6 +148,11 @@ updated: 2026-12-06
 | **P4-1** | Store + DB | Transferencia segura de boletos entre usuarios vía enlace con token | `20250127000000_ticket_transfers.sql`, `/transfer/:token`, `my-tickets.*` |
 | **P4-2** | Admin | Modo offline (PWA + caché local SHA-256) para Control de Acceso | `offline-access-cache.service.ts`, `manifest.webmanifest`, `access-control.*` |
 | **P4-3** | Admin + Store + DB | Múltiples artistas por evento (`event_lineup`, co-headlining y horarios) y series / eventos recurrentes (`series`, `createRecurringEvents`) | `20250128000000_event_lineup_and_series.sql`, `event-form.*`, `event-detail.*` |
+| **SEC-B1/B2** | DB + Edge + Apps + Vercel | Endurecimiento completo `SEC-01`–`SEC-15`: QR firmado `BC2`, CORS estricto, webhook fail-closed, HTML escape, Meta Pixel sin `innerHTML`, Storage RLS por propietario, headers HTTP/CSP, `security_audit_logs` + alertas en tiempo real (`security-alert`) | `031`, `032`, `_shared/security.ts`, `security-alert`, `vercel.json`, `qr.utils.ts` |
+| **SEO-S1/S2** | Store + Vercel API | Meta Pixel `Purchase` en MXN, JSON-LD/OG completos (`og-default.jpg`), atribución UTM, CRO móvil/CWV, proxy OG `/api/event-og`, `/sitemap.xml` dinámico (`/api/sitemap`) y landing B2B `/vender` con calculadora MXN y `FAQPage` JSON-LD | `api/event-og.js`, `api/sitemap.js`, `sell-tickets.component.ts`, `vercel.json`, `seo.service.ts` |
+| **BO-SEC** | Backoffice | Panel de Auditoría de Seguridad (`/security`) con KPIs, filtros por severidad/búsqueda/fechas `dd/MM/yyyy`, escaneo `check_security_anomalies()`, auto-refresh 30s, inspector JSON, exportación CSV segura y suite Jest | `security-audit.component.ts`, `backoffice.service.ts`, `backoffice/jest.config.cts` |
+| **UX-13** | Shared UI + Admin + Store | Componente compartido `<tf-date-time-input>` con formato estricto **`dd/MM/yyyy`** y **24h (`HH:mm`)** independiente del idioma del navegador | `date-time-input.ts`, `event-form.*`, `coupon-form.*`, `filter-panel.*` |
+| **FIX-3** | Store + Admin + Vercel | Fix bloqueo 403 en tiles de OpenStreetMap: `Referrer-Policy: strict-origin-when-cross-origin` global (manteniendo `no-referrer` en `/ticket/*`, `/transfer/*` y `/accept-invite/*`) + URL oficial `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `vercel.json`, `venue-map.component.ts`, `map-picker.component.ts` |
 
 ---
 
@@ -158,10 +171,15 @@ updated: 2026-12-06
 
 1. **PayPal Webhook & Live Credentials en PayPal Dashboard:**
    * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard (eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.*`) y guardar `PAYPAL_WEBHOOK_ID` en Supabase Secrets.
-   * Completar la prueba E2E de compra y reembolso en PayPal Sandbox.
+   * Completar la prueba E2E de compra, correo QR y reembolso en PayPal Sandbox.
    * Al salir a cobro real, cambiar `PAYPAL_MODE=live` y actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Edge Functions Secrets y Store.
-2. **Mapas (Completado sin API Key):**
-   * Los mapas de recintos y eventos usan **Leaflet + OpenStreetMap**, por lo que ya no se requiere `VITE_GOOGLE_MAPS_API_KEY`.
+2. **Google Search Console & Validación SEO Post-Despliegue:**
+   * Enviar `https://boletocoqueto.com/sitemap.xml` en Google Search Console y verificar indexación de `/vender` y eventos publicados.
+   * Validar vista previa de WhatsApp / Facebook Debugger en un evento publicado (`/events/:id`).
+3. **Automatización periódica de anomalías (opcional):**
+   * Programar un job `pg_cron` cada 5 minutos ejecutando `SELECT public.check_security_anomalies();` para detección desatendida continua (actualmente también ejecutable manualmente desde Backoffice → `/security`).
+4. **Mapas (Completado sin API Key):**
+   * Los mapas de recintos y eventos usan **Leaflet + OpenStreetMap** (`https://tile.openstreetmap.org/{z}/{x}/{y}.png` con `strict-origin-when-cross-origin`), sin requerir API key.
 
 ---
 

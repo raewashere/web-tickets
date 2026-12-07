@@ -1,7 +1,7 @@
 ---
 title: "Store App — Blueprint"
 description: "Tienda pública de BoletoCoqueto: rutas, features, checkout, PayPal y Mis Boletos."
-updated: 2026-11-30
+updated: 2026-12-06
 ---
 
 # Store App — Blueprint
@@ -90,18 +90,24 @@ apps/store/src/
 
 ## Route Structure
 
-| Route | Component | Guard |
-|-------|-----------|-------|
-| `/` | `HomeComponent` | — |
-| `/login` | `LoginComponent` | — |
-| `/register` | `RegisterComponent` | — |
-| `/search` | `SearchResultsComponent` | — |
-| `/events/:id` | `EventDetailComponent` | — |
-| `/checkout` | `CartSummaryComponent` (checkout unificado: datos, cupón, pago y confirmación) | `authGuard` |
-| `/checkout/payment` | `PaymentComponent` (redirige a `/checkout`) | `authGuard` |
-| `/checkout/confirmation/:orderId` | `OrderConfirmationComponent` | `authGuard` |
-| `/my-tickets` | `MyTicketsComponent` | `authGuard` |
-| `/my-tickets/:orderId` | `TicketDetailComponent` | `authGuard` |
+| Route | Component / Handler | Guard / Notas |
+|-------|---------------------|---------------|
+| `/` | `HomeComponent` | Pública (cartelera destacada + banner organizadores) |
+| `/login` | `LoginComponent` | `noindex` |
+| `/register` | `RegisterComponent` | `noindex` |
+| `/search` | `SearchResultsComponent` | Pública (filtros con `<tf-date-time-input>` `dd/MM/yyyy`) |
+| `/events/:id` | `EventDetailComponent` (humanos) / `/api/event-og` (crawlers) | Pública (`MusicEvent` JSON-LD, mapa Leaflet/OSM, Meta Pixel MXN) |
+| `/vender` (alias `/organizadores`) | `SellTicketsComponent` | Pública (landing B2B, calculadora MXN 80/20, `FAQPage` JSON-LD) |
+| `/checkout` | `CartSummaryComponent` | Paso 1: carrito, cupón, datos de invitado o usuario (`noindex`) |
+| `/checkout/payment` | `PaymentComponent` | Paso 2: pago PayPal en MXN (`noindex`) |
+| `/checkout/confirmation/:orderId` | `OrderConfirmationComponent` | Confirmación de orden (`noindex`) |
+| `/ticket/:orderId` | `PublicTicketComponent` | Pase público con `?token=` (`Referrer-Policy: no-referrer`, QR `BC2`) |
+| `/transfer/:token` | `TransferTicketComponent` | Aceptación segura de transferencia (`Referrer-Policy: no-referrer`) |
+| `/my-tickets` | `MyTicketsComponent` | `authGuard` (`noindex`) |
+| `/my-tickets/:orderId` | `TicketDetailComponent` | `authGuard` (`noindex`, QR `BC2`) |
+| `/thank-you` (alias `/gracias`) | `ThankYouComponent` | Confirmación + evento `Purchase` Meta Pixel MXN (`noindex`) |
+| `/privacy` (alias `/privacidad`) | `PrivacyPolicyComponent` | Aviso de privacidad y Garantía del Comprador |
+| `/sitemap.xml` | `/api/sitemap` (Vercel Serverless) | XML dinámico con rutas públicas + eventos publicados en Supabase |
 
 ### Routing Tree
 

@@ -1,7 +1,7 @@
 ---
 title: "Admin App — Blueprint"
 description: "Portal de gestión para artistas, doormen y administradores: rutas, features, componentes y servicios."
-updated: 2026-11-30
+updated: 2026-12-06
 ---
 
 # Admin App Blueprint
@@ -22,7 +22,7 @@ Sigue el sistema descrito en [`03-design-system.md`](./03-design-system.md); usa
 | Inverse surface | `#210B2C` | Fondo del sidebar |
 | Error | `#B3261E` | Botones de eliminar, badge *Cancelado*, alertas de peligro |
 
-> Nota: la migración visual del Admin App a estos tokens sigue la misma guía que la Store (ver [`09-checkpoint.md`](./09-checkpoint.md) para el estado).
+> **Estado actual (2026-12-06):** Unificación M3 completada en `admin.boletocoqueto.com` y `apps/backoffice`. Los selectores de fecha y hora en eventos, series y cupones usan `<tf-date-time-input>` en formato **`dd/MM/yyyy` + 24h (`HH:mm`)**, el selector de mapas usa Leaflet + `tile.openstreetmap.org`, el rol `doorman` está aislado exclusivamente a Control de Acceso (con soporte offline PWA y QR firmado `BC2`), y el Backoffice incluye el **Panel de Auditoría de Seguridad (`/security`)**. Ver [`09-checkpoint.md`](./09-checkpoint.md).
 
 ---
 

@@ -44,6 +44,12 @@ updated: 2026-12-06
 - [x] **Dominio Oficial & Verificación DNS en Resend API**
   - **Completado:** Dominio verificado en Resend (`DKIM`, `SPF`, `MX`, `DMARC`) y secrets configurados en Supabase Edge Functions (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `STORE_APP_URL` y `ADMIN_APP_URL`).
 
+- [x] **🔐 Seguridad Hardening Bloques 1 y 2 (`SEC-01`–`SEC-15`) + Alertas en Tiempo Real — desplegado en producción**
+  - **Migración 031 (`20250131000000_security_hardening_and_audit_logs.sql`):** cierre de escalación de privilegios, QR firmado criptográficamente (`BC2` + `order_qr_secrets`), `meta_pixel_id` numérico, protección PII column-level en `artists`, Storage RLS por propietario, tabla inmutable `security_audit_logs`, `log_security_event()` y `check_security_anomalies()`.
+  - **Migración 032 (`20250132000000_fix_anon_rls_artists_column_grants.sql`):** alcance `TO authenticated` en políticas de propietario/admin preservando el bloqueo PII de `artists` para `anon`.
+  - **Edge Functions & Alertas:** endurecimiento CORS, HTML escape, QR local y fail-closed en `paypal-webhook`; nueva Edge Function `security-alert` (`verify_jwt = false` + `x-webhook-secret`) conectada vía trigger `pg_net` en `security_audit_logs` con correos de alerta vía Resend verificados en vivo.
+  - **Headers HTTP & Mapas (`vercel.json`):** `HSTS`, `CSP`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` global (y `no-referrer` en `/ticket/*`, `/transfer/*`, `/accept-invite/*`).
+
 - [ ] **PayPal: cambiar de Sandbox a producción** *(después de correr la prueba E2E en Sandbox)*
   - En Supabase → Edge Functions → Secrets: cambiar `PAYPAL_MODE` a `live`.
   - Reemplazar `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET` con credenciales Live de PayPal y actualizar el Client ID en el frontend.
@@ -113,8 +119,23 @@ updated: 2026-12-06
 - [x] **Rediseño Material Design 3 de la Store (Home, Detalle, Checkout unificado, Mis Boletos) — completado 2026-11-30**
   - **Completado:** Paleta aubergine `#210B2C` / lavanda `#BC96E6` / ámbar `#FFD166` con tipografía Quicksand aplicada en la Store.
 
+- [x] **Aislamiento estricto del rol Portero (`doorman`) en Admin**
+  - **Completado (2026-12-06):** Corregida condición de carrera en `AuthService.login()` + guards (`artistRoleGuard`, `doormanGuard`) para que los porteros accedan exclusivamente a Control de Acceso sin auto-asignarse rol `artist`.
+
+- [x] **SEO & Marketing — Sprints 1 y 2 (`boletocoqueto.com`)**
+  - **Completado (2026-12-06):** Meta Pixel `Purchase` corregido en MXN, JSON-LD/OG completos con `og-default.jpg`, atribución UTM persistente, mejoras CRO móvil/CWV, proxy serverless `/api/event-og` para WhatsApp/FB/X/Googlebot, `/sitemap.xml` dinámico (`/api/sitemap`) y landing B2B `/vender` (alias `/organizadores`) con calculadora interactiva en MXN y `FAQPage` JSON-LD.
+
+- [x] **Inputs de fecha y hora en formato explícito `dd/MM/yyyy` + 24h (`HH:mm`)**
+  - **Completado (2026-12-06):** Nuevo componente `<tf-date-time-input>` en `@ticketflow/shared-ui` con auto-formato, validación de calendario y calendario visual sincronizado; integrado en `event-form`, `coupon-form` y `filter-panel`.
+
+- [x] **Fix bloqueo 403 en mapas OpenStreetMap (`tile.openstreetmap.org`)**
+  - **Completado (2026-12-06):** URL oficial sin subdominios deprecados + `referrerPolicy: 'strict-origin-when-cross-origin'` en `venue-map.component.ts` y `map-picker.component.ts`.
+
 - [ ] **Prueba end-to-end de compra, correo QR y reembolso en PayPal Sandbox**
-  - Seleccionar boletos → reservar → carrito → cupón → pagar → recibir correo Resend → ver/descargar QR → solicitar reembolso → aprobar en Backoffice.
+  - Seleccionar boletos → reservar → carrito → cupón → pagar → recibir correo Resend → ver/descargar QR (`BC2`) → solicitar reembolso → aprobar en Backoffice.
+
+- [ ] **Google Search Console: enviar `/sitemap.xml` y validar Rich Results / OG preview**
+  - Registrar `https://boletocoqueto.com/sitemap.xml` en Search Console y comprobar vista previa de `/events/:id` en WhatsApp/Facebook Debugger.
 
 - [x] **Probar upload de archivos (Storage) en producción**
   - **Completado:** Verificada la subida y persistencia de archivos en los 3 buckets de Supabase Storage:
@@ -181,24 +202,29 @@ updated: 2026-12-06
   - Edge Function `apply-coupon` desplegada en Supabase Edge Functions.
   - Formulario y listado de cupones actualizados en portal Admin.
 
+- [x] **5. Panel de Auditoría de Seguridad en Backoffice (`/security`)**
+  - **Completado (2026-12-06):** Nueva vista `SecurityAuditComponent` en `apps/backoffice` con KPIs por severidad, filtros por severidad/búsqueda/rango de fechas `dd/MM/yyyy`, ejecución manual de `check_security_anomalies()`, auto-refresh 30s, inspector JSON expandible, exportación CSV segura y suite Jest (`backoffice:test`).
+
+- [ ] **Programar job `pg_cron` para `check_security_anomalies()` cada 5 minutos** *(opcional — actualmente ejecutable bajo demanda desde Backoffice `/security`)*
+
 ---
 
 ## ⚪ P4 — Roadmap Futuro
 
 > Ideas y mejoras para versiones posteriores. Cuatro features clave ya fueron implementadas en código durante la sesión del 6 de diciembre de 2026.
 
-> **✅ Estado de migraciones SQL (Supabase):** Las 4 migraciones nuevas — **027** (`20250127000000_ticket_transfers.sql`), **028** (`20250128000000_event_lineup_and_series.sql`), **029** (`20250129000000_offline_access_doorman_rpc.sql`) y **030** (`20250130000000_fix_create_order_atomic_search_path.sql`) — ya fueron aplicadas en Supabase junto con el re-despliegue de las Edge Functions de correo.
+> **✅ Estado de migraciones SQL (Supabase):** Las migraciones **027** a **032** (`ticket_transfers`, `event_lineup`/`series`, `offline_access`, `create_order_atomic` fix, `security_hardening_and_audit_logs` y `fix_anon_rls_artists_column_grants`) ya están aplicadas en producción junto con las 9 Edge Functions.
 
 - [ ] Integración automatizada con PayPal Payouts API para dispersión masiva de pagos a artistas
 - [ ] PWA / Capacitor para app móvil nativa para iOS y Android
 - [ ] Seat map con selección de asiento individual y zonas interactivas
-- [x] Series / eventos recurrentes (un template → múltiples fechas) — **Implementado:** `20250128000000_event_lineup_and_series.sql`, `createRecurringEvents` *(requiere `supabase db push` para producción)*
-- [x] Transferencia segura de boletos entre usuarios — **Implementado:** `20250127000000_ticket_transfers.sql`, `/transfer/:token`, `my-tickets` *(requiere `supabase db push` para producción)*
+- [x] Series / eventos recurrentes (un template → múltiples fechas) — **Completado y en producción:** `20250128000000_event_lineup_and_series.sql`, `createRecurringEvents`
+- [x] Transferencia segura de boletos entre usuarios — **Completado y en producción:** `20250127000000_ticket_transfers.sql`, `/transfer/:token`, `my-tickets` (con rotación de QR firmado `BC2`)
 - [ ] Login social adicional: Apple, Facebook (via Supabase OAuth providers)
 - [ ] Soporte multi-moneda (USD, EUR, etc.)
 - [ ] Notificaciones push para recordatorios de eventos
-- [x] Múltiples artistas por evento (co-headlining y line-up por horarios) — **Implementado:** `20250128000000_event_lineup_and_series.sql` (`event_lineup`) *(requiere `supabase db push` para producción)*
-- [x] Modo offline (PWA + caché local SHA-256) para el Control de Acceso — **Implementado:** `offline-access-cache.service.ts`, `manifest.webmanifest`
+- [x] Múltiples artistas por evento (co-headlining y line-up por horarios) — **Completado y en producción:** `20250128000000_event_lineup_and_series.sql` (`event_lineup`)
+- [x] Modo offline (PWA + caché local SHA-256) para el Control de Acceso — **Completado y en producción:** `20250129000000_offline_access_doorman_rpc.sql`, `offline-access-cache.service.ts`, `manifest.webmanifest`
 
 ---
 
@@ -206,19 +232,23 @@ updated: 2026-12-06
 
 | Categoría | Total | Completado | Pendiente |
 |-----------|-------|-----------|-----------|
-| P0 — Blockers & Producción | 10 | 9 | 1 (PayPal Live; + pasos 3–4 de Webhook en PayPal Dashboard) |
-| P1 — Alta prioridad | 15 | 14 | 1 (Prueba E2E Sandbox) |
+| P0 — Blockers, Seguridad & Producción | 11 | 10 | 1 (PayPal Live; + pasos 3–4 de Webhook en PayPal Dashboard) |
+| P1 — Alta prioridad, SEO & UX | 20 | 18 | 2 (Prueba E2E Sandbox; envío `/sitemap.xml` en Search Console) |
 | P2 — Media prioridad | 6 | 6 | 0 |
-| P3 — Super Admin, Backoffice & UX M3 | 8 | 8 | 0 |
+| P3 — Super Admin, Backoffice & Auditoría | 10 | 9 | 1 (`pg_cron` opcional cada 5 min para `check_security_anomalies`) |
 | P4 — Roadmap | 10 | 4 | 6 |
-| **Total** | **49** | **41** | **8** |
+| **Total** | **57** | **47** | **10** |
 
 ---
 
 ## ✅ Completado (historial)
 
-- [x] Monorepo Nx 23 + Angular 22 + TailwindCSS configurado (3 apps: `store`, `admin`, `backoffice`) y suite de tests Jest
-- [x] Schema completo de base de datos (30 migraciones aplicadas en Supabase)
+- [x] Monorepo Nx 23 + Angular 22 + TailwindCSS configurado (3 apps: `store`, `admin`, `backoffice`) y suite de tests Jest (`shared-ui`, `store`, `admin`, `backoffice`)
+- [x] Schema completo de base de datos (32 migraciones aplicadas en Supabase)
+- [x] Endurecimiento integral de seguridad (`SEC-01`–`SEC-15`), QR firmado `BC2`, `security_audit_logs`, alertas por correo vía `pg_net` → `security-alert` y Panel de Auditoría de Seguridad (`/security`) en Backoffice
+- [x] SEO & Marketing Sprints 1 y 2: Meta Pixel MXN, JSON-LD/OG completos, proxy serverless `/api/event-og`, `/sitemap.xml` dinámico (`/api/sitemap`) y landing B2B `/vender`
+- [x] Inputs de fecha y hora estandarizados en formato `dd/MM/yyyy` + 24h (`<tf-date-time-input>`) y mapas OSM oficiales sin bloqueo 403
+- [x] 9 Edge Functions desplegadas (`create-paypal-order`, `create-order`, `apply-coupon`, `send-ticket-email`, `send-staff-invite`, `process-refund`, `notify-waitlist`, `paypal-webhook`, `security-alert`)
 - [x] Auth con Google OAuth (Admin + Store)
 - [x] Configuración de URLs de redirección y Google OAuth para el dominio oficial `boletocoqueto.com`
 - [x] Verificación de upload y persistencia en los 3 buckets de Supabase Storage (`artist-photos`, `event-flyers`, `venue-maps`)
@@ -235,7 +265,6 @@ updated: 2026-12-06
 - [x] Control de Acceso con `BarcodeDetector` (cámara) + Rol Doorman (`accept_staff_invitation`)
 - [x] Reembolsos reales con PayPal Captures Refund API (`process-refund`) + notificación Resend
 - [x] Homologación de Modo Oscuro/Claro M3 y `ToastService` en `store`, `admin` y `backoffice`
-- [x] 8 Edge Functions desplegadas (`create-paypal-order`, `create-order`, `apply-coupon`, `send-ticket-email`, `send-staff-invite`, `process-refund`, `notify-waitlist`, `paypal-webhook`)
-- [x] Dominio oficial verificado en Resend y Secrets configurados en Supabase
+- [x] Dominio oficial verificado en Resend y Secrets configurados en Supabase (incluidos `SECURITY_ALERT_EMAIL` y `SECURITY_WEBHOOK_SECRET`)
 - [x] Las 3 aplicaciones (`store`, `admin`, `backoffice`) desplegadas en Vercel
 

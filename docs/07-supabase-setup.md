@@ -1,7 +1,7 @@
 ---
 title: "Supabase Setup & Infrastructure"
 description: "Configuración de Auth, Storage, RLS, Edge Functions, pg_cron y CLI."
-updated: 2026-11-30
+updated: 2026-12-06
 ---
 
 # Supabase Setup & Infrastructure
@@ -577,11 +577,10 @@ VITE_SUPABASE_URL=https://xxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 VITE_GOOGLE_MAPS_API_KEY=AIzaSy...
 
-# apps/store/.env
+# store/.env
 VITE_SUPABASE_URL=https://xxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 VITE_PAYPAL_CLIENT_ID=AX...
-VITE_GOOGLE_MAPS_API_KEY=AIzaSy...
 ```
 
 ### Edge Functions (Supabase Secrets)
@@ -590,8 +589,16 @@ VITE_GOOGLE_MAPS_API_KEY=AIzaSy...
 |----------|---------|-------------|
 | `SUPABASE_URL` | All functions | Auto-injected by Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | All functions | Auto-injected by Supabase |
-| `PAYPAL_CLIENT_ID` | `create-order` | PayPal API client ID |
-| `PAYPAL_CLIENT_SECRET` | `create-order` | PayPal API secret |
+| `PAYPAL_MODE` | `create-paypal-order`, `create-order`, `process-refund`, `paypal-webhook` | `sandbox` o `live` |
+| `PAYPAL_CLIENT_ID` | PayPal functions | PayPal API client ID |
+| `PAYPAL_CLIENT_SECRET` | PayPal functions | PayPal API secret |
+| `PAYPAL_WEBHOOK_ID` | `paypal-webhook` | ID del webhook en PayPal Developer Dashboard (fail-closed) |
+| `RESEND_API_KEY` | Email & alert functions | API Key de Resend (dominio verificado `boletocoqueto.com`) |
+| `RESEND_FROM_EMAIL` | Email & alert functions | Remitente verificado (ej. `BoletoCoqueto <boletos@boletocoqueto.com>`) |
+| `STORE_APP_URL` | Email functions | `https://boletocoqueto.com` |
+| `ADMIN_APP_URL` | `send-staff-invite` | `https://admin.boletocoqueto.com` |
+| `SECURITY_ALERT_EMAIL` | `security-alert` | Correo destino para alertas de intrusión `high`/`critical` |
+| `SECURITY_WEBHOOK_SECRET` | `security-alert` + trigger `pg_net` | Secreto compartido enviado en cabecera `x-webhook-secret` |
 
 ---
 
@@ -619,12 +626,13 @@ export class SupabaseService {
 
 ---
 
-## 9. Monitoring
+## 9. Monitoring & Security Alerts
 
-- **Supabase Dashboard**: Monitor DB queries, slow queries, auth events, storage usage
+- **Backoffice Security Audit (`/security`)**: Visualiza `public.security_audit_logs` con filtros por severidad/fechas `dd/MM/yyyy`, detección de anomalías bajo demanda (`check_security_anomalies()`) y exportación CSV.
+- **Real-time intrusion alerts**: Trigger `pg_net` sobre `public.security_audit_logs` invoca `security-alert` (`verify_jwt = false`, validando `x-webhook-secret`) para alertas `high`/`critical` vía Resend.
+- **Supabase Dashboard**: Monitor DB queries, slow queries, auth events, storage usage.
 - **pg_cron logs**: `SELECT * FROM cron.job_run_details ORDER BY start_time DESC LIMIT 50`
-- **Edge Function logs**: Available in Supabase Dashboard → Edge Functions → Logs
-- **Alert on**: auth errors, high DB CPU, failed Edge Function invocations
+- **Edge Function logs**: Available in Supabase Dashboard → Edge Functions → Logs.
 
 ---
 

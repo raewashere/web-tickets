@@ -1,7 +1,7 @@
 ---
 title: "Database Schema — Supabase / PostgreSQL"
 description: "Esquema completo: enums, DDL, RLS, funciones, índices y diagrama ERD."
-updated: 2026-11-30
+updated: 2026-12-06
 ---
 
 # Database Schema — Supabase / PostgreSQL
@@ -15,11 +15,14 @@ updated: 2026-11-30
 El DDL de este documento es el esquema base (MVP). Las migraciones 009 en adelante añadieron, entre otros:
 
 - Rol `doorman` en `role_type` y la tabla `event_staff` (personal por evento).
-- `staff_invitations` (invitaciones de staff).
-- `refund_requests` (solicitudes de reembolso).
-- `waitlist` (lista de espera).
-- `payouts` (pagos a artistas).
-- Columnas de guest checkout en `orders` (compra sin cuenta).
+- `staff_invitations` (invitaciones de staff) y `accept_staff_invitation()`.
+- `refund_requests` (solicitudes de reembolso) y `process_refund_request()`.
+- `waitlist` (lista de espera FIFO).
+- `payouts` y `artist_payout_settings` (liquidaciones a artistas).
+- Columnas de guest checkout en `orders` (`guest_email`, `guest_name`, `access_token`) y `bogo` en `coupon_type`.
+- `paypal_payment_intents` y `paypal_webhook_events` (reconciliación PayPal).
+- `ticket_transfers` (migración 027), `event_lineup` y `series` (migración 028), `get_event_offline_access_manifest` (migración 029).
+- `security_audit_logs`, `order_qr_secrets` (QR firmado `BC2`), `log_security_event()`, `check_security_anomalies()` y protección column-level PII de `artists` (migraciones 031 y 032).
 
 Consulta `ticketflow/supabase/migrations/` para el DDL vigente; no se replica aquí.
 
