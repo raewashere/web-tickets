@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import type { TicketTypeWithAvailability } from '@ticketflow/models';
 import type { CartTicketItem } from './event-detail.service';
 import { WaitlistService } from '../../core/services/waitlist.service';
+import { MetaPixelService } from '../../core/services/meta-pixel.service';
 import { AuthService } from '@ticketflow/data-access';
 import { SpinnerComponent } from '@ticketflow/shared-ui';
 
@@ -271,11 +272,13 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
 })
 export class TicketSelectorComponent implements OnInit, OnChanges {
   @Input() eventId?: string;
+  @Input() eventName?: string;
   @Input() ticketTypes: TicketTypeWithAvailability[] = [];
   @Input() isReserving = false;
   @Output() checkoutRequested = new EventEmitter<CartTicketItem[]>();
 
   private readonly waitlistService = inject(WaitlistService);
+  private readonly metaPixel = inject(MetaPixelService);
   private readonly auth = inject(AuthService);
 
   protected readonly Math = Math;
@@ -396,6 +399,10 @@ export class TicketSelectorComponent implements OnInit, OnChanges {
       );
 
       if (res.success) {
+        this.metaPixel.track('Lead', {
+          content_name: this.eventName || 'Lista de Espera',
+          content_category: 'waitlist',
+        });
         this.waitlistSuccessMessage.set(
           res.message || '¡Te has unido exitosamente a la lista de espera!'
         );

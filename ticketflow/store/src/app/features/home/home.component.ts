@@ -175,8 +175,9 @@ import type { Artist, EventType } from '@ticketflow/models';
           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch"
         >
           <store-event-card
-            *ngFor="let ev of filteredEvents()"
+            *ngFor="let ev of filteredEvents(); let i = index"
             [event]="ev"
+            [priority]="i < 3"
             (artistClick)="onArtistClick($event)"
           ></store-event-card>
         </div>

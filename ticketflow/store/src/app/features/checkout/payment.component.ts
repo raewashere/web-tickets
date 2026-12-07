@@ -9,6 +9,7 @@ import {
 import { isPlatformBrowser, CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { CheckoutService } from './checkout.service';
+import { MetaPixelService } from '../../core/services/meta-pixel.service';
 import { CountdownTimerComponent } from '../../shared/ui/countdown-timer.component';
 import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
 import { AuthService, SupabaseService } from '@ticketflow/data-access';
@@ -176,7 +177,7 @@ interface PayPalButtonsOptions {
                           PayPal Express Checkout
                         </span>
                         <span class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          Tarjetas de Crédito, Débito o Saldo PayPal
+                          Paga con tarjeta de débito/crédito (Visa, Mastercard, AMEX) o tu cuenta PayPal, sin necesidad de registrarte
                         </span>
                       </div>
                     </div>
@@ -307,6 +308,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
   private  readonly platformId = inject(PLATFORM_ID);
   private  readonly supabase   = inject(SupabaseService).client;
   private  readonly toast      = inject(ToastService);
+  private  readonly metaPixel  = inject(MetaPixelService);
 
   readonly isProcessing     = signal(false);
   readonly processingMessage = signal('Procesando pago...');
@@ -332,6 +334,10 @@ export class PaymentComponent implements OnInit, OnDestroy {
     if (!this.auth.user() && !this.checkout.guestEmail().trim()) {
       this.router.navigate(['/checkout']);
       return;
+    }
+
+    if (isPlatformBrowser(this.platformId) && c.artistMetaPixelId) {
+      this.metaPixel.load(c.artistMetaPixelId);
     }
 
     if (isPlatformBrowser(this.platformId) && this.checkout.total() > 0) {
@@ -428,8 +434,23 @@ export class PaymentComponent implements OnInit, OnDestroy {
           this.processingMessage.set('Confirmando pago con PayPal...');
           this.errorMessage.set(null);
 
+          const cartSnapshot = this.checkout.cart();
+          const totalBeforeClear = this.checkout.total();
+          const itemCount =
+            cartSnapshot?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+
           try {
             const result = await this.checkout.finalizeOrder(data.orderID, false);
+            if (cartSnapshot && result.order?.id) {
+              this.metaPixel.trackPurchaseOnce(result.order.id, {
+                value: totalBeforeClear,
+                currency: 'MXN',
+                content_name: cartSnapshot.eventName,
+                content_ids: [cartSnapshot.eventId],
+                content_type: 'product',
+                num_items: itemCount,
+              });
+            }
             if (result.order?.access_token) {
               this.router.navigate(['/ticket', result.order.id], {
                 queryParams: { token: result.order.access_token },
@@ -468,7 +489,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
 
       const script  = document.createElement('script');
       script.id     = 'paypal-sdk-script';
-      script.src    = `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=MXN&intent=capture`;
+      script.src    = `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=MXN&intent=capture&locale=es_MX`;
       script.onload  = () => resolve();
       script.onerror = () => reject(new Error('Failed to load PayPal SDK script.'));
       document.head.appendChild(script);
@@ -488,8 +509,23 @@ export class PaymentComponent implements OnInit, OnDestroy {
     this.processingMessage.set('Generando boletos de cortesía...');
     this.errorMessage.set(null);
 
+    const cartSnapshot = this.checkout.cart();
+    const totalBeforeClear = this.checkout.total();
+    const itemCount =
+      cartSnapshot?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+
     try {
       const result = await this.checkout.finalizeOrder('', true);
+      if (cartSnapshot && result.order?.id) {
+        this.metaPixel.trackPurchaseOnce(result.order.id, {
+          value: totalBeforeClear,
+          currency: 'MXN',
+          content_name: cartSnapshot.eventName,
+          content_ids: [cartSnapshot.eventId],
+          content_type: 'product',
+          num_items: itemCount,
+        });
+      }
       if (result.order?.access_token) {
         this.router.navigate(['/ticket', result.order.id], {
           queryParams: { token: result.order.access_token },

@@ -10,7 +10,7 @@ import { ToastService } from '@ticketflow/shared-ui';
   standalone: true,
   imports: [CommonModule, RouterModule],
   template: `
-    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-gutter-xl relative">
+    <div class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-gutter-xl relative">
       <!-- Canvas Confetti Overlay -->
       <canvas
         #confettiCanvas
@@ -52,7 +52,7 @@ import { ToastService } from '@ticketflow/shared-ui';
             <span class="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary flex items-center justify-end gap-1 font-semibold">
               <i class="fa-solid fa-shield-check" aria-hidden="true"></i> Pago Verificado
             </span>
-            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PayPal Instantaneous</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PayPal Instantáneo</div>
           </div>
         </div>
 
@@ -128,7 +128,7 @@ import { ToastService } from '@ticketflow/shared-ui';
           </p>
         </div>
       </div>
-    </main>
+    </div>
   `,
 })
 export class ThankYouComponent implements OnInit, OnDestroy {

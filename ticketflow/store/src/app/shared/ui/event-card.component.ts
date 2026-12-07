@@ -24,7 +24,11 @@ export type StoreEventItem = EventWithRelations & {
             *ngIf="event.flyer_url"
             [src]="event.flyer_url"
             [alt]="event.name"
-            loading="lazy"
+            [attr.loading]="priority ? 'eager' : 'lazy'"
+            [attr.fetchpriority]="priority ? 'high' : null"
+            width="640"
+            height="360"
+            decoding="async"
             class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
           />
           <div *ngIf="!event.flyer_url" class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-light-inverse-surface via-light-primary/80 to-light-secondary/60 p-4">
@@ -51,6 +55,15 @@ export type StoreEventItem = EventWithRelations & {
             <span class="px-2.5 py-1 rounded-full bg-light-inverse-surface/85 backdrop-blur-md text-light-inverse-on-surface text-label-sm font-label shadow">
               {{ event.event_types.name }}
             </span>
+          </div>
+
+          <!-- Low Stock Honest Pill -->
+          <div
+            *ngIf="isLowStock"
+            class="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-light-tertiary text-light-on-tertiary shadow-sm flex items-center gap-1.5 font-label text-label-sm font-bold"
+          >
+            <i class="fa-solid fa-fire-flame-curved text-xs" aria-hidden="true"></i>
+            <span>Últimos boletos</span>
           </div>
         </a>
 
@@ -83,6 +96,12 @@ export type StoreEventItem = EventWithRelations & {
           <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
             <i class="fa-solid fa-location-dot mr-1.5 text-light-outline dark:text-dark-outline" aria-hidden="true"></i>
             <span>{{ event.venues?.name || 'Recinto por confirmar' }}</span>
+            <i
+              *ngIf="event.venues?.verified"
+              class="fa-solid fa-circle-check ml-1 text-xs text-light-primary dark:text-dark-primary"
+              title="Recinto verificado"
+              aria-label="Recinto verificado"
+            ></i>
             <span *ngIf="event.venues?.address || event.address"> · {{ event.venues?.address || event.address }}</span>
           </p>
         </div>
@@ -122,17 +141,27 @@ export type StoreEventItem = EventWithRelations & {
 })
 export class EventCardComponent {
   @Input({ required: true }) event!: StoreEventItem;
+  @Input() priority = false;
   @Output() artistClick = new EventEmitter<Pick<Artist, 'id' | 'name' | 'photo_url' | 'description' | 'gallery_urls'>>();
 
-  get isSoldOut(): boolean {
-    if (this.event.status === 'cancelled') return true;
+  get totalAvailable(): number | null {
+    if (this.event.status === 'cancelled') return 0;
     const active = (this.event.ticket_types || []).filter((t) => t.is_active);
-    if (active.length === 0) return false;
-    const totalAvailable = active.reduce(
+    if (active.length === 0) return null;
+    return active.reduce(
       (sum, t) => sum + Math.max(0, (t.stock || 0) - (t.sold || 0) - (t.reserved || 0)),
       0
     );
-    return totalAvailable <= 0;
+  }
+
+  get isSoldOut(): boolean {
+    const available = this.totalAvailable;
+    return available !== null && available <= 0;
+  }
+
+  get isLowStock(): boolean {
+    const available = this.totalAvailable;
+    return available !== null && available > 0 && available <= 10;
   }
 
   get minPriceText(): string {

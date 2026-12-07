@@ -299,6 +299,58 @@ export interface PublicOrderData {
           </div>
         </div>
 
+        <!-- Post-Purchase Calendar & Invite Actions -->
+        <section
+          *ngIf="order()!.status === 'confirmed' && order()!.event?.id"
+          class="p-5 sm:p-6 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-sm flex flex-col gap-gutter-md print:hidden"
+        >
+          <div class="flex flex-col gap-1">
+            <span class="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary">
+              Prepara tu asistencia
+            </span>
+            <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              Guarda la fecha e invita a tus amigos
+            </h3>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Agrega el show a tu calendario o comparte el enlace oficial del evento (tu código QR permanece privado).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <a
+              *ngIf="googleCalendarUrl()"
+              [href]="googleCalendarUrl()!"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-lg hover:opacity-90 transition-opacity"
+            >
+              <i class="fa-regular fa-calendar-plus text-sm" aria-hidden="true"></i>
+              <span>Agregar a Google Calendar</span>
+            </a>
+
+            <button
+              *ngIf="order()!.event?.event_date"
+              type="button"
+              (click)="downloadIcs()"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant font-label text-label-lg transition-colors"
+            >
+              <i class="fa-solid fa-download text-sm" aria-hidden="true"></i>
+              <span>Descargar .ics</span>
+            </button>
+
+            <a
+              *ngIf="whatsappInviteUrl()"
+              [href]="whatsappInviteUrl()!"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-lg hover:opacity-90 transition-opacity"
+            >
+              <i class="fa-brands fa-whatsapp text-base" aria-hidden="true"></i>
+              <span>Invitar amigos por WhatsApp</span>
+            </a>
+          </div>
+        </section>
+
         <!-- Account Conversion Banner for Guest -->
         <div *ngIf="!auth.user()" class="p-6 rounded-xl bg-light-inverse-surface text-light-inverse-on-surface border border-light-outline-variant/30 shadow-sm space-y-4 print:hidden">
           <div class="flex items-center gap-3.5">
@@ -311,7 +363,10 @@ export interface PublicOrderData {
             </div>
           </div>
           <div class="flex justify-end">
-            <a routerLink="/register">
+            <a
+              routerLink="/register"
+              [queryParams]="order()!.guest_email ? { email: order()!.guest_email } : null"
+            >
               <button
                 type="button"
                 class="px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm inline-flex items-center gap-2"
@@ -445,6 +500,34 @@ export class PublicTicketComponent implements OnInit {
     return !evDate || evDate.getTime() > Date.now();
   });
 
+  readonly googleCalendarUrl = computed<string | null>(() => {
+    const ev = this.order()?.event;
+    if (!ev?.id || !ev.event_date) return null;
+    const start = new Date(ev.event_date);
+    if (isNaN(start.getTime())) return null;
+    const end = new Date(start.getTime() + 120 * 60 * 1000);
+    const title = ev.name || ev.title || 'Evento BoletoCoqueto';
+    const location = ev.venue?.name || 'Recinto confirmado';
+    const eventUrl = `https://boletocoqueto.com/events/${ev.id}`;
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: title,
+      dates: `${this.formatCalendarDateUtc(start)}/${this.formatCalendarDateUtc(end)}`,
+      details: `Boletos oficiales en BoletoCoqueto. Más información del evento: ${eventUrl}`,
+      location,
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  });
+
+  readonly whatsappInviteUrl = computed<string | null>(() => {
+    const ev = this.order()?.event;
+    if (!ev?.id) return null;
+    const title = ev.name || ev.title || 'este evento';
+    const shareUrl = `https://boletocoqueto.com/events/${ev.id}?utm_source=post_purchase&utm_medium=whatsapp`;
+    const message = `¡Ya tengo mis boletos para ${title} en BoletoCoqueto! Consigue los tuyos aquí: ${shareUrl}`;
+    return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+  });
+
   async ngOnInit(): Promise<void> {
     const orderId = this.route.snapshot.paramMap.get('orderId');
     const token   = this.route.snapshot.queryParamMap.get('token');
@@ -539,6 +622,60 @@ export class PublicTicketComponent implements OnInit {
     } finally {
       this.isSubmittingRefund.set(false);
     }
+  }
+
+  downloadIcs(): void {
+    const ev = this.order()?.event;
+    if (!ev?.id || !ev.event_date || !isPlatformBrowser(this.platformId)) return;
+
+    const start = new Date(ev.event_date);
+    if (isNaN(start.getTime())) return;
+    const end = new Date(start.getTime() + 120 * 60 * 1000);
+    const title = ev.name || ev.title || 'Evento BoletoCoqueto';
+    const location = ev.venue?.name || 'Recinto confirmado';
+    const eventUrl = `https://boletocoqueto.com/events/${ev.id}`;
+    const nowStamp = this.formatCalendarDateUtc(new Date());
+
+    const icsLines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//BoletoCoqueto//Store//ES',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${ev.id}@boletocoqueto.com`,
+      `DTSTAMP:${nowStamp}`,
+      `DTSTART:${this.formatCalendarDateUtc(start)}`,
+      `DTEND:${this.formatCalendarDateUtc(end)}`,
+      `SUMMARY:${this.escapeIcsText(title)}`,
+      `LOCATION:${this.escapeIcsText(location)}`,
+      `DESCRIPTION:${this.escapeIcsText(`Boletos oficiales en BoletoCoqueto. Más información: ${eventUrl}`)}`,
+      `URL:${eventUrl}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ];
+
+    const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = `boletocoqueto-${ev.id.substring(0, 8)}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(blobUrl);
+  }
+
+  private formatCalendarDateUtc(date: Date): string {
+    return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  }
+
+  private escapeIcsText(text: string): string {
+    return text
+      .replace(/\\/g, '\\\\')
+      .replace(/\n/g, '\\n')
+      .replace(/,/g, '\\,')
+      .replace(/;/g, '\\;');
   }
 
   downloadQrCode(): void {

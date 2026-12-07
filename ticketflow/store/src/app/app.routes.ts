@@ -23,6 +23,7 @@ export const appRoutes: Route[] = [
       title: 'Iniciar Sesión',
       description:
         'Accede a tu cuenta de BoletoCoqueto para consultar tus boletos digitales con código QR, listas de espera y gestionar tus compras.',
+      noindex: true,
     },
     loadComponent: () =>
       import('./features/auth/login/login.component').then(
@@ -35,6 +36,7 @@ export const appRoutes: Route[] = [
       title: 'Crear Cuenta Gratis',
       description:
         'Únete a BoletoCoqueto para llevar el control de tus entradas digitales, alertas de listas de espera y próximos conciertos en un solo lugar.',
+      noindex: true,
     },
     loadComponent: () =>
       import('./features/auth/register/register.component').then(

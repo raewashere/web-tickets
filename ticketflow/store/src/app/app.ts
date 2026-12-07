@@ -3,6 +3,7 @@ import { RouterModule } from '@angular/router';
 import { NavbarComponent } from './shared/layout/navbar.component';
 import { FooterComponent } from './shared/layout/footer.component';
 import { SeoService } from './core/services/seo.service';
+import { AttributionService } from './core/services/attribution.service';
 import { ToastContainerComponent } from '@ticketflow/shared-ui';
 
 @Component({
@@ -14,8 +15,10 @@ import { ToastContainerComponent } from '@ticketflow/shared-ui';
 export class App implements OnInit {
   protected title = 'store';
   private readonly seoService = inject(SeoService);
+  private readonly attributionService = inject(AttributionService);
 
   ngOnInit(): void {
+    this.attributionService.captureFromCurrentUrl();
     this.seoService.initAutoTracking();
   }
 }

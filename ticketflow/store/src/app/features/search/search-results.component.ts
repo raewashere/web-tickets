@@ -11,6 +11,7 @@ import { SearchService, SearchFilterParams, SearchResult } from './search.servic
 import { FilterPanelComponent } from './filter-panel.component';
 import { EventCardComponent, StoreEventItem } from '../../shared/ui/event-card.component';
 import { SeoService } from '../../core/services/seo.service';
+import { MetaPixelService } from '../../core/services/meta-pixel.service';
 import type { EventType } from '@ticketflow/models';
 import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
 
@@ -122,8 +123,9 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
             class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-gutter-lg"
           >
             <store-event-card
-              *ngFor="let ev of results()!.events"
+              *ngFor="let ev of results()!.events; let i = index"
               [event]="ev"
+              [priority]="i < 3"
               (artistClick)="openArtistModal($event)"
             ></store-event-card>
           </div>
@@ -309,6 +311,7 @@ export class SearchResultsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly seoService = inject(SeoService);
+  private readonly metaPixel = inject(MetaPixelService);
 
   readonly isMobileFilterOpen = signal(false);
   readonly isLoading = signal(true);
@@ -320,6 +323,7 @@ export class SearchResultsComponent implements OnInit {
 
   searchQuery = '';
   currentParams: SearchFilterParams = {};
+  private lastTrackedQuery = '';
 
   openArtistModal(artist: any): void {
     this.selectedArtist.set(artist);
@@ -350,6 +354,11 @@ export class SearchResultsComponent implements OnInit {
       };
       this.searchQuery = this.currentParams.query || '';
       this.updateSearchSeo();
+      const trimmedQuery = this.currentParams.query?.trim() || '';
+      if (trimmedQuery && trimmedQuery !== this.lastTrackedQuery) {
+        this.metaPixel.track('Search', { search_string: trimmedQuery });
+      }
+      this.lastTrackedQuery = trimmedQuery;
       await this.executeSearch();
     });
   }

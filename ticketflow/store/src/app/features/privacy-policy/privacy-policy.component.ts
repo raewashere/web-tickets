@@ -7,7 +7,7 @@ import { RouterModule } from '@angular/router';
   standalone: true,
   imports: [CommonModule, RouterModule],
   template: `
-    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-gutter-lg">
+    <div class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col gap-gutter-lg">
       <!-- Header -->
       <div class="space-y-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 pb-6">
         <span class="font-label text-label-sm uppercase tracking-wider text-light-on-primary-container bg-light-primary-container dark:text-dark-on-primary-container dark:bg-dark-primary-container px-3.5 py-1 rounded-full inline-block">
@@ -125,7 +125,7 @@ import { RouterModule } from '@angular/router';
           </button>
         </a>
       </div>
-    </main>
+    </div>
   `,
 })
 export class PrivacyPolicyComponent {}

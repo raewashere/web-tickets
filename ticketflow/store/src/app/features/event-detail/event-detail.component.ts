@@ -27,7 +27,11 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
     VenueMapComponent,
   ],
   template: `
-    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-gutter-lg">
+    <div
+      class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-gutter-lg"
+      [class.pb-24]="hasAvailableTickets()"
+      [class.lg:pb-8]="hasAvailableTickets()"
+    >
 
       <!-- Breadcrumb / Back Navigation -->
       <div class="flex items-center justify-between gap-gutter-md">
@@ -131,6 +135,7 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
               *ngIf="ev.flyer_url"
               [src]="ev.flyer_url"
               [alt]="ev.name"
+              fetchpriority="high"
               class="w-full h-64 sm:h-80 object-cover"
             />
             <div
@@ -184,7 +189,16 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
                   <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
                 </span>
                 <div class="min-w-0">
-                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Recinto</p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Recinto</p>
+                    <span
+                      *ngIf="ev.venues?.verified"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container font-label text-[11px] font-semibold"
+                    >
+                      <i class="fa-solid fa-circle-check text-[10px]" aria-hidden="true"></i>
+                      <span>Recinto verificado</span>
+                    </span>
+                  </div>
                   <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
                     {{ ev.venues?.name || 'Recinto por confirmar' }}
                   </p>
@@ -328,12 +342,17 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
             </div>
 
             <!-- Interactive OpenStreetMap / Leaflet Map -->
-            <store-venue-map
-              *ngIf="ev.venues?.latitude && ev.venues!.longitude"
-              [lat]="ev.venues!.latitude!"
-              [lng]="ev.venues!.longitude!"
-              [venueName]="ev.venues!.name"
-            ></store-venue-map>
+            @if (ev.venues?.latitude && ev.venues!.longitude) {
+              @defer (on viewport) {
+                <store-venue-map
+                  [lat]="ev.venues!.latitude!"
+                  [lng]="ev.venues!.longitude!"
+                  [venueName]="ev.venues!.name"
+                ></store-venue-map>
+              } @placeholder {
+                <div class="h-64 rounded-lg bg-light-surface-variant dark:bg-dark-surface-variant animate-pulse"></div>
+              }
+            }
 
             <!-- Schematic Seating Map (if venue uploaded one) -->
             <div *ngIf="ev.venues?.map_url" class="flex flex-col gap-2">
@@ -391,15 +410,25 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
 
               <store-ticket-selector
                 [eventId]="ev.id"
+                [eventName]="ev.name"
                 [ticketTypes]="ev.ticket_types"
                 [isReserving]="isReserving()"
                 (checkoutRequested)="onReserve($event)"
               ></store-ticket-selector>
 
-              <p class="font-label text-label-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                <i class="fa-brands fa-paypal mr-1 text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
-                Pago seguro con PayPal · Entrega inmediata por correo con QR.
-              </p>
+              <div class="flex flex-col items-center gap-1 text-center pt-1">
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center gap-1.5 flex-wrap">
+                  <i class="fa-solid fa-shield-halved text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+                  <span>Tarjeta Visa, Mastercard, AMEX o PayPal · Sin crear cuenta</span>
+                </p>
+                <a
+                  routerLink="/privacy"
+                  fragment="garantia"
+                  class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
+                >
+                  Conoce nuestra Garantía del Comprador
+                </a>
+              </div>
             </ng-container>
 
           </div>
@@ -407,6 +436,33 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
 
       </div>
 
+    </div>
+
+    <!-- Sticky Mobile Bottom CTA Bar -->
+    <div
+      *ngIf="!isLoading() && event() && hasAvailableTickets()"
+      class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-light-surface-container/95 dark:bg-dark-surface-container/95 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 shadow-lg"
+    >
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Boletos disponibles
+          </p>
+          <p class="font-mono text-mono-md font-bold text-light-primary dark:text-dark-primary tabular-nums truncate">
+            {{ minAvailablePrice() === 0
+              ? 'Entrada Libre'
+              : 'Desde $' + (minAvailablePrice() | number:'1.2-2') + ' MXN' }}
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="scrollToTickets()"
+          class="shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm"
+        >
+          <i class="fa-solid fa-ticket text-sm" aria-hidden="true"></i>
+          <span>Elegir Boletos</span>
+        </button>
+      </div>
     </div>
 
     <!-- Gallery / Map Lightbox Modal -->
@@ -477,6 +533,20 @@ export class EventDetailComponent implements OnInit {
     });
   });
 
+  readonly hasAvailableTickets = computed(() => {
+    const ev = this.event();
+    if (!ev || this.isEventEnded()) return false;
+    return (ev.ticket_types || []).some((t) => t.available > 0);
+  });
+
+  readonly minAvailablePrice = computed(() => {
+    const ev = this.event();
+    if (!ev) return 0;
+    const availableTiers = (ev.ticket_types || []).filter((t) => t.available > 0);
+    if (availableTiers.length === 0) return 0;
+    return Math.min(...availableTiers.map((t) => Number(t.price)));
+  });
+
   readonly availabilityBadge = computed(() => {
     const ev = this.event();
     if (!ev) return { label: 'Disponible', icon: 'fa-solid fa-circle-check', variant: 'success' as const };
@@ -534,11 +604,10 @@ export class EventDetailComponent implements OnInit {
     const artistName = data.artists?.name || 'BoletoCoqueto';
     const description =
       data.description || `Compra boletos oficiales para ${data.name} en ${venueName}.`;
-    const canonicalUrl =
-      typeof window !== 'undefined' ? window.location.href : `https://boletocoqueto.com/events/${data.id}`;
+    const canonicalUrl = `https://boletocoqueto.com/events/${data.id}`;
 
     this.seoService.updateTags({
-      title: `${data.name} — BoletoCoqueto`,
+      title: `${data.name} en ${venueName}`,
       description,
       image: data.flyer_url || undefined,
       type: 'event',
@@ -548,6 +617,16 @@ export class EventDetailComponent implements OnInit {
         .join(', '),
     });
 
+    const schemaEventType = this.resolveSchemaEventType(data.event_types?.name);
+    const startDateMs = data.event_date ? new Date(data.event_date).getTime() : NaN;
+    const endDateIso = !isNaN(startDateMs)
+      ? new Date(startDateMs + (data.duration_minutes || 120) * 60 * 1000).toISOString()
+      : undefined;
+    const eventStatusUrl =
+      data.status === 'cancelled'
+        ? 'https://schema.org/EventCancelled'
+        : 'https://schema.org/EventScheduled';
+
     const offers = (data.ticket_types || []).map((t) => ({
       '@type': 'Offer',
       name: t.name,
@@ -555,16 +634,39 @@ export class EventDetailComponent implements OnInit {
       priceCurrency: 'MXN',
       availability: t.available <= 0 ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
       url: canonicalUrl,
+      ...(data.created_at ? { validFrom: data.created_at } : {}),
     }));
+
+    const venueExt = data.venues as
+      | (typeof data.venues & { city?: string | null; state?: string | null })
+      | null;
+    const normalizedParts = address
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0 && !/^(m[eé]xico|mx)$/i.test(part));
+    const addressLocality =
+      venueExt?.city?.trim() ||
+      (normalizedParts.length >= 3
+        ? normalizedParts[normalizedParts.length - 2]
+        : normalizedParts.length === 2
+          ? normalizedParts[1]
+          : undefined);
+    const addressRegion =
+      venueExt?.state?.trim() ||
+      (normalizedParts.length >= 3 ? normalizedParts[normalizedParts.length - 1] : undefined);
+
+    const postalAddress: Record<string, unknown> = {
+      '@type': 'PostalAddress',
+      streetAddress: address,
+      ...(addressLocality ? { addressLocality } : {}),
+      ...(addressRegion ? { addressRegion } : {}),
+      addressCountry: 'MX',
+    };
 
     const locationSchema: Record<string, unknown> = {
       '@type': 'Place',
       name: venueName,
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: address,
-        addressCountry: 'MX',
-      },
+      address: postalAddress,
     };
 
     if (data.venues?.latitude && data.venues?.longitude) {
@@ -575,13 +677,35 @@ export class EventDetailComponent implements OnInit {
       };
     }
 
+    const performers: Array<Record<string, unknown>> = [];
+    const seenPerformers = new Set<string>();
+    const addPerformer = (name: string, photoUrl?: string | null): void => {
+      const cleanName = name.trim();
+      const key = cleanName.toLowerCase();
+      if (!cleanName || seenPerformers.has(key)) return;
+      seenPerformers.add(key);
+      performers.push({
+        '@type': 'PerformingGroup',
+        name: cleanName,
+        ...(photoUrl ? { image: photoUrl } : {}),
+      });
+    };
+
+    addPerformer(artistName, data.artists?.photo_url);
+    for (const slot of data.event_lineup || []) {
+      if (slot.artist_name) {
+        addPerformer(slot.artist_name);
+      }
+    }
+
     const eventJsonLd: Record<string, unknown> = {
       '@context': 'https://schema.org',
-      '@type': 'MusicEvent',
+      '@type': schemaEventType,
       name: data.name,
       description,
       startDate: data.event_date,
-      eventStatus: 'https://schema.org/EventScheduled',
+      ...(endDateIso ? { endDate: endDateIso } : {}),
+      eventStatus: eventStatusUrl,
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       url: canonicalUrl,
       ...(data.flyer_url ? { image: [data.flyer_url] } : {}),
@@ -591,15 +715,36 @@ export class EventDetailComponent implements OnInit {
         name: artistName,
         url: 'https://boletocoqueto.com',
       },
-      performer: {
-        '@type': 'PerformingGroup',
-        name: artistName,
-        ...(data.artists?.photo_url ? { image: data.artists.photo_url } : {}),
-      },
+      performer: performers,
       offers,
     };
 
-    this.seoService.setJsonLd(eventJsonLd);
+    const breadcrumbJsonLd: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Inicio',
+          item: 'https://boletocoqueto.com/',
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Cartelera',
+          item: 'https://boletocoqueto.com/search',
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: data.name,
+          item: canonicalUrl,
+        },
+      ],
+    };
+
+    this.seoService.setJsonLd([eventJsonLd, breadcrumbJsonLd]);
 
     if (data.artists?.meta_pixel_id) {
       this.metaPixel.load(data.artists.meta_pixel_id);
@@ -616,6 +761,29 @@ export class EventDetailComponent implements OnInit {
       value: minPrice,
       currency: 'MXN',
     });
+  }
+
+  private resolveSchemaEventType(eventTypeName?: string | null): string {
+    const normalized = (eventTypeName || '').trim().toLowerCase();
+    if (/comedia|stand[\s-]?up|comedy/.test(normalized)) {
+      return 'ComedyEvent';
+    }
+    if (/teatro|theater|theatre/.test(normalized)) {
+      return 'TheaterEvent';
+    }
+    if (/festival/.test(normalized)) {
+      return 'Festival';
+    }
+    return 'MusicEvent';
+  }
+
+  scrollToTickets(): void {
+    if (typeof document !== 'undefined') {
+      document.getElementById('ticket-tiers')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }
   }
 
   formatDateTime(isoDate: string | null | undefined): string {
@@ -785,6 +953,7 @@ export class EventDetailComponent implements OnInit {
         eventDate: ev.event_date,
         venueName: ev.venues?.name || 'Recinto por confirmar',
         flyerUrl: ev.flyer_url ?? null,
+        artistMetaPixelId: ev.artists?.meta_pixel_id ?? null,
         lockedUntil: earliestLockedUntil,
         sessionId,
         items: cartItems,
@@ -797,12 +966,16 @@ export class EventDetailComponent implements OnInit {
 
       const total = cartItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
       const numItems = cartItems.reduce((sum, i) => sum + i.quantity, 0);
-      this.metaPixel.track('InitiateCheckout', {
+      const pixelPayload = {
         content_name: ev.name,
+        content_ids: [ev.id],
+        content_type: 'product',
         num_items: numItems,
         value: total,
         currency: 'MXN',
-      });
+      };
+      this.metaPixel.track('AddToCart', pixelPayload);
+      this.metaPixel.track('InitiateCheckout', pixelPayload);
 
       this.toast.success(
         'Boletos reservados',

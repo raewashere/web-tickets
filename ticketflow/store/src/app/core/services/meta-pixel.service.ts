@@ -7,7 +7,9 @@ export type MetaPixelEvent =
   | 'ViewContent'
   | 'InitiateCheckout'
   | 'Purchase'
-  | 'AddToCart';
+  | 'AddToCart'
+  | 'Search'
+  | 'Lead';
 
 export interface MetaPixelParams {
   content_name?: string;
@@ -17,6 +19,7 @@ export interface MetaPixelParams {
   value?: number;
   currency?: string;
   num_items?: number;
+  search_string?: string;
 }
 
 /** Typed Meta Pixel fbq stub function */
@@ -82,15 +85,38 @@ export class MetaPixelService {
 
   /**
    * Fire a standard Meta Pixel event.
+   * Accepts an optional `eventId` forwarded as `{ eventID: eventId }` for CAPI deduplication.
    * Safe to call even if no pixel is loaded — will silently no-op.
    */
-  track(event: MetaPixelEvent, params?: MetaPixelParams): void {
+  track(event: MetaPixelEvent, params?: MetaPixelParams, eventId?: string): void {
     if (typeof window === 'undefined' || !window.fbq || !this.activePixelId) return;
-    if (params) {
+    if (eventId) {
+      window.fbq('track', event, params ?? {}, { eventID: eventId });
+    } else if (params) {
       window.fbq('track', event, params);
     } else {
       window.fbq('track', event);
     }
+  }
+
+  /**
+   * Fires `Purchase` at most once per order ID in the current browser session,
+   * guarding against duplicate conversion events via `sessionStorage`.
+   */
+  trackPurchaseOnce(orderId: string, params: MetaPixelParams): void {
+    if (!orderId || typeof window === 'undefined' || !window.fbq || !this.activePixelId) return;
+
+    const storageKey = `bc_px_purchased_${orderId}`;
+    try {
+      if (window.sessionStorage.getItem(storageKey)) {
+        return;
+      }
+      window.sessionStorage.setItem(storageKey, '1');
+    } catch {
+      // Proceed even if sessionStorage is unavailable in private mode
+    }
+
+    this.track('Purchase', params, orderId);
   }
 
   /**

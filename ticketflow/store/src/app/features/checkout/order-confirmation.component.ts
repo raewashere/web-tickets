@@ -3,8 +3,10 @@ import {
   OnInit,
   inject,
   signal,
+  computed,
+  PLATFORM_ID,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { SupabaseService, AuthService } from '@ticketflow/data-access';
 import type { OrderWithRelations } from '@ticketflow/models';
@@ -102,6 +104,58 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
           </div>
         </div>
 
+        <!-- Post-Purchase Calendar & Invite Actions -->
+        <section
+          *ngIf="order()!.events?.id"
+          class="p-5 sm:p-6 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-sm flex flex-col gap-gutter-md"
+        >
+          <div class="flex flex-col gap-1">
+            <span class="font-label text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary">
+              Prepara tu asistencia
+            </span>
+            <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+              Guarda la fecha e invita a tus amigos
+            </h3>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Agrega el evento a tu calendario o comparte la cartelera oficial por WhatsApp (tu código QR siempre permanece privado).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <a
+              *ngIf="googleCalendarUrl()"
+              [href]="googleCalendarUrl()!"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-lg hover:opacity-90 transition-opacity"
+            >
+              <i class="fa-regular fa-calendar-plus text-sm" aria-hidden="true"></i>
+              <span>Agregar a Google Calendar</span>
+            </a>
+
+            <button
+              *ngIf="order()!.events?.event_date"
+              type="button"
+              (click)="downloadIcs()"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant font-label text-label-lg transition-colors"
+            >
+              <i class="fa-solid fa-download text-sm" aria-hidden="true"></i>
+              <span>Descargar .ics</span>
+            </button>
+
+            <a
+              *ngIf="whatsappInviteUrl()"
+              [href]="whatsappInviteUrl()!"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-lg hover:opacity-90 transition-opacity"
+            >
+              <i class="fa-brands fa-whatsapp text-base" aria-hidden="true"></i>
+              <span>Invitar amigos por WhatsApp</span>
+            </a>
+          </div>
+        </section>
+
         <!-- Action CTAs -->
         <div class="flex flex-col sm:flex-row items-center justify-center gap-gutter-sm pt-2">
           <a
@@ -159,16 +213,100 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
 export class OrderConfirmationComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly supabase = inject(SupabaseService).client;
+  private readonly platformId = inject(PLATFORM_ID);
   readonly auth = inject(AuthService);
 
   readonly isLoading = signal(true);
   readonly order = signal<(OrderWithRelations & { access_token?: string }) | null>(null);
+
+  readonly googleCalendarUrl = computed<string | null>(() => {
+    const ev = this.order()?.events;
+    if (!ev?.id || !ev.event_date) return null;
+    const start = new Date(ev.event_date);
+    if (isNaN(start.getTime())) return null;
+    const durationMs = (ev.duration_minutes || 120) * 60 * 1000;
+    const end = new Date(start.getTime() + durationMs);
+    const location = ev.venues?.name || ev.address || 'Recinto confirmado';
+    const eventUrl = `https://boletocoqueto.com/events/${ev.id}`;
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: ev.name || 'Evento BoletoCoqueto',
+      dates: `${this.formatCalendarDateUtc(start)}/${this.formatCalendarDateUtc(end)}`,
+      details: `Boletos oficiales en BoletoCoqueto. Más información del evento: ${eventUrl}`,
+      location,
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  });
+
+  readonly whatsappInviteUrl = computed<string | null>(() => {
+    const ev = this.order()?.events;
+    if (!ev?.id) return null;
+    const title = ev.name || 'este evento';
+    const shareUrl = `https://boletocoqueto.com/events/${ev.id}?utm_source=post_purchase&utm_medium=whatsapp`;
+    const message = `¡Ya tengo mis boletos para ${title} en BoletoCoqueto! Consigue los tuyos aquí: ${shareUrl}`;
+    return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+  });
 
   async ngOnInit(): Promise<void> {
     const orderId = this.route.snapshot.paramMap.get('orderId');
     if (orderId) {
       await this.loadOrder(orderId);
     }
+  }
+
+  downloadIcs(): void {
+    const ev = this.order()?.events;
+    if (!ev?.id || !ev.event_date || !isPlatformBrowser(this.platformId)) return;
+
+    const start = new Date(ev.event_date);
+    if (isNaN(start.getTime())) return;
+    const durationMs = (ev.duration_minutes || 120) * 60 * 1000;
+    const end = new Date(start.getTime() + durationMs);
+    const title = ev.name || 'Evento BoletoCoqueto';
+    const location = ev.venues?.name || ev.address || 'Recinto confirmado';
+    const eventUrl = `https://boletocoqueto.com/events/${ev.id}`;
+    const nowStamp = this.formatCalendarDateUtc(new Date());
+
+    const icsLines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//BoletoCoqueto//Store//ES',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${ev.id}@boletocoqueto.com`,
+      `DTSTAMP:${nowStamp}`,
+      `DTSTART:${this.formatCalendarDateUtc(start)}`,
+      `DTEND:${this.formatCalendarDateUtc(end)}`,
+      `SUMMARY:${this.escapeIcsText(title)}`,
+      `LOCATION:${this.escapeIcsText(location)}`,
+      `DESCRIPTION:${this.escapeIcsText(`Boletos oficiales en BoletoCoqueto. Más información: ${eventUrl}`)}`,
+      `URL:${eventUrl}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ];
+
+    const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = `boletocoqueto-${ev.id.substring(0, 8)}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(blobUrl);
+  }
+
+  private formatCalendarDateUtc(date: Date): string {
+    return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  }
+
+  private escapeIcsText(text: string): string {
+    return text
+      .replace(/\\/g, '\\\\')
+      .replace(/\n/g, '\\n')
+      .replace(/,/g, '\\,')
+      .replace(/;/g, '\\;');
   }
 
   private async loadOrder(id: string): Promise<void> {

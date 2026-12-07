@@ -17,6 +17,7 @@ export interface StoredCart {
   eventDate: string;
   venueName?: string;
   flyerUrl?: string | null;
+  artistMetaPixelId?: string | null;
   lockedUntil?: string | null;
   sessionId: string;    // Used to identify ticket_locks rows
   items: CartStoredItem[];

@@ -23,6 +23,7 @@ export class SeoService {
   private readonly doc = inject(DOCUMENT);
 
   private readonly siteUrl = 'https://boletocoqueto.com';
+  private readonly defaultImage = 'https://boletocoqueto.com/og-default.jpg';
   private readonly defaultTitle =
     'BoletoCoqueto — Tus Conciertos y Festivales Favoritos, Sin Intermediarios';
   private readonly defaultDescription =
@@ -91,35 +92,37 @@ export class SeoService {
     this.metaService.updateTag({ name: 'twitter:title', content: fullTitle });
     this.metaService.updateTag({ name: 'twitter:description', content: desc });
 
-    if (config.image) {
-      this.metaService.updateTag({ property: 'og:image', content: config.image });
-      this.metaService.updateTag({ name: 'twitter:image', content: config.image });
-    } else {
-      this.metaService.removeTag('property="og:image"');
-      this.metaService.removeTag('name="twitter:image"');
-    }
+    const imageUrl = config.image || this.defaultImage;
+    this.metaService.updateTag({ property: 'og:image', content: imageUrl });
+    this.metaService.updateTag({ name: 'twitter:image', content: imageUrl });
 
     this.updateCanonicalLink(canonical);
   }
 
   /** Inject or remove dynamic Schema.org JSON-LD structured data */
-  setJsonLd(schema: Record<string, unknown> | null): void {
+  setJsonLd(
+    schema: Record<string, unknown> | Record<string, unknown>[] | null
+  ): void {
     const scriptId = 'seo-dynamic-json-ld';
     const existing = this.doc.getElementById(scriptId);
 
-    if (!schema) {
+    if (!schema || (Array.isArray(schema) && schema.length === 0)) {
       if (existing) {
         existing.remove();
       }
       return;
     }
 
+    const payload = Array.isArray(schema)
+      ? { '@context': 'https://schema.org', '@graph': schema }
+      : schema;
+
     const scriptEl =
       (existing as HTMLScriptElement | null) ||
       this.doc.createElement('script');
     scriptEl.id = scriptId;
     scriptEl.type = 'application/ld+json';
-    scriptEl.text = JSON.stringify(schema);
+    scriptEl.text = JSON.stringify(payload);
 
     if (!existing) {
       this.doc.head.appendChild(scriptEl);
