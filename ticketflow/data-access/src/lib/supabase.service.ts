@@ -13,6 +13,8 @@ export const SUPABASE_CONFIG = new InjectionToken<SupabaseConfig>(
 @Injectable({ providedIn: 'root' })
 export class SupabaseService {
   readonly client: SupabaseClient;
+  readonly url: string;
+  readonly anonKey: string;
 
   constructor(
     @Optional() @Inject(SUPABASE_CONFIG) customConfig?: SupabaseConfig
@@ -56,6 +58,8 @@ export class SupabaseService {
       winEnv?.['SUPABASE_ANON_KEY'] ||
       DEFAULT_ANON_KEY;
 
+    this.url = url;
+    this.anonKey = key;
     this.client = createClient(url, key);
   }
 }

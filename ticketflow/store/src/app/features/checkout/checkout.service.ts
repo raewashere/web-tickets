@@ -49,14 +49,37 @@ export interface CouponResult {
 
 @Injectable({ providedIn: 'root' })
 export class CheckoutService {
-  private readonly supabase = inject(SupabaseService).client;
+  private readonly supabaseService = inject(SupabaseService);
+  private readonly supabase = this.supabaseService.client;
   private readonly auth     = inject(AuthService);
 
   /** The Supabase project URL used to invoke Edge Functions */
   private get supabaseUrl(): string {
-    // Access the same URL the SupabaseService uses
-    return (this.supabase as unknown as { supabaseUrl: string }).supabaseUrl
+    return this.supabaseService.url
+      ?? (this.supabase as unknown as { supabaseUrl?: string }).supabaseUrl
       ?? 'https://kevgwhiosnyemaftbjqs.supabase.co';
+  }
+
+  /** Public anon key used by Supabase Edge Functions gateway for guest requests */
+  private get supabaseAnonKey(): string {
+    return this.supabaseService.anonKey
+      ?? (this.supabase as unknown as { supabaseKey?: string }).supabaseKey
+      ?? '';
+  }
+
+  private buildEdgeFunctionHeaders(accessToken?: string): Record<string, string> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const anonKey = this.supabaseAnonKey;
+    if (anonKey) {
+      headers['apikey'] = anonKey;
+    }
+    const bearer = accessToken || anonKey;
+    if (bearer) {
+      headers['Authorization'] = `Bearer ${bearer}`;
+    }
+    return headers;
   }
 
   readonly cart           = signal<StoredCart | null>(null);
@@ -209,13 +232,7 @@ export class CheckoutService {
 
     const session = await this.supabase.auth.getSession();
     const token   = session.data.session?.access_token;
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
+    const headers = this.buildEdgeFunctionHeaders(token);
 
     try {
       const res = await resilientFetch(
@@ -337,13 +354,7 @@ export class CheckoutService {
 
     const session = await this.supabase.auth.getSession();
     const token   = session.data.session?.access_token;
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
+    const headers = this.buildEdgeFunctionHeaders(token);
 
     const coup = this.appliedCoupon();
 

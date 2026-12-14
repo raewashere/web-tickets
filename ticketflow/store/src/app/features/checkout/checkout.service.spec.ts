@@ -68,7 +68,14 @@ describe('CheckoutService', () => {
     TestBed.configureTestingModule({
       providers: [
         CheckoutService,
-        { provide: SupabaseService, useValue: { client: mockSupabaseClient } },
+        {
+          provide: SupabaseService,
+          useValue: {
+            url: 'https://test.supabase.co',
+            anonKey: 'mock-anon-key',
+            client: mockSupabaseClient,
+          },
+        },
         { provide: AuthService, useValue: { user: mockUserSignal } },
       ],
     });
@@ -304,6 +311,85 @@ describe('CheckoutService', () => {
       expect(service.appliedCoupon()).toBeNull();
       expect(service.serverDiscount()).toBe(0);
       expect(sessionStorage.getItem('tf_cart')).toBeNull();
+    });
+  });
+
+  describe('applyCoupon authentication headers for guests and authenticated users', () => {
+    it('should send anonKey in apikey and Authorization headers when user is not logged in (guest)', async () => {
+      const cart = buildCart();
+      sessionStorage.setItem('tf_cart', JSON.stringify(cart));
+      setupService();
+
+      mockGetSession.mockResolvedValueOnce({ data: { session: null } });
+
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            valid: true,
+            couponId: 'coup-guest-1',
+            code: 'GUEST20',
+            type: 'percentage',
+            value: 20,
+            discountAmount: 250,
+            message: '¡Cupón aplicado exitosamente!',
+          }),
+      });
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      try {
+        const result = await service.applyCoupon('GUEST20');
+
+        expect(result.valid).toBe(true);
+        expect(service.appliedCoupon()?.code).toBe('GUEST20');
+        expect(service.discount()).toBe(250);
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        const headers = new Headers(init.headers);
+        expect(headers.get('apikey')).toBe('mock-anon-key');
+        expect(headers.get('Authorization')).toBe('Bearer mock-anon-key');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('should send user JWT in Authorization header and anonKey in apikey when user is logged in', async () => {
+      const cart = buildCart();
+      sessionStorage.setItem('tf_cart', JSON.stringify(cart));
+      setupService();
+
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            valid: true,
+            couponId: 'coup-auth-1',
+            code: 'AUTH10',
+            type: 'percentage',
+            value: 10,
+            discountAmount: 125,
+            message: '¡Cupón aplicado exitosamente!',
+          }),
+      });
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      try {
+        const result = await service.applyCoupon('AUTH10');
+
+        expect(result.valid).toBe(true);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        const headers = new Headers(init.headers);
+        expect(headers.get('apikey')).toBe('mock-anon-key');
+        expect(headers.get('Authorization')).toBe('Bearer mock-jwt-token');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
   });
 });

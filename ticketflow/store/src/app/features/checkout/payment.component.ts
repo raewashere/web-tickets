@@ -317,7 +317,8 @@ export class PaymentComponent implements OnInit, OnDestroy {
   private  readonly auth    = inject(AuthService);
   private  readonly router  = inject(Router);
   private  readonly platformId = inject(PLATFORM_ID);
-  private  readonly supabase   = inject(SupabaseService).client;
+  private  readonly supabaseService = inject(SupabaseService);
+  private  readonly supabase        = this.supabaseService.client;
   private  readonly toast      = inject(ToastService);
   private  readonly metaPixel  = inject(MetaPixelService);
 
@@ -424,15 +425,25 @@ export class PaymentComponent implements OnInit, OnDestroy {
             throw new ValidationError('Correo electrónico de invitado requerido.');
           }
 
+          const anonKey =
+            this.supabaseService.anonKey ??
+            (this.supabase as unknown as { supabaseKey?: string }).supabaseKey ??
+            '';
           const headers: Record<string, string> = {
             'Content-Type': 'application/json',
           };
-          if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
+          if (anonKey) {
+            headers['apikey'] = anonKey;
+          }
+          const bearer = token || anonKey;
+          if (bearer) {
+            headers['Authorization'] = `Bearer ${bearer}`;
           }
 
-          const supabaseUrl = (this.supabase as unknown as { supabaseUrl: string }).supabaseUrl
-            ?? 'https://kevgwhiosnyemaftbjqs.supabase.co';
+          const supabaseUrl =
+            this.supabaseService.url ??
+            (this.supabase as unknown as { supabaseUrl?: string }).supabaseUrl ??
+            'https://kevgwhiosnyemaftbjqs.supabase.co';
 
           const res = await resilientFetch(
             `${supabaseUrl}/functions/v1/create-paypal-order`,

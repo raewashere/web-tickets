@@ -262,12 +262,13 @@ serve(async (req: Request) => {
     // 1. Resolve caller identity — authenticated user OR guest
     // -------------------------------------------------------------------------
     const authHeader = req.headers.get('Authorization');
+    const bearerToken = authHeader?.replace(/^Bearer\s+/i, '').trim() ?? '';
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     let user: { id: string; email?: string } | null = null;
 
-    if (authHeader) {
+    if (authHeader && bearerToken && bearerToken !== anonKey) {
       const supabaseAnon = createClient(supabaseUrl, anonKey, {
         global: { headers: { Authorization: authHeader } },
       });
