@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from '@ticketflow/data-access';
+import { RequestCacheService, SupabaseService, reportError } from '@ticketflow/data-access';
 import type {
   TicketType,
   TicketTypeWithAvailability,
@@ -213,24 +213,38 @@ export class TicketsService {
   /**
    * Fetch configured platform commission rate from platform_settings (default 0.20).
    */
+  private readonly cache = inject(RequestCacheService);
+
   async getCommissionRate(): Promise<number> {
     try {
-      const { data } = await this.supabase
-        .from('platform_settings')
-        .select('value')
-        .eq('key', 'commission_rate')
-        .maybeSingle();
+      return await this.cache.getOrFetch<number>(
+        'settings:commission_rate',
+        async () => {
+          const { data, error } = await this.supabase
+            .from('platform_settings')
+            .select('value')
+            .eq('key', 'commission_rate')
+            .maybeSingle();
 
-      if (data && data.value !== undefined && data.value !== null) {
-        const parsed = typeof data.value === 'number'
-          ? data.value
-          : parseFloat(String(data.value).replace(/['"]/g, ''));
-        if (!isNaN(parsed) && parsed >= 0) {
-          return parsed;
-        }
-      }
+          if (error) {
+            reportError(error, { operation: 'tickets.getCommissionRate' });
+            return 0.20;
+          }
+
+          if (data && data.value !== undefined && data.value !== null) {
+            const parsed = typeof data.value === 'number'
+              ? data.value
+              : parseFloat(String(data.value).replace(/['"]/g, ''));
+            if (!isNaN(parsed) && parsed >= 0) {
+              return parsed;
+            }
+          }
+          return 0.20;
+        },
+        5 * 60_000,
+      );
     } catch (err) {
-      console.error('Error fetching platform commission rate:', err);
+      reportError(err, { operation: 'tickets.getCommissionRate' });
     }
     return 0.20;
   }

@@ -23,13 +23,61 @@ function escapeHtml(value) {
 function safeHttpsUrl(url, fallback) {
   if (typeof url !== 'string') return fallback;
   const trimmed = url.trim();
+  if (!trimmed) return fallback;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:') return parsed.toString();
-  } catch {
-    // ignore invalid URL
+  } catch (err) {
+    console.warn('[event-og] Invalid URL rejected by safeHttpsUrl', {
+      reason: err instanceof Error ? err.message : String(err),
+    });
   }
   return fallback;
+}
+
+async function fetchWithTimeoutAndRetry(
+  url,
+  options = {},
+  { timeoutMs = 6000, maxRetries = 2, baseDelayMs = 250, context = {} } = {},
+) {
+  let lastError;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      if (response.status >= 500 && attempt < maxRetries) {
+        await response.body?.cancel?.().catch(() => undefined);
+        const delay = baseDelayMs * Math.pow(2, attempt);
+        console.warn('[event-og] Retrying Supabase fetch after 5xx', {
+          ...context,
+          status: response.status,
+          attempt: attempt + 1,
+          delayMs: delay,
+        });
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        const delay = baseDelayMs * Math.pow(2, attempt);
+        console.warn('[event-og] Retrying Supabase fetch after network/timeout error', {
+          ...context,
+          attempt: attempt + 1,
+          delayMs: delay,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+      throw lastError;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastError;
 }
 
 function resolveSchemaType(eventTypeName) {
@@ -90,7 +138,13 @@ function renderFallbackHtml(canonicalUrl) {
 </html>`;
 }
 
+const { applyVersionAndRateLimit } = require('./_api-utils');
+
 module.exports = async function handler(req, res) {
+  if (!applyVersionAndRateLimit(req, res, { endpoint: 'event-og', maxRequests: 120, windowMs: 60_000 })) {
+    return;
+  }
+
   const rawId = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id || '';
   const eventId = String(rawId).trim();
 
@@ -117,15 +171,23 @@ module.exports = async function handler(req, res) {
     );
     const endpoint = `${supabaseUrl.replace(/\/$/, '')}/rest/v1/events?id=eq.${encodeURIComponent(eventId)}&status=eq.published&select=${select}&limit=1`;
 
-    const response = await fetch(endpoint, {
-      headers: {
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${supabaseAnonKey}`,
-        Accept: 'application/json',
+    const response = await fetchWithTimeoutAndRetry(
+      endpoint,
+      {
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${supabaseAnonKey}`,
+          Accept: 'application/json',
+        },
       },
-    });
+      { timeoutMs: 6000, maxRetries: 2, context: { eventId } },
+    );
 
     if (!response.ok) {
+      console.warn('[event-og] Supabase returned non-OK response; serving fallback HTML', {
+        eventId,
+        status: response.status,
+      });
       res.status(200).send(renderFallbackHtml(canonicalUrl));
       return;
     }
@@ -277,7 +339,10 @@ module.exports = async function handler(req, res) {
 
     res.status(200).send(html);
   } catch (err) {
-    console.error('event-og proxy error:', err);
+    console.error('[event-og] Proxy error; serving fallback HTML', {
+      eventId,
+      error: err instanceof Error ? err.message : String(err),
+    });
     res.status(200).send(renderFallbackHtml(canonicalUrl));
   }
 };

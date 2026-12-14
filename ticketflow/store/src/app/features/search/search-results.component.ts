@@ -1,9 +1,13 @@
 import {
   Component,
+  DestroyRef,
   OnInit,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +18,7 @@ import { SeoService } from '../../core/services/seo.service';
 import { MetaPixelService } from '../../core/services/meta-pixel.service';
 import type { EventType } from '@ticketflow/models';
 import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
+import { reportError, toUserMessage } from '@ticketflow/data-access';
 
 @Component({
   selector: 'store-search-results',
@@ -45,6 +50,7 @@ import { SkeletonComponent, EmptyStateComponent } from '@ticketflow/shared-ui';
           <input
             type="text"
             [(ngModel)]="searchQuery"
+            (ngModelChange)="onSearchInput($event)"
             (keyup.enter)="onSearchSubmit()"
             placeholder="Buscar por artista, evento o recinto..."
             class="w-full pl-10 pr-24 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm transition-colors duration-state-change"
@@ -333,17 +339,32 @@ export class SearchResultsComponent implements OnInit {
     this.selectedArtist.set(null);
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly searchInput$ = new Subject<string>();
+
   async ngOnInit(): Promise<void> {
+    this.searchInput$
+      .pipe(
+        debounceTime(350),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => {
+        this.updateUrlParams({ query: value.trim() || undefined, page: 1 });
+      });
+
     // 1. Fetch categories
     try {
       const types = await this.searchService.getEventTypes();
       this.eventTypes.set(types);
     } catch (err) {
-      console.error('Error fetching event types:', err);
+      reportError(err, { operation: 'searchResults.loadEventTypes' });
     }
 
-    // 2. React to query parameters in URL
-    this.route.queryParams.subscribe(async (params) => {
+    // 2. React to query parameters in URL (cleaned up automatically on destroy)
+    this.route.queryParams
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(async (params) => {
       this.currentParams = {
         query: params['q'] || undefined,
         eventTypeId: params['type'] || undefined,
@@ -401,11 +422,19 @@ export class SearchResultsComponent implements OnInit {
       const data = await this.searchService.searchEvents(this.currentParams);
       this.results.set(data);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error al buscar eventos';
-      this.errorMessage.set(msg);
+      const classified = reportError(err, {
+        operation: 'searchResults.executeSearch',
+        query: this.currentParams.query ?? null,
+        page: this.currentParams.page ?? 1,
+      });
+      this.errorMessage.set(toUserMessage(classified, 'Error al buscar eventos. Intenta de nuevo.'));
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  onSearchInput(value: string): void {
+    this.searchInput$.next(value ?? '');
   }
 
   onSearchSubmit(): void {

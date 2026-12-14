@@ -15,6 +15,7 @@ import {
   inject,
 } from '@angular/core';
 import { isPlatformBrowser, CommonModule } from '@angular/common';
+import { reportWarn } from '@ticketflow/data-access';
 
 // Minimal Leaflet typings
 interface LeafletMap {
@@ -93,6 +94,7 @@ export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private loadLeaflet(): Promise<void> {
+    const TIMEOUT_MS = 12_000;
     return new Promise((resolve) => {
       if (window.L) { resolve(); return; }
       // CSS
@@ -104,14 +106,71 @@ export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
         document.head.appendChild(link);
       }
       // JS
-      if (document.getElementById('leaflet-js')) {
-        document.getElementById('leaflet-js')!.onload = () => resolve();
+      const existing = document.getElementById('leaflet-js') as HTMLScriptElement | null;
+      if (existing) {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          reportWarn('Existing Leaflet script load timed out', {
+            operation: 'venueMap.loadLeaflet',
+            timeoutMs: TIMEOUT_MS,
+          });
+          resolve();
+        }, TIMEOUT_MS);
+        existing.addEventListener('load', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        }, { once: true });
+        existing.addEventListener('error', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reportWarn('Existing Leaflet script failed to load', {
+            operation: 'venueMap.loadLeaflet',
+          });
+          resolve();
+        }, { once: true });
         return;
       }
+
       const s = document.createElement('script');
       s.id = 'leaflet-js';
       s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      s.onload = () => resolve();
+      let settled = false;
+      const cleanup = (removeNode: boolean) => {
+        clearTimeout(timer);
+        s.onload = null;
+        s.onerror = null;
+        if (removeNode) s.remove();
+      };
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
+        reportWarn('Leaflet script load timed out', {
+          operation: 'venueMap.loadLeaflet',
+          timeoutMs: TIMEOUT_MS,
+        });
+        resolve();
+      }, TIMEOUT_MS);
+      s.onload = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(false);
+        resolve();
+      };
+      s.onerror = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
+        reportWarn('Leaflet script failed to load', {
+          operation: 'venueMap.loadLeaflet',
+        });
+        resolve();
+      };
       document.head.appendChild(s);
     });
   }
@@ -139,8 +198,10 @@ export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
           shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
         });
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      reportWarn('Failed to override Leaflet default icon paths', {
+        operation: 'venueMap.initMap',
+      }, err);
     }
 
     const markerOptions: Record<string, unknown> = {};
@@ -170,8 +231,10 @@ export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
           popupAnchor: [0, -32],
         });
       }
-    } catch {
-      // fallback
+    } catch (err) {
+      reportWarn('Failed to create custom Leaflet marker pin; using default', {
+        operation: 'venueMap.initMap',
+      }, err);
     }
 
     L.marker([this.lat, this.lng], markerOptions)

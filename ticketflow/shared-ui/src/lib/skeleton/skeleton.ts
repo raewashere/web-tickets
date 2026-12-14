@@ -10,15 +10,15 @@ export type SkeletonVariant = 'text' | 'title' | 'avatar' | 'card' | 'event-card
   template: `
     <!-- Event Card Skeleton Preset -->
     <ng-container *ngIf="variant === 'event-card'">
-      <div class="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-sm animate-pulse">
-        <div class="aspect-[16/9] bg-slate-200"></div>
+      <div class="rounded-3xl border border-slate-200 dark:border-dark-outline-variant bg-white dark:bg-dark-surface-container overflow-hidden shadow-sm animate-pulse">
+        <div class="aspect-[16/9] bg-slate-200 dark:bg-dark-surface-variant"></div>
         <div class="p-5 space-y-3">
-          <div class="h-4 bg-slate-200 rounded w-1/3"></div>
-          <div class="h-6 bg-slate-200 rounded w-3/4"></div>
-          <div class="h-4 bg-slate-200 rounded w-1/2"></div>
-          <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
-            <div class="h-6 bg-slate-200 rounded w-20"></div>
-            <div class="h-9 bg-slate-200 rounded-xl w-24"></div>
+          <div class="h-4 bg-slate-200 dark:bg-dark-surface-variant rounded w-1/3"></div>
+          <div class="h-6 bg-slate-200 dark:bg-dark-surface-variant rounded w-3/4"></div>
+          <div class="h-4 bg-slate-200 dark:bg-dark-surface-variant rounded w-1/2"></div>
+          <div class="pt-4 border-t border-slate-100 dark:border-dark-outline-variant/60 flex items-center justify-between">
+            <div class="h-6 bg-slate-200 dark:bg-dark-surface-variant rounded w-20"></div>
+            <div class="h-9 bg-slate-200 dark:bg-dark-surface-variant rounded-xl w-24"></div>
           </div>
         </div>
       </div>
@@ -26,10 +26,10 @@ export type SkeletonVariant = 'text' | 'title' | 'avatar' | 'card' | 'event-card
 
     <!-- Card Skeleton Preset -->
     <ng-container *ngIf="variant === 'card'">
-      <div class="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 animate-pulse">
-        <div class="h-5 bg-slate-200 rounded w-1/3"></div>
-        <div class="h-4 bg-slate-200 rounded w-full"></div>
-        <div class="h-4 bg-slate-200 rounded w-2/3"></div>
+      <div class="rounded-2xl border border-slate-200 dark:border-dark-outline-variant bg-white dark:bg-dark-surface-container p-6 space-y-4 animate-pulse">
+        <div class="h-5 bg-slate-200 dark:bg-dark-surface-variant rounded w-1/3"></div>
+        <div class="h-4 bg-slate-200 dark:bg-dark-surface-variant rounded w-full"></div>
+        <div class="h-4 bg-slate-200 dark:bg-dark-surface-variant rounded w-2/3"></div>
       </div>
     </ng-container>
 

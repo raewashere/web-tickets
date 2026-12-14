@@ -1,5 +1,16 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { SupabaseService, AuthService } from '@ticketflow/data-access';
+import {
+  SupabaseService,
+  AuthService,
+  RequestCacheService,
+  ValidationError,
+  resilientFetch,
+  safeParseJson,
+  httpResponseToAppError,
+  reportError,
+  reportWarn,
+  toUserMessage,
+} from '@ticketflow/data-access';
 import type { Order, Coupon } from '@ticketflow/models';
 
 export interface CartStoredItem {
@@ -126,24 +137,42 @@ export class CheckoutService {
     sessionStorage.setItem('tf_guest_info', JSON.stringify({ email: email.trim(), name: name.trim() }));
   }
 
+  private readonly cache = inject(RequestCacheService);
+
   async loadCommissionRate(): Promise<void> {
     try {
-      const { data } = await this.supabase
-        .from('platform_settings')
-        .select('value')
-        .eq('key', 'commission_rate')
-        .maybeSingle();
+      const rate = await this.cache.getOrFetch<number | null>(
+        'settings:commission_rate',
+        async () => {
+          const { data, error } = await this.supabase
+            .from('platform_settings')
+            .select('value')
+            .eq('key', 'commission_rate')
+            .maybeSingle();
 
-      if (data && data.value !== undefined && data.value !== null) {
-        const parsed = typeof data.value === 'number'
-          ? data.value
-          : parseFloat(String(data.value).replace(/['"]/g, ''));
-        if (!isNaN(parsed) && parsed >= 0) {
-          this.commissionRate.set(parsed);
-        }
+          if (error) {
+            reportError(error, { operation: 'checkout.loadCommissionRate' });
+            return null;
+          }
+
+          if (data && data.value !== undefined && data.value !== null) {
+            const parsed = typeof data.value === 'number'
+              ? data.value
+              : parseFloat(String(data.value).replace(/['"]/g, ''));
+            if (!isNaN(parsed) && parsed >= 0) {
+              return parsed;
+            }
+          }
+          return null;
+        },
+        5 * 60_000,
+      );
+
+      if (rate !== null) {
+        this.commissionRate.set(rate);
       }
     } catch (err) {
-      console.error('Error loading platform commission rate:', err);
+      reportError(err, { operation: 'checkout.loadCommissionRate' });
     }
   }
 
@@ -189,26 +218,58 @@ export class CheckoutService {
     }
 
     try {
-      const res = await fetch(`${this.supabaseUrl}/functions/v1/apply-coupon`, {
-        method:  'POST',
-        headers,
-        body: JSON.stringify({
-          code,
-          eventId:   c.eventId,
-          sessionId: c.sessionId,
-          subtotal:  this.subtotal(),
-          items: (c.items || []).map((i) => ({
-            sku: i.sku,
-            price: i.price,
-            quantity: i.quantity,
-          })),
-        }),
-      });
+      const res = await resilientFetch(
+        `${this.supabaseUrl}/functions/v1/apply-coupon`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            code,
+            eventId: c.eventId,
+            sessionId: c.sessionId,
+            subtotal: this.subtotal(),
+            items: (c.items || []).map((i) => ({
+              sku: i.sku,
+              price: i.price,
+              quantity: i.quantity,
+            })),
+          }),
+        },
+        {
+          service: 'edge:apply-coupon',
+          operation: 'checkout.applyCoupon',
+          timeoutMs: 12_000,
+          maxRetries: 2,
+          retryable: true, // Coupon validation is read-only / idempotent
+          context: { eventId: c.eventId, sessionId: c.sessionId },
+        },
+      );
 
-      const result = await res.json() as CouponResult & { error?: string };
+      const result = await safeParseJson<CouponResult & { error?: string; code?: string; requestId?: string }>(res);
 
       if (!res.ok) {
-        return { valid: false, message: result.error ?? 'Error al validar el cupón.' };
+        const appErr = httpResponseToAppError(
+          res.status,
+          result,
+          'Error al validar el cupón.',
+          { eventId: c.eventId, sessionId: c.sessionId, service: 'edge:apply-coupon' },
+        );
+        reportWarn('apply-coupon returned non-OK', {
+          operation: 'checkout.applyCoupon',
+          eventId: c.eventId,
+          sessionId: c.sessionId,
+          status: res.status,
+        });
+        return { valid: false, message: appErr.userMessage };
+      }
+
+      if (!result) {
+        reportWarn('apply-coupon returned non-JSON body', {
+          operation: 'checkout.applyCoupon',
+          eventId: c.eventId,
+          sessionId: c.sessionId,
+        });
+        return { valid: false, message: 'Error al interpretar la respuesta del cupón.' };
       }
 
       if (result.valid && result.couponId) {
@@ -238,8 +299,12 @@ export class CheckoutService {
 
       return result;
     } catch (err) {
-      console.error('applyCoupon error:', err);
-      return { valid: false, message: 'Error de conexión al validar el cupón.' };
+      const classified = reportError(err, {
+        operation: 'checkout.applyCoupon',
+        eventId: c.eventId,
+        sessionId: c.sessionId,
+      });
+      return { valid: false, message: toUserMessage(classified, 'Error de conexión al validar el cupón.') };
     }
   }
 
@@ -263,11 +328,11 @@ export class CheckoutService {
     const gName  = this.guestName();
 
     if (!c) {
-      throw new Error('Sesión de compra no válida.');
+      throw new ValidationError('Sesión de compra no válida.');
     }
 
     if (!user && (!gEmail || !gEmail.trim())) {
-      throw new Error('Por favor proporciona tu correo electrónico para enviarte los boletos.');
+      throw new ValidationError('Por favor proporciona tu correo electrónico para enviarte los boletos.');
     }
 
     const session = await this.supabase.auth.getSession();
@@ -282,29 +347,48 @@ export class CheckoutService {
 
     const coup = this.appliedCoupon();
 
-    const res = await fetch(`${this.supabaseUrl}/functions/v1/create-order`, {
-      method:  'POST',
-      headers,
-      body: JSON.stringify({
-        paypalOrderId,
-        sessionId:  c.sessionId,
-        eventId:    c.eventId,
-        couponId:   coup ? coup.id : null,
-        isFree,
-        guestEmail: user ? null : gEmail.trim(),
-        guestName:  user ? null : (gName.trim() || gEmail.trim()),
-      }),
-    });
+    const res = await resilientFetch(
+      `${this.supabaseUrl}/functions/v1/create-order`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          paypalOrderId,
+          sessionId: c.sessionId,
+          eventId: c.eventId,
+          couponId: coup ? coup.id : null,
+          isFree,
+          guestEmail: user ? null : gEmail.trim(),
+          guestName: user ? null : (gName.trim() || gEmail.trim()),
+        }),
+      },
+      {
+        service: 'edge:create-order',
+        operation: 'checkout.finalizeOrder',
+        timeoutMs: 25_000,
+        maxRetries: 2,
+        // Safe to retry on network/5xx: create-order is idempotent on paypalOrderId/sessionId
+        retryable: true,
+        context: { eventId: c.eventId, sessionId: c.sessionId, userId: user?.id ?? null },
+      },
+    );
 
-    const result = await res.json() as {
+    const result = await safeParseJson<{
       order?: Order & { access_token?: string };
       ticketUrl?: string;
       isGuest?: boolean;
       error?: string;
-    };
+      code?: string;
+      requestId?: string;
+    }>(res);
 
-    if (!res.ok || !result.order) {
-      throw new Error(result.error ?? 'No se pudo completar la orden.');
+    if (!res.ok || !result?.order) {
+      throw httpResponseToAppError(
+        res.status,
+        result,
+        'No se pudo completar la orden.',
+        { eventId: c.eventId, sessionId: c.sessionId, service: 'edge:create-order' },
+      );
     }
 
     // Clear cart after successful server-side order creation
@@ -338,9 +422,31 @@ export class CheckoutService {
         })
       );
 
-      await Promise.allSettled(releasePromises);
+      const outcomes = await Promise.allSettled(releasePromises);
+      outcomes.forEach((outcome, idx) => {
+        const lockId = lockIds[idx];
+        if (outcome.status === 'rejected') {
+          reportError(outcome.reason, {
+            operation: 'checkout.releaseAllLocks',
+            eventId: c.eventId,
+            sessionId: c.sessionId,
+            lockId,
+          });
+        } else if (outcome.value?.error) {
+          reportError(outcome.value.error, {
+            operation: 'checkout.releaseAllLocks',
+            eventId: c.eventId,
+            sessionId: c.sessionId,
+            lockId,
+          });
+        }
+      });
     } catch (err) {
-      console.error('releaseAllLocks error:', err);
+      reportError(err, {
+        operation: 'checkout.releaseAllLocks',
+        eventId: c.eventId,
+        sessionId: c.sessionId,
+      });
     }
   }
 

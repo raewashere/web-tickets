@@ -12,7 +12,7 @@ import { TicketSelectorComponent } from './ticket-selector.component';
 import { VenueMapComponent } from './venue-map.component';
 import { SeoService } from '../../core/services/seo.service';
 import { MetaPixelService } from '../../core/services/meta-pixel.service';
-import { ToastService, SpinnerComponent, BrandLogoComponent } from '@ticketflow/shared-ui';
+import { ToastService, SkeletonComponent, BrandLogoComponent } from '@ticketflow/shared-ui';
 import type { EventLineupItem, LineupRole } from '@ticketflow/models';
 
 @Component({
@@ -21,7 +21,7 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
   imports: [
     CommonModule,
     RouterModule,
-    SpinnerComponent,
+    SkeletonComponent,
     BrandLogoComponent,
     TicketSelectorComponent,
     VenueMapComponent,
@@ -90,12 +90,16 @@ import type { EventLineupItem, LineupRole } from '@ticketflow/models';
         </div>
       </div>
 
-      <!-- Loading State -->
-      <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg" color="primary"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Cargando información del evento...
-        </p>
+      <!-- Loading State (Skeleton) -->
+      <div *ngIf="isLoading()" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start" aria-busy="true" aria-label="Cargando información del evento">
+        <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
+          <tf-skeleton variant="event-card"></tf-skeleton>
+          <tf-skeleton variant="card"></tf-skeleton>
+        </div>
+        <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+          <tf-skeleton variant="card"></tf-skeleton>
+          <tf-skeleton variant="card"></tf-skeleton>
+        </div>
       </div>
 
       <!-- Error / Not Found State -->

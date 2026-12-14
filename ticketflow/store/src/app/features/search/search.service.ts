@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from '@ticketflow/data-access';
+import { RequestCacheService, SupabaseService, reportWarn } from '@ticketflow/data-access';
 import type { EventType } from '@ticketflow/models';
 import type { StoreEventItem } from '../../shared/ui/event-card.component';
+
+/** Strip characters that have syntactic meaning in PostgREST `.or()` filter lists (Rule 2). */
+function sanitizePostgrestFilterTerm(raw: string): string {
+  return raw.replace(/[,()*\\]/g, ' ').replace(/\s+/g, ' ').trim();
+}
 
 export interface SearchFilterParams {
   query?: string;
@@ -24,6 +29,7 @@ export interface SearchResult {
 @Injectable({ providedIn: 'root' })
 export class SearchService {
   private readonly supabase = inject(SupabaseService).client;
+  private readonly cache = inject(RequestCacheService);
 
   /**
    * Search published events with filters and pagination.
@@ -40,22 +46,35 @@ export class SearchService {
       .eq('status', 'published');
 
     if (params.query && params.query.trim()) {
-      const q = params.query.trim();
-      // Find matching artists to allow searching by artist name as well as event name
-      try {
-        const { data: matchingArtists } = await this.supabase
-          .from('artists')
-          .select('id')
-          .ilike('name', `%${q}%`);
+      const q = sanitizePostgrestFilterTerm(params.query);
+      if (q) {
+        // Find matching artists to allow searching by artist name as well as event name
+        try {
+          const { data: matchingArtists, error: artistErr } = await this.supabase
+            .from('artists')
+            .select('id')
+            .ilike('name', `%${q}%`);
 
-        if (matchingArtists && matchingArtists.length > 0) {
-          const artistConditions = matchingArtists.map((a) => `artist_id.eq.${a.id}`).join(',');
-          query = query.or(`name.ilike.%${q}%,address.ilike.%${q}%,description.ilike.%${q}%,${artistConditions}`);
-        } else {
-          query = query.or(`name.ilike.%${q}%,address.ilike.%${q}%,description.ilike.%${q}%`);
+          if (artistErr) {
+            reportWarn('Artist search lookup failed; falling back to event fields', {
+              operation: 'search.searchEvents.artists',
+              queryLength: q.length,
+            }, artistErr);
+          }
+
+          if (matchingArtists && matchingArtists.length > 0) {
+            const artistConditions = matchingArtists.map((a) => `artist_id.eq.${a.id}`).join(',');
+            query = query.or(`name.ilike.%${q}%,address.ilike.%${q}%,description.ilike.%${q}%,${artistConditions}`);
+          } else {
+            query = query.or(`name.ilike.%${q}%,address.ilike.%${q}%,description.ilike.%${q}%`);
+          }
+        } catch (err) {
+          reportWarn('Artist search threw exception; falling back to event fields', {
+            operation: 'search.searchEvents.artists',
+            queryLength: q.length,
+          }, err);
+          query = query.or(`name.ilike.%${q}%,address.ilike.%${q}%`);
         }
-      } catch {
-        query = query.or(`name.ilike.%${q}%,address.ilike.%${q}%`);
       }
     }
 
@@ -68,19 +87,30 @@ export class SearchService {
         query = query.eq('event_type_id', params.eventTypeId);
       } else {
         try {
-          const { data: matchedType } = await this.supabase
+          const { data: matchedType, error: typeErr } = await this.supabase
             .from('event_types')
             .select('id')
             .ilike('name', `%${params.eventTypeId}%`)
             .limit(1)
             .maybeSingle();
 
+          if (typeErr) {
+            reportWarn('Event type lookup failed; falling back to name filter', {
+              operation: 'search.searchEvents.eventType',
+              eventTypeId: params.eventTypeId,
+            }, typeErr);
+          }
+
           if (matchedType?.id) {
             query = query.eq('event_type_id', matchedType.id);
           } else {
             query = query.ilike('name', `%${params.eventTypeId}%`);
           }
-        } catch {
+        } catch (err) {
+          reportWarn('Event type lookup threw exception; falling back to name filter', {
+            operation: 'search.searchEvents.eventType',
+            eventTypeId: params.eventTypeId,
+          }, err);
           query = query.ilike('name', `%${params.eventTypeId}%`);
         }
       }
@@ -138,19 +168,25 @@ export class SearchService {
   }
 
   /**
-   * Fetch all event types for the filter panel.
+   * Fetch all event types for the filter panel (cached 10 min + deduplicated).
    */
   async getEventTypes(): Promise<EventType[]> {
-    const { data, error } = await this.supabase
-      .from('event_types')
-      .select('*')
-      .order('name', { ascending: true });
+    return this.cache.getOrFetch(
+      'catalog:event_types',
+      async () => {
+        const { data, error } = await this.supabase
+          .from('event_types')
+          .select('*')
+          .order('name', { ascending: true });
 
-    if (error) {
-      console.error('Error fetching event types for search:', error);
-      throw error;
-    }
+        if (error) {
+          console.error('Error fetching event types for search:', error);
+          throw error;
+        }
 
-    return (data || []) as EventType[];
+        return (data || []) as EventType[];
+      },
+      10 * 60_000,
+    );
   }
 }

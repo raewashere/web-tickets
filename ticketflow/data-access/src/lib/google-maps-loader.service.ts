@@ -1,5 +1,6 @@
 import { Injectable, signal, PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { reportWarn } from './errors/app-errors';
 
 export interface GeocodeResult {
   lat: number;
@@ -129,7 +130,35 @@ export class GoogleMapsLoaderService {
       script.defer = true;
       script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places,geometry&loading=async`;
 
+      const LOAD_TIMEOUT_MS = 15_000;
+      let settled = false;
+      const cleanup = (removeNode: boolean) => {
+        clearTimeout(timeoutId);
+        script.onload = null;
+        script.onerror = null;
+        if (removeNode) {
+          script.remove();
+        }
+      };
+
+      const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
+        this.isLoading.set(false);
+        this.error.set('Tiempo de espera agotado al cargar Google Maps. Intenta de nuevo.');
+        this.loadPromise = null;
+        reportWarn('Google Maps SDK script load timed out', {
+          operation: 'googleMaps.load',
+          timeoutMs: LOAD_TIMEOUT_MS,
+        });
+        resolve(false);
+      }, LOAD_TIMEOUT_MS);
+
       script.onload = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(false);
         this.isLoaded.set(true);
         this.isLoading.set(false);
         this.error.set(null);
@@ -137,9 +166,15 @@ export class GoogleMapsLoaderService {
       };
 
       script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
         this.isLoading.set(false);
         this.error.set('Error al cargar la API de Google Maps. Verifica tu API Key.');
         this.loadPromise = null;
+        reportWarn('Google Maps SDK script failed to load', {
+          operation: 'googleMaps.load',
+        });
         resolve(false);
       };
 
@@ -172,7 +207,11 @@ export class GoogleMapsLoaderService {
         return response.results[0].formatted_address || null;
       }
     } catch (err) {
-      console.warn('Google reverse geocoding warning:', err);
+      reportWarn('Google reverse geocoding failed', {
+        operation: 'googleMaps.reverseGeocode',
+        lat,
+        lng,
+      }, err);
     }
     return null;
   }
@@ -208,7 +247,10 @@ export class GoogleMapsLoaderService {
         };
       }
     } catch (err) {
-      console.warn('Google geocoding warning:', err);
+      reportWarn('Google geocoding failed', {
+        operation: 'googleMaps.geocodeAddress',
+        addressLength: address.trim().length,
+      }, err);
     }
     return null;
   }

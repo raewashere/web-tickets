@@ -163,16 +163,60 @@ export class MapPickerComponent implements OnInit, AfterViewInit, OnChanges, OnD
   }
 
   private loadLeafletScript(): Promise<void> {
+    const TIMEOUT_MS = 12_000;
     return new Promise((resolve, reject) => {
       if (window.L) { resolve(); return; }
       const existing = document.getElementById('leaflet-js');
-      if (existing) { existing.onload = () => resolve(); return; }
+      if (existing) {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          reject(new Error('Leaflet script load timed out'));
+        }, TIMEOUT_MS);
+        existing.addEventListener('load', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        }, { once: true });
+        existing.addEventListener('error', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('Failed to load Leaflet'));
+        }, { once: true });
+        return;
+      }
 
-      const script    = document.createElement('script');
-      script.id       = 'leaflet-js';
-      script.src      = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      script.onload   = () => resolve();
-      script.onerror  = () => reject(new Error('Failed to load Leaflet'));
+      const script = document.createElement('script');
+      script.id = 'leaflet-js';
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      let settled = false;
+      const cleanup = (removeNode: boolean) => {
+        clearTimeout(timer);
+        script.onload = null;
+        script.onerror = null;
+        if (removeNode) script.remove();
+      };
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
+        reject(new Error('Leaflet script load timed out'));
+      }, TIMEOUT_MS);
+      script.onload = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(false);
+        resolve();
+      };
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
+        reject(new Error('Failed to load Leaflet'));
+      };
       document.head.appendChild(script);
     });
   }

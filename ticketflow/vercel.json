@@ -16,6 +16,10 @@
       "destination": "/api/event-og?id=:id"
     },
     {
+      "source": "/api/v1/(.*)",
+      "destination": "/api/$1"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
@@ -78,6 +82,24 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(js|css|woff2|woff|ttf|otf|svg|webp|avif|png|jpg|jpeg|ico)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
         }
       ]
     }

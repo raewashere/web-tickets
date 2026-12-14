@@ -3,12 +3,12 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { BackofficeService } from '../../services/backoffice.service';
 import type { PlatformGlobalMetrics } from '@ticketflow/models';
-import { SpinnerComponent } from '@ticketflow/shared-ui';
+import { SkeletonComponent } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'app-backoffice-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, SpinnerComponent],
+  imports: [CommonModule, RouterModule, SkeletonComponent],
   template: `
     <div class="flex flex-col gap-gutter-xl">
       <!-- Header -->
@@ -35,10 +35,18 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
         </button>
       </div>
 
-      <!-- Loading state -->
-      <div *ngIf="isLoading()" class="py-24 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando métricas de la plataforma...</p>
+      <!-- Loading state (Skeleton) -->
+      <div *ngIf="isLoading()" class="flex flex-col gap-gutter-lg" aria-busy="true" aria-label="Cargando métricas de la plataforma">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
+          <tf-skeleton variant="card"></tf-skeleton>
+          <tf-skeleton variant="card"></tf-skeleton>
+          <tf-skeleton variant="card"></tf-skeleton>
+          <tf-skeleton variant="card"></tf-skeleton>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+          <tf-skeleton variant="card"></tf-skeleton>
+          <tf-skeleton variant="card"></tf-skeleton>
+        </div>
       </div>
 
       <!-- Error State -->

@@ -12,7 +12,18 @@ import { CheckoutService } from './checkout.service';
 import { MetaPixelService } from '../../core/services/meta-pixel.service';
 import { CountdownTimerComponent } from '../../shared/ui/countdown-timer.component';
 import { SpinnerComponent, ToastService } from '@ticketflow/shared-ui';
-import { AuthService, SupabaseService } from '@ticketflow/data-access';
+import {
+  AuthService,
+  SupabaseService,
+  TimeoutError,
+  ValidationError,
+  getCircuitBreaker,
+  resilientFetch,
+  safeParseJson,
+  httpResponseToAppError,
+  reportError,
+  toUserMessage,
+} from '@ticketflow/data-access';
 
 declare global {
   interface Window {
@@ -355,15 +366,31 @@ export class PaymentComponent implements OnInit, OnDestroy {
   }
 
   private async initPayPal(): Promise<void> {
+    const sdkBreaker = getCircuitBreaker('paypal-sdk', {
+      failureThreshold: 3,
+      cooldownMs: 30_000,
+    });
+
     this.paypalLoading.set(true);
     this.paypalError.set(null);
 
+    const cartCtx = this.checkout.cart();
+
     try {
-      const { data: setting } = await this.supabase
+      sdkBreaker.beforeRequest();
+
+      const { data: setting, error: settingErr } = await this.supabase
         .from('platform_settings')
         .select('value')
         .eq('key', 'paypal_client_id')
         .maybeSingle();
+
+      if (settingErr) {
+        reportError(settingErr, {
+          operation: 'payment.initPayPal.loadSetting',
+          eventId: cartCtx?.eventId ?? null,
+        });
+      }
 
       this.paypalClientId = (setting?.value as string | undefined)
         ?? (window as unknown as Record<string, string>)['PAYPAL_CLIENT_ID']
@@ -386,7 +413,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
 
         createOrder: async (): Promise<string> => {
           const c = this.checkout.cart();
-          if (!c) throw new Error('Carrito vacío.');
+          if (!c) throw new ValidationError('Carrito vacío.');
 
           const session = await this.supabase.auth.getSession();
           const token   = session.data.session?.access_token;
@@ -394,7 +421,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
           const gName   = this.checkout.guestName();
 
           if (!token && (!gEmail || !gEmail.trim())) {
-            throw new Error('Correo electrónico de invitado requerido.');
+            throw new ValidationError('Correo electrónico de invitado requerido.');
           }
 
           const headers: Record<string, string> = {
@@ -407,23 +434,44 @@ export class PaymentComponent implements OnInit, OnDestroy {
           const supabaseUrl = (this.supabase as unknown as { supabaseUrl: string }).supabaseUrl
             ?? 'https://kevgwhiosnyemaftbjqs.supabase.co';
 
-          const res = await fetch(`${supabaseUrl}/functions/v1/create-paypal-order`, {
-            method:  'POST',
-            headers,
-            body: JSON.stringify({
-              eventId:   c.eventId,
-              eventName: c.eventName,
-              amountMXN: this.checkout.total(),
-              sessionId: c.sessionId,
-              couponId:  this.checkout.appliedCoupon()?.id ?? null,
-              guestEmail: token ? null : gEmail.trim(),
-              guestName:  token ? null : (gName.trim() || gEmail.trim()),
-            }),
-          });
+          const res = await resilientFetch(
+            `${supabaseUrl}/functions/v1/create-paypal-order`,
+            {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                eventId: c.eventId,
+                eventName: c.eventName,
+                amountMXN: this.checkout.total(),
+                sessionId: c.sessionId,
+                couponId: this.checkout.appliedCoupon()?.id ?? null,
+                guestEmail: token ? null : gEmail.trim(),
+                guestName: token ? null : (gName.trim() || gEmail.trim()),
+              }),
+            },
+            {
+              service: 'edge:create-paypal-order',
+              operation: 'payment.createPayPalOrder',
+              timeoutMs: 18_000,
+              maxRetries: 2,
+              retryable: true,
+              context: { eventId: c.eventId, sessionId: c.sessionId },
+            },
+          );
 
-          const data = await res.json() as { paypalOrderId?: string; error?: string };
-          if (!res.ok || !data.paypalOrderId) {
-            throw new Error(data.error ?? 'Error al crear la orden de PayPal.');
+          const data = await safeParseJson<{
+            paypalOrderId?: string;
+            error?: string;
+            code?: string;
+            requestId?: string;
+          }>(res);
+          if (!res.ok || !data?.paypalOrderId) {
+            throw httpResponseToAppError(
+              res.status,
+              data,
+              'Error al crear la orden de PayPal.',
+              { eventId: c.eventId, sessionId: c.sessionId, service: 'edge:create-paypal-order' },
+            );
           }
 
           return data.paypalOrderId;
@@ -459,14 +507,25 @@ export class PaymentComponent implements OnInit, OnDestroy {
               this.router.navigate(['/checkout/confirmation', result.order.id]);
             }
           } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Error al procesar la orden.';
-            this.errorMessage.set(msg);
+            const classified = reportError(err, {
+              operation: 'payment.onApprove',
+              eventId: cartSnapshot?.eventId ?? null,
+              sessionId: cartSnapshot?.sessionId ?? null,
+              paypalOrderId: data.orderID,
+            });
+            this.errorMessage.set(
+              toUserMessage(classified, 'Error al procesar la orden. Intenta de nuevo.'),
+            );
             this.isProcessing.set(false);
           }
         },
 
         onError: (err: unknown): void => {
-          console.error('PayPal button error:', err);
+          reportError(err, {
+            operation: 'payment.paypalButtonError',
+            eventId: this.checkout.cart()?.eventId ?? null,
+            sessionId: this.checkout.cart()?.sessionId ?? null,
+          });
           this.paypalError.set('Error en la pasarela de PayPal. Intenta de nuevo.');
         },
 
@@ -475,23 +534,58 @@ export class PaymentComponent implements OnInit, OnDestroy {
         },
       }).render('#paypal-button-container');
 
+      sdkBreaker.recordSuccess();
       this.paypalLoading.set(false);
     } catch (err) {
-      console.error('initPayPal error:', err);
-      this.paypalError.set('No se pudo inicializar PayPal. Por favor recarga la página.');
+      sdkBreaker.recordFailure();
+      const classified = reportError(err, {
+        operation: 'payment.initPayPal',
+        eventId: cartCtx?.eventId ?? null,
+        sessionId: cartCtx?.sessionId ?? null,
+      });
+      this.paypalError.set(
+        toUserMessage(classified, 'No se pudo inicializar PayPal. Por favor recarga la página.'),
+      );
       this.paypalLoading.set(false);
     }
   }
 
   private loadPayPalScript(clientId: string): Promise<void> {
+    const SCRIPT_TIMEOUT_MS = 15_000;
     return new Promise((resolve, reject) => {
       document.getElementById('paypal-sdk-script')?.remove();
 
       const script  = document.createElement('script');
       script.id     = 'paypal-sdk-script';
       script.src    = `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=MXN&intent=capture&locale=es_MX`;
-      script.onload  = () => resolve();
-      script.onerror = () => reject(new Error('Failed to load PayPal SDK script.'));
+
+      let settled = false;
+      const cleanup = (removeNode: boolean) => {
+        clearTimeout(timer);
+        script.onload = null;
+        script.onerror = null;
+        if (removeNode) script.remove();
+      };
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
+        reject(new TimeoutError('paypal-sdk-script', SCRIPT_TIMEOUT_MS));
+      }, SCRIPT_TIMEOUT_MS);
+
+      script.onload = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(false);
+        resolve();
+      };
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        cleanup(true);
+        reject(new Error('Failed to load PayPal SDK script.'));
+      };
       document.head.appendChild(script);
     });
   }
@@ -534,8 +628,14 @@ export class PaymentComponent implements OnInit, OnDestroy {
         this.router.navigate(['/checkout/confirmation', result.order.id]);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error al procesar la cortesía.';
-      this.errorMessage.set(msg);
+      const classified = reportError(err, {
+        operation: 'payment.processCourtesyOrder',
+        eventId: cartSnapshot?.eventId ?? null,
+        sessionId: cartSnapshot?.sessionId ?? null,
+      });
+      this.errorMessage.set(
+        toUserMessage(classified, 'Error al procesar la cortesía. Intenta de nuevo.'),
+      );
     } finally {
       this.isProcessing.set(false);
     }

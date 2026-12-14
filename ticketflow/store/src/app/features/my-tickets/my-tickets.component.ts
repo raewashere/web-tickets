@@ -18,7 +18,7 @@ import {
 import { AuthService } from '@ticketflow/data-access';
 import type { OrderWithRelations, RefundRequest, CustomerWaitlistSummary } from '@ticketflow/models';
 import { generateQrDataUrl } from '../../shared/utils/qr.utils';
-import { SpinnerComponent } from '@ticketflow/shared-ui';
+import { SkeletonComponent, SpinnerComponent } from '@ticketflow/shared-ui';
 
 interface MappedOrder {
   id: string;
@@ -51,6 +51,7 @@ interface MappedOrder {
     CommonModule,
     FormsModule,
     RouterModule,
+    SkeletonComponent,
     SpinnerComponent,
   ],
   template: `
@@ -123,10 +124,11 @@ interface MappedOrder {
         </button>
       </div>
 
-      <!-- Loading State -->
-      <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg"></tf-spinner>
-        <p class="text-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando tus boletos...</p>
+      <!-- Loading State (Skeleton) -->
+      <div *ngIf="isLoading()" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Cargando tus boletos">
+        <tf-skeleton variant="event-card"></tf-skeleton>
+        <tf-skeleton variant="event-card"></tf-skeleton>
+        <tf-skeleton variant="event-card"></tf-skeleton>
       </div>
 
       <!-- UPCOMING TICKETS PANEL -->

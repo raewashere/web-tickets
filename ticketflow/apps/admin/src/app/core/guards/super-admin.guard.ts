@@ -1,19 +1,28 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService } from '@ticketflow/data-access';
+import { AuthService, reportError } from '@ticketflow/data-access';
 
 export const superAdminGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  const authState = await auth.waitForAuthReady();
+  try {
+    const authState = await auth.waitForAuthReady();
 
-  if (!authState.user) {
+    if (!authState.user) {
+      return router.createUrlTree(['/login']);
+    }
+
+    if (authState.roles.length === 0) {
+      await auth.refreshRoles();
+    }
+
+    if (auth.isAdmin()) {
+      return true;
+    }
+  } catch (err) {
+    reportError(err, { operation: 'admin.superAdminGuard' });
     return router.createUrlTree(['/login']);
-  }
-
-  if (auth.isAdmin()) {
-    return true;
   }
 
   // Not an admin: redirect back to main artist dashboard

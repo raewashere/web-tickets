@@ -1,5 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService, AuthService } from '@ticketflow/data-access';
+import {
+  SupabaseService,
+  AuthService,
+  reportError,
+  toUserMessage,
+} from '@ticketflow/data-access';
 import type { Event } from '@ticketflow/models';
 
 export interface ValidationItem {
@@ -10,7 +15,16 @@ export interface ValidationItem {
 
 export interface ValidationResponse {
   success: boolean;
-  result: 'valid' | 'already_used' | 'invalid_event' | 'not_found' | 'unpaid' | 'doors_not_open' | 'event_ended';
+  result:
+    | 'valid'
+    | 'already_used'
+    | 'invalid_event'
+    | 'not_found'
+    | 'unpaid'
+    | 'doors_not_open'
+    | 'event_ended'
+    | 'auth_error'
+    | 'network_error';
   message: string;
   order_id?: string;
   customer_name?: string;
@@ -41,68 +55,181 @@ export class AccessControlService {
   private readonly auth = inject(AuthService);
 
   /**
-   * Get all published/active events the current user has access to.
+   * Get all published/active events the current user is authorized to validate:
+   * - Admin: all events
+   * - Artist: only their own events (if they have an artist profile)
+   * - Doorman: ONLY events where they have an accepted `event_staff` assignment
+   * Never executes an unfiltered query for non-admins (prevents leaking public events).
    */
   async getEvents(): Promise<Event[]> {
     const roles = this.auth.roles();
     const isAdmin = this.auth.isAdmin();
     const isArtist = this.auth.isArtist();
-    const isDoormanOnly = roles.includes('doorman') && !isAdmin && !isArtist;
+    const isDoorman = roles.includes('doorman');
+    const isDoormanOnly = isDoorman && !isAdmin && !isArtist;
+    const userId = this.auth.user()?.id ?? null;
 
-    if (isDoormanOnly) {
-      const userId = this.auth.user()?.id;
-      let eventIds: string[] = [];
-
-      if (userId) {
-        const { data: staffRows } = await this.supabase
-          .from('event_staff')
-          .select('event_id')
-          .eq('user_id', userId)
-          .eq('status', 'accepted');
-        eventIds = (staffRows || [])
-          .map((r: { event_id?: string | null }) => r.event_id)
-          .filter((id): id is string => Boolean(id));
-      }
-
-      if (eventIds.length === 0) {
-        const doormanEventId = await this.getDoormanEventId();
-        if (doormanEventId) {
-          eventIds = [doormanEventId];
-        }
-      }
-
-      if (eventIds.length === 0) return [];
-
+    if (isAdmin) {
       const { data, error } = await this.supabase
         .from('events')
         .select('*, venues(name), venue_configurations(name, capacity)')
-        .in('id', eventIds)
         .order('event_date', { ascending: false });
 
       if (error) {
-        console.error('Error loading doorman events:', error);
+        reportError(error, { operation: 'accessControl.getEvents.admin', userId });
         return [];
       }
       return (data || []) as Event[];
     }
 
-    const artistId = await this.auth.getCurrentArtistId();
-
-    let query = this.supabase
-      .from('events')
-      .select('*, venues(name), venue_configurations(name, capacity)')
-      .order('event_date', { ascending: false });
-
-    if (!isAdmin && artistId) {
-      query = query.eq('artist_id', artistId);
-    }
-
-    const { data, error } = await query;
-    if (error) {
-      console.error('Error loading access control events:', error);
+    if (!userId) {
       return [];
     }
-    return (data || []) as Event[];
+
+    const eventsById = new Map<string, Event>();
+
+    // 1. Artist's own events (strictly scoped to artist_id)
+    if (isArtist) {
+      const artistId = await this.auth.getCurrentArtistId();
+      if (artistId) {
+        const { data, error } = await this.supabase
+          .from('events')
+          .select('*, venues(name), venue_configurations(name, capacity)')
+          .eq('artist_id', artistId)
+          .order('event_date', { ascending: false });
+
+        if (error) {
+          reportError(error, {
+            operation: 'accessControl.getEvents.artist',
+            userId,
+            artistId,
+          });
+        } else {
+          for (const ev of (data || []) as Event[]) {
+            eventsById.set(ev.id, ev);
+          }
+        }
+      }
+    }
+
+    // 2. Doorman's invited/accepted events (strictly scoped to event_staff.status = 'accepted')
+    if (isDoorman) {
+      const invitedEventIds = await this.getAcceptedDoormanEventIds(userId, isDoormanOnly);
+      const missingIds = invitedEventIds.filter((id) => !eventsById.has(id));
+
+      if (missingIds.length > 0) {
+        const { data, error } = await this.supabase
+          .from('events')
+          .select('*, venues(name), venue_configurations(name, capacity)')
+          .in('id', missingIds)
+          .order('event_date', { ascending: false });
+
+        if (error) {
+          reportError(error, {
+            operation: 'accessControl.getEvents.doorman',
+            userId,
+          });
+        } else {
+          for (const ev of (data || []) as Event[]) {
+            eventsById.set(ev.id, ev);
+          }
+        }
+      }
+    }
+
+    return Array.from(eventsById.values()).sort(
+      (a, b) => new Date(b.event_date ?? 0).getTime() - new Date(a.event_date ?? 0).getTime(),
+    );
+  }
+
+  /**
+   * Returns event IDs where the user holds an accepted doorman assignment.
+   */
+  private async getAcceptedDoormanEventIds(
+    userId: string,
+    useRpcFallback: boolean,
+  ): Promise<string[]> {
+    const { data: staffRows, error: staffErr } = await this.supabase
+      .from('event_staff')
+      .select('event_id')
+      .eq('user_id', userId)
+      .eq('status', 'accepted');
+
+    if (staffErr) {
+      reportError(staffErr, { operation: 'accessControl.getEvents.staffLookup', userId });
+    }
+
+    let eventIds = (staffRows || [])
+      .map((r: { event_id?: string | null }) => r.event_id)
+      .filter((id): id is string => Boolean(id));
+
+    if (eventIds.length === 0 && useRpcFallback) {
+      const doormanEventId = await this.getDoormanEventId();
+      if (doormanEventId) {
+        eventIds = [doormanEventId];
+      }
+    }
+
+    return Array.from(new Set(eventIds));
+  }
+
+  /**
+   * Verify whether the current user is allowed to validate tickets for a specific event.
+   * Used by `doormanGuard` to fail fast on `/events/:id/access-control`.
+   */
+  async canAccessEvent(eventId: string): Promise<boolean> {
+    if (!eventId) return false;
+    if (this.auth.isAdmin()) return true;
+
+    const userId = this.auth.user()?.id;
+    if (!userId) return false;
+
+    const roles = this.auth.roles();
+
+    if (roles.includes('artist')) {
+      const artistId = await this.auth.getCurrentArtistId();
+      if (artistId) {
+        const { data: ownEvent, error } = await this.supabase
+          .from('events')
+          .select('id')
+          .eq('id', eventId)
+          .eq('artist_id', artistId)
+          .maybeSingle();
+
+        if (error) {
+          reportError(error, {
+            operation: 'accessControl.canAccessEvent.artist',
+            userId,
+            eventId,
+          });
+        } else if (ownEvent?.id) {
+          return true;
+        }
+      }
+    }
+
+    if (roles.includes('doorman')) {
+      const { data: staffRow, error } = await this.supabase
+        .from('event_staff')
+        .select('event_id')
+        .eq('event_id', eventId)
+        .eq('user_id', userId)
+        .eq('status', 'accepted')
+        .maybeSingle();
+
+      if (error) {
+        reportError(error, {
+          operation: 'accessControl.canAccessEvent.doorman',
+          userId,
+          eventId,
+        });
+        return false;
+      }
+
+      return Boolean(staffRow?.event_id);
+    }
+
+    return false;
   }
 
   /**
@@ -114,12 +241,15 @@ export class AccessControlService {
       // Fallback direct query on event_staff
       const userId = this.auth.user()?.id;
       if (!userId) return null;
-      const { data: staffData } = await this.supabase
+      const { data: staffData, error: staffErr } = await this.supabase
         .from('event_staff')
         .select('event_id')
         .eq('user_id', userId)
         .eq('status', 'accepted')
         .maybeSingle();
+      if (staffErr) {
+        reportError(staffErr, { operation: 'accessControl.getDoormanEventId', userId });
+      }
       return staffData?.event_id ?? null;
     }
     return data as string;
@@ -133,8 +263,8 @@ export class AccessControlService {
     if (!user) {
       return {
         success: false,
-        result: 'not_found',
-        message: 'Sesión no autenticada para validar boletos.',
+        result: 'auth_error',
+        message: 'Sesión no autenticada para validar boletos. Inicia sesión nuevamente.',
       };
     }
 
@@ -146,21 +276,31 @@ export class AccessControlService {
       });
 
       if (error) {
-        console.error('validate_ticket_qr RPC error:', error);
+        const classified = reportError(error, {
+          operation: 'accessControl.validateTicket',
+          eventId,
+          userId: user.id,
+        });
         return {
           success: false,
-          result: 'not_found',
-          message: error.message || 'Error al validar el código.',
+          result: classified.code === 'AUTH_ERROR' || classified.code === 'FORBIDDEN'
+            ? 'auth_error'
+            : 'network_error',
+          message: toUserMessage(classified, 'Error al validar el código. Intenta de nuevo.'),
         };
       }
 
       return data as ValidationResponse;
     } catch (err) {
-      console.error('validateTicket error:', err);
+      const classified = reportError(err, {
+        operation: 'accessControl.validateTicket',
+        eventId,
+        userId: user.id,
+      });
       return {
         success: false,
-        result: 'not_found',
-        message: 'Error de conexión al validar el acceso.',
+        result: 'network_error',
+        message: toUserMessage(classified, 'Error de conexión al validar el acceso.'),
       };
     }
   }

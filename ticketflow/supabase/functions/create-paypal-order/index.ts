@@ -13,64 +13,76 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getCorsHeaders } from '../_shared/security.ts';
+import {
+  RequestContext,
+  UpstreamError,
+  addContext,
+  createRequestContext,
+  logWarn,
+  parseJsonBody,
+  resilientFetch,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import {
+  getPayPalAccessToken,
+  getPayPalConfig,
+  requireSupabaseEnv,
+} from '../_shared/paypal.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 // ---------------------------------------------------------------------------
 // PayPal helpers
 // ---------------------------------------------------------------------------
 
-async function getPayPalAccessToken(baseUrl: string, clientId: string, secret: string): Promise<string> {
-  const credentials = btoa(`${clientId}:${secret}`);
-  const res = await fetch(`${baseUrl}/v1/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: 'grant_type=client_credentials',
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`PayPal token error: ${err}`);
-  }
-
-  const data = await res.json();
-  return data.access_token as string;
-}
-
 async function createPayPalOrder(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   amountMXN: number,
   description: string,
   sessionId: string,
 ): Promise<{ id: string; status: string }> {
-  const res = await fetch(`${baseUrl}/v2/checkout/orders`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      'PayPal-Request-Id': crypto.randomUUID(), // Idempotency key
-    },
-    body: JSON.stringify({
-      intent: 'CAPTURE',
-      purchase_units: [
-        {
-          description,
-          // Binds the PayPal order to the checkout session; verified in create-order
-          custom_id: sessionId,
-          amount: {
-            currency_code: 'MXN',
-            value: amountMXN.toFixed(2),
+  // Generate idempotency key ONCE outside retries (Rule 4)
+  const idempotencyKey = crypto.randomUUID();
+  const res = await resilientFetch(
+    `${baseUrl}/v2/checkout/orders`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'PayPal-Request-Id': idempotencyKey,
+      },
+      body: JSON.stringify({
+        intent: 'CAPTURE',
+        purchase_units: [
+          {
+            description,
+            // Binds the PayPal order to the checkout session; verified in create-order
+            custom_id: sessionId,
+            amount: {
+              currency_code: 'MXN',
+              value: amountMXN.toFixed(2),
+            },
           },
-        },
-      ],
-    }),
-  });
+        ],
+      }),
+    },
+    {
+      service: 'paypal-orders',
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryable: true,
+      ctx,
+    },
+  );
 
   if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`PayPal order creation error: ${err}`);
+    const errText = await res.text().catch(() => '');
+    throw new UpstreamError('paypal-orders', `Order creation failed (${res.status}): ${errText.slice(0, 300)}`, {
+      status: 502,
+      userMessage: 'No se pudo iniciar el pago con PayPal. Intenta de nuevo.',
+    });
   }
 
   return await res.json();
@@ -81,6 +93,7 @@ async function createPayPalOrder(
 // ---------------------------------------------------------------------------
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'create-paypal-order');
   const corsHeaders = getCorsHeaders(req);
 
   // Handle CORS preflight
@@ -88,36 +101,62 @@ serve(async (req: Request) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  let responseHeaders = corsHeaders;
+
+  const jsonResponse = (payload: unknown, status = 200) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+      },
     });
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
   try {
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'create-paypal-order',
+      maxRequests: 15,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
+
+    // Fail fast: validate Supabase + PayPal env vars before doing DB work
+    const { url: supabaseUrl, serviceRoleKey, anonKey } = requireSupabaseEnv();
+    const ppBaseConfig = getPayPalConfig();
+    const mode = (Deno.env.get('PAYPAL_MODE') ?? 'sandbox').trim().toLowerCase();
+    const paypalConfig = {
+      ...ppBaseConfig,
+      apiBase:
+        Deno.env.get('PAYPAL_API_BASE')?.trim() ||
+        (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'),
+    };
+
     // -------------------------------------------------------------------------
     // 1. Resolve caller identity — authenticated user OR guest
     // -------------------------------------------------------------------------
     const authHeader = req.headers.get('Authorization');
-
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     let user: { id: string; email?: string } | null = null;
 
     if (authHeader) {
       // Authenticated user — validate JWT
-      const supabaseAnon = createClient(
-        Deno.env.get('SUPABASE_URL')!,
-        Deno.env.get('SUPABASE_ANON_KEY')!,
-        { global: { headers: { Authorization: authHeader } } },
-      );
+      const supabaseAnon = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+      });
       const { data: { user: authUser }, error: authError } = await supabaseAnon.auth.getUser();
-      if (!authError && authUser) {
+      if (authError) {
+        logWarn(ctx, 'Optional auth token validation failed; proceeding as guest if guestEmail provided', {
+          authError: authError.message,
+        });
+      } else if (authUser) {
         user = authUser;
+        addContext(ctx, { userId: authUser.id });
       }
     }
 
@@ -125,29 +164,24 @@ serve(async (req: Request) => {
     // 2. Parse and validate body
     // amountMXN from the client is IGNORED — the amount is computed server-side.
     // -------------------------------------------------------------------------
-    const body = await req.json() as {
+    const body = await parseJsonBody<{
       eventId:     string;
       sessionId:   string;
       couponId?:   string | null;
       guestEmail?: string;   // Required when no Authorization header
       guestName?:  string;
-    };
+    }>(req);
 
     const { eventId, sessionId, couponId, guestEmail, guestName } = body;
+    addContext(ctx, { eventId: eventId || null, sessionId: sessionId || null });
 
     // Must have a logged-in user OR a guest email
     if (!user && (!guestEmail || guestEmail.trim() === '')) {
-      return new Response(
-        JSON.stringify({ error: 'Se requiere autenticación o correo electrónico de invitado.' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-      );
+      return jsonResponse({ error: 'Se requiere autenticación o correo electrónico de invitado.' }, 401);
     }
 
     if (!eventId || !sessionId) {
-      return new Response(
-        JSON.stringify({ error: 'Payload inválido. Se requiere eventId y sessionId.' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-      );
+      return jsonResponse({ error: 'Payload inválido. Se requiere eventId y sessionId.' }, 400);
     }
 
     // -------------------------------------------------------------------------
@@ -160,58 +194,48 @@ serve(async (req: Request) => {
     });
 
     if (quoteErr || !quote) {
-      console.warn('calculate_checkout_quote error:', quoteErr);
-      return new Response(
-        JSON.stringify({ error: 'No se encontraron reservas activas válidas para este evento. Por favor reinicia el checkout.' }),
-        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      logWarn(ctx, 'calculate_checkout_quote failed', {
+        dbCode: quoteErr?.code ?? null,
+        dbMessage: quoteErr?.message ?? null,
+      });
+      return jsonResponse(
+        { error: 'No se encontraron reservas activas válidas para este evento. Por favor reinicia el checkout.' },
+        409,
       );
     }
 
     const amountMXN = Number((quote as { total: number }).total);
 
     if (!(amountMXN > 0)) {
-      return new Response(
-        JSON.stringify({ error: 'Esta orden no requiere pago.' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-      );
+      return jsonResponse({ error: 'Esta orden no requiere pago.' }, 400);
     }
 
-    const { data: eventRow } = await supabaseAdmin
+    const { data: eventRow, error: eventErr } = await supabaseAdmin
       .from('events')
       .select('name')
       .eq('id', eventId)
       .maybeSingle();
 
-    // -------------------------------------------------------------------------
-    // 4. Get PayPal credentials
-    // -------------------------------------------------------------------------
-    const clientId     = Deno.env.get('PAYPAL_CLIENT_ID');
-    const clientSecret = Deno.env.get('PAYPAL_CLIENT_SECRET');
-    const mode         = Deno.env.get('PAYPAL_MODE') ?? 'sandbox';
-
-    if (!clientId || !clientSecret) {
-      console.error('Missing PayPal credentials in env');
-      return new Response(
-        JSON.stringify({ error: 'Pasarela de pago no configurada. Contacta a soporte.' }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-      );
+    if (eventErr) {
+      logWarn(ctx, 'Non-blocking event name lookup failed', {
+        dbCode: eventErr.code,
+        dbMessage: eventErr.message,
+      });
     }
 
-    const paypalBase = mode === 'live'
-      ? 'https://api-m.paypal.com'
-      : 'https://api-m.sandbox.paypal.com';
-
     // -------------------------------------------------------------------------
-    // 5. Create PayPal order & record reconciliation intent
+    // 4. Create PayPal order & record reconciliation intent
     // -------------------------------------------------------------------------
-    const ppAccessToken = await getPayPalAccessToken(paypalBase, clientId, clientSecret);
+    const ppAccessToken = await getPayPalAccessToken(ctx, paypalConfig);
     const ppOrder = await createPayPalOrder(
-      paypalBase,
+      ctx,
+      paypalConfig.apiBase,
       ppAccessToken,
       amountMXN,
       `BoletoCoqueto — ${eventRow?.name ?? 'Boletos'}`.slice(0, 127),
       sessionId,
     );
+    addContext(ctx, { paypalOrderId: ppOrder.id });
 
     // Record intent in paypal_payment_intents for asynchronous webhook reconciliation
     const { error: intentErr } = await supabaseAdmin
@@ -235,14 +259,17 @@ serve(async (req: Request) => {
 
     if (intentErr) {
       // Non-blocking warning if migration 024 hasn't been applied yet
-      console.warn('paypal_payment_intents upsert warning:', intentErr.message);
+      logWarn(ctx, 'paypal_payment_intents upsert warning', {
+        dbCode: intentErr.code,
+        dbMessage: intentErr.message,
+      });
     }
 
     // -------------------------------------------------------------------------
-    // 6. Return PayPal orderID (client will render PayPal buttons and capture)
+    // 5. Return PayPal orderID (client will render PayPal buttons and capture)
     // -------------------------------------------------------------------------
-    return new Response(
-      JSON.stringify({
+    return jsonResponse(
+      {
         paypalOrderId: ppOrder.id,
         paypalStatus:  ppOrder.status,
         amount:        amountMXN,
@@ -251,17 +278,10 @@ serve(async (req: Request) => {
         isGuest:    !user,
         guestEmail: guestEmail ?? null,
         guestName:  guestName  ?? null,
-      }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       },
+      200,
     );
   } catch (err) {
-    console.error('create-paypal-order error:', err);
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    );
+    return toErrorResponse(err, ctx, responseHeaders);
   }
 });

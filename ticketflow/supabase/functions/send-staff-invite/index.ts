@@ -10,6 +10,17 @@ import {
   sanitizeHttpsUrl,
   sanitizeSubject,
 } from '../_shared/security.ts';
+import {
+  addContext,
+  createRequestContext,
+  logError,
+  logWarn,
+  parseJsonBody,
+  resilientFetch,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import { requireSupabaseEnv } from '../_shared/paypal.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 interface InviteStaffPayload {
   eventId: string;
@@ -19,52 +30,69 @@ interface InviteStaffPayload {
 }
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'send-staff-invite');
   const corsHeaders = getCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  let responseHeaders = corsHeaders;
+
+  const jsonResponse = (payload: unknown, status = 200) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+      },
     });
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
   try {
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'send-staff-invite',
+      maxRequests: 15,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
+
+    // Fail fast: validate required env vars before DB work
+    const { url: supabaseUrl, serviceRoleKey, anonKey } = requireSupabaseEnv();
+
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Unauthorized: missing token.' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Unauthorized: missing token.' }, 401);
     }
-
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
     const supabaseAnon = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: { user: caller }, error: authErr } = await supabaseAnon.auth.getUser();
     if (authErr || !caller) {
-      return new Response(JSON.stringify({ error: 'Unauthorized: invalid session.' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      if (authErr) {
+        logWarn(ctx, 'Auth validation failed', { authError: authErr.message });
+      }
+      return jsonResponse({ error: 'Unauthorized: invalid session.' }, 401);
     }
+
+    addContext(ctx, { userId: caller.id });
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    const body = (await req.json()) as InviteStaffPayload;
+    const body = await parseJsonBody<InviteStaffPayload>(req);
     const { eventId, email, token } = body;
 
+    addContext(ctx, { eventId: eventId || null });
+
     if (!eventId || !email || !token) {
-      return new Response(
-        JSON.stringify({ error: 'Missing required parameters (eventId, email, token).' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      return jsonResponse(
+        { error: 'Missing required parameters (eventId, email, token).' },
+        400,
       );
     }
 
@@ -76,31 +104,39 @@ serve(async (req: Request) => {
       .single();
 
     if (eventErr || !event) {
-      return new Response(JSON.stringify({ error: 'Event not found.' }), {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      if (eventErr && eventErr.code !== 'PGRST116') {
+        logWarn(ctx, 'Error fetching event for staff invite', {
+          dbCode: eventErr.code,
+          dbMessage: eventErr.message,
+        });
+      }
+      return jsonResponse({ error: 'Event not found.' }, 404);
     }
 
     const artistOwnerId = (event.artists as unknown as { user_id?: string })?.user_id;
     if (artistOwnerId !== caller.id) {
-      const { data: adminRole } = await supabaseAdmin
+      const { data: adminRole, error: roleErr } = await supabaseAdmin
         .from('user_roles')
         .select('role')
         .eq('user_id', caller.id)
         .eq('role', 'admin')
         .maybeSingle();
 
+      if (roleErr) {
+        logError(ctx, 'Failed to verify admin role for staff invite', roleErr);
+        return jsonResponse({ error: 'No se pudo verificar los permisos.' }, 500);
+      }
+
       if (!adminRole) {
-        return new Response(
-          JSON.stringify({ error: 'Forbidden: only the event organizer or an admin can invite staff.' }),
-          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        return jsonResponse(
+          { error: 'Forbidden: only the event organizer or an admin can invite staff.' },
+          403,
         );
       }
     }
 
     // Verify the invitation token actually exists in staff_invitations for this event & email
-    const { data: inviteRow } = await supabaseAdmin
+    const { data: inviteRow, error: inviteErr } = await supabaseAdmin
       .from('staff_invitations')
       .select('id')
       .eq('event_id', eventId)
@@ -108,12 +144,16 @@ serve(async (req: Request) => {
       .eq('token', token)
       .maybeSingle();
 
-    if (!inviteRow) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid staff invitation token.' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-      );
+    if (inviteErr) {
+      logError(ctx, 'Failed to validate staff invitation token', inviteErr);
+      return jsonResponse({ error: 'No se pudo validar la invitación.' }, 500);
     }
+
+    if (!inviteRow) {
+      return jsonResponse({ error: 'Invalid staff invitation token.' }, 400);
+    }
+
+    addContext(ctx, { inviteId: inviteRow.id, recipientRole: 'doorman' });
 
     const eventName = event.name || 'Concierto';
     const venueName = (event.venues as unknown as { name?: string })?.name || 'Recinto Oficial';
@@ -217,47 +257,74 @@ serve(async (req: Request) => {
         Deno.env.get('RESEND_FROM_EMAIL') ||
         Deno.env.get('EMAIL_FROM') ||
         'BoletoCoqueto <onboarding@resend.dev>';
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [email],
-          subject: sanitizeSubject(`🛡️ Invitación de Control de Acceso — ${eventName}`),
-          html: htmlContent,
-        }),
-      });
+      try {
+        const res = await resilientFetch(
+          'https://api.resend.com/emails',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              from: fromEmail,
+              to: [email],
+              subject: sanitizeSubject(`🛡️ Invitación de Control de Acceso — ${eventName}`),
+              html: htmlContent,
+            }),
+          },
+          {
+            service: 'resend',
+            timeoutMs: 10_000,
+            maxRetries: 0,
+            retryable: false,
+            ctx,
+          },
+        );
 
-      if (res.ok) {
-        emailStatus = 'sent';
-      } else {
-        const errText = await res.text();
-        console.error('Resend error:', errText);
+        if (res.ok) {
+          emailStatus = 'sent';
+        } else {
+          const errText = await res.text().catch(() => '');
+          logError(ctx, 'Resend staff invite email error', undefined, {
+            status: res.status,
+            detail: errText.slice(0, 300),
+          });
+          emailStatus = 'failed';
+          // Rule 6: Return user-safe message, never leak raw Resend API body
+          emailError = 'No se pudo enviar el correo de invitación. Intenta de nuevo.';
+        }
+      } catch (resendErr) {
+        logError(ctx, 'Resend staff invite request failed', resendErr);
         emailStatus = 'failed';
-        emailError = errText;
+        emailError = 'No se pudo conectar con el servicio de correo. Intenta de nuevo.';
       }
     } else {
-      console.log(`[send-staff-invite:simulated] Invitation email sent to ${email} for event ${eventName}. URL: ${inviteUrl}`);
+      // Rule 7: NEVER log inviteUrl or secret token — log only sanitized metadata
+      console.log(
+        JSON.stringify({
+          level: 'info',
+          fn: ctx.fn,
+          requestId: ctx.requestId,
+          message: 'Simulated staff invitation email',
+          eventId,
+          recipientRole: 'doorman',
+          inviteId: inviteRow.id,
+        }),
+      );
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse(
+      {
         success: emailStatus !== 'failed',
         recipient: email,
         status: emailStatus,
         error: emailError,
         inviteUrl,
-      }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      },
+      200,
     );
   } catch (err) {
-    console.error('send-staff-invite error:', err);
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return toErrorResponse(err, ctx, responseHeaders);
   }
 });

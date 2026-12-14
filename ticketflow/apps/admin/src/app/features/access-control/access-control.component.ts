@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser, CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
   AccessControlService,
   ValidationResponse,
@@ -702,6 +702,8 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     });
   });
 
+  private readonly router = inject(Router);
+
   async ngOnInit(): Promise<void> {
     this.isLoading.set(true);
     try {
@@ -715,7 +717,19 @@ export class AccessControlComponent implements OnInit, OnDestroy {
         this.isDoormanMode.set(true);
       }
 
+      const unauthorizedFlag = this.route.snapshot.queryParamMap.get('unauthorizedEvent') === '1';
       const routeId = this.route.snapshot.paramMap.get('id');
+
+      if (unauthorizedFlag || (routeId && !list.some((e) => e.id === routeId))) {
+        this.toast.warning(
+          'Acceso restringido',
+          'Solo puedes validar boletos de los eventos a los que fuiste invitado.',
+        );
+        if (routeId || unauthorizedFlag) {
+          void this.router.navigate(['/access-control'], { replaceUrl: true });
+        }
+      }
+
       if (routeId && list.some((e) => e.id === routeId)) {
         await this.onEventChanged(routeId);
       } else if (list.length > 0) {
@@ -729,7 +743,11 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     }
   }
 
+  private isDestroyed = false;
+  private cameraInitTimerId: ReturnType<typeof setTimeout> | null = null;
+
   ngOnDestroy(): void {
+    this.isDestroyed = true;
     this.stopCamera();
   }
 
@@ -739,6 +757,13 @@ export class AccessControlComponent implements OnInit, OnDestroy {
   }
 
   async onEventChanged(eventId: string): Promise<void> {
+    if (eventId && !this.events().some((e) => e.id === eventId)) {
+      this.toast.warning(
+        'Acceso restringido',
+        'No tienes permiso para validar accesos en este evento.',
+      );
+      return;
+    }
     this.selectedEventId.set(eventId);
     this.lastResult.set(null);
     this.lastResultWasOffline.set(false);
@@ -902,22 +927,31 @@ export class AccessControlComponent implements OnInit, OnDestroy {
   }
 
   async startCamera(): Promise<void> {
-    if (!isPlatformBrowser(this.platformId)) return;
+    if (!isPlatformBrowser(this.platformId) || this.isDestroyed) return;
 
     try {
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
         audio: false,
       });
 
+      // Guard against unmount while getUserMedia was pending (Rule 10)
+      if (this.isDestroyed) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      this.mediaStream = stream;
       this.isCameraActive.set(true);
 
-      setTimeout(() => {
-        if (this.videoEl?.nativeElement && this.mediaStream) {
-          this.videoEl.nativeElement.srcObject = this.mediaStream;
-          this.videoEl.nativeElement.play();
-          this.startScanLoop();
-        }
+      this.cameraInitTimerId = setTimeout(() => {
+        this.cameraInitTimerId = null;
+        if (this.isDestroyed || !this.videoEl?.nativeElement || !this.mediaStream) return;
+        this.videoEl.nativeElement.srcObject = this.mediaStream;
+        this.videoEl.nativeElement.play().catch((playErr) => {
+          console.warn('[access-control] Video play interrupted:', playErr);
+        });
+        this.startScanLoop();
       }, 100);
     } catch (err) {
       console.error('Camera access error:', err);
@@ -929,6 +963,10 @@ export class AccessControlComponent implements OnInit, OnDestroy {
   }
 
   stopCamera(): void {
+    if (this.cameraInitTimerId !== null) {
+      clearTimeout(this.cameraInitTimerId);
+      this.cameraInitTimerId = null;
+    }
     if (this.scanIntervalId) {
       clearInterval(this.scanIntervalId);
       this.scanIntervalId = null;
@@ -959,6 +997,10 @@ export class AccessControlComponent implements OnInit, OnDestroy {
       );
     }
 
+    if (!detector) {
+      return;
+    }
+
     this.scanIntervalId = setInterval(async () => {
       if (!this.videoEl?.nativeElement || this.isValidating() || !detector) return;
       const video = this.videoEl.nativeElement;
@@ -970,7 +1012,7 @@ export class AccessControlComponent implements OnInit, OnDestroy {
           this.handleDetectedCode(barcodes[0].rawValue);
         }
       } catch {
-        // ignore single frame errors
+        // ignore single frame decode errors
       }
     }, 400);
   }

@@ -10,6 +10,17 @@ import {
   sanitizeHttpsUrl,
   sanitizeSubject,
 } from '../_shared/security.ts';
+import {
+  addContext,
+  createRequestContext,
+  logError,
+  logWarn,
+  parseJsonBody,
+  resilientFetch,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import { requireSupabaseEnv } from '../_shared/paypal.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 interface NotifyWaitlistPayload {
   eventId: string;
@@ -144,34 +155,44 @@ function buildWaitlistEmailHtml(params: {
 }
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'notify-waitlist');
   const corsHeaders = getCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
+  let responseHeaders = corsHeaders;
 
   const jsonResponse = (payload: unknown, status = 200) =>
     new Response(JSON.stringify(payload), {
       status,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+      },
     });
 
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  }
+
   try {
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'notify-waitlist',
+      maxRequests: 10,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
+
+    // Fail fast: validate required environment variables before DB work
+    const { url: supabaseUrl, serviceRoleKey, anonKey } = requireSupabaseEnv();
+
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
       return jsonResponse({ error: 'No autenticado.' }, 401);
     }
-
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
     const supabaseAnon = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
@@ -179,11 +200,18 @@ serve(async (req: Request) => {
 
     const { data: { user: caller }, error: authErr } = await supabaseAnon.auth.getUser();
     if (authErr || !caller) {
+      if (authErr) {
+        logWarn(ctx, 'Auth validation failed', { authError: authErr.message });
+      }
       return jsonResponse({ error: 'Sesión inválida o expirada.' }, 401);
     }
 
-    const body = (await req.json()) as NotifyWaitlistPayload;
+    addContext(ctx, { userId: caller.id });
+
+    const body = await parseJsonBody<NotifyWaitlistPayload>(req);
     const { eventId, ticketTypeId = null, limit = 10 } = body;
+
+    addContext(ctx, { eventId: eventId || null, ticketTypeId: ticketTypeId || null });
 
     if (!eventId) {
       return jsonResponse({ error: 'Falta el parámetro eventId.' }, 400);
@@ -199,8 +227,15 @@ serve(async (req: Request) => {
     });
 
     if (rpcErr) {
-      console.error('notify_event_waitlist RPC error:', rpcErr);
-      return jsonResponse({ error: rpcErr.message }, 403);
+      logError(ctx, 'notify_event_waitlist RPC failed', rpcErr);
+      return jsonResponse(
+        {
+          error: 'No tienes permisos para notificar la lista de espera o la operación no es válida.',
+          code: 'FORBIDDEN',
+          requestId: ctx.requestId,
+        },
+        403,
+      );
     }
 
     const rows = (notifiedRows || []) as NotifiedRow[];
@@ -215,11 +250,18 @@ serve(async (req: Request) => {
 
     // 2. Fetch event metadata for the email template
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
-    const { data: event } = await supabaseAdmin
+    const { data: event, error: eventErr } = await supabaseAdmin
       .from('events')
       .select('id, name, event_date, flyer_url, venues(name, city), artists(name)')
       .eq('id', eventId)
       .single();
+
+    if (eventErr) {
+      logWarn(ctx, 'Failed to fetch event metadata for waitlist email template', {
+        dbCode: eventErr.code,
+        dbMessage: eventErr.message,
+      });
+    }
 
     const eventName = event?.name || 'Concierto';
     const artistName = (event?.artists as unknown as { name?: string })?.name || '';
@@ -266,21 +308,42 @@ serve(async (req: Request) => {
         }),
       }));
 
-      const resendRes = await fetch('https://api.resend.com/emails/batch', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(batchPayload),
-      });
+      try {
+        const resendRes = await resilientFetch(
+          'https://api.resend.com/emails/batch',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(batchPayload),
+          },
+          {
+            service: 'resend',
+            timeoutMs: 12_000,
+            maxRetries: 0,
+            retryable: false,
+            ctx,
+          },
+        );
 
-      if (resendRes.ok) {
-        emailStatus = 'sent';
-        emailsSent = rows.length;
-      } else {
-        const errText = await resendRes.text();
-        console.error('Resend batch waitlist error:', errText);
+        if (resendRes.ok) {
+          emailStatus = 'sent';
+          emailsSent = rows.length;
+        } else {
+          const errText = await resendRes.text().catch(() => '');
+          logError(ctx, 'Resend batch waitlist error', undefined, {
+            status: resendRes.status,
+            detail: errText.slice(0, 300),
+            recipientCount: rows.length,
+          });
+          emailStatus = 'failed';
+        }
+      } catch (resendErr) {
+        logError(ctx, 'Resend batch waitlist request failed', resendErr, {
+          recipientCount: rows.length,
+        });
         emailStatus = 'failed';
       }
     } else {
@@ -297,10 +360,6 @@ serve(async (req: Request) => {
       emailStatus,
     });
   } catch (err) {
-    console.error('notify-waitlist error:', err);
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Error interno al notificar lista de espera.' },
-      500,
-    );
+    return toErrorResponse(err, ctx, responseHeaders, 'Error interno al notificar lista de espera.');
   }
 });

@@ -1,12 +1,17 @@
 import {
   Component,
+  DestroyRef,
   Input,
   Output,
   EventEmitter,
   OnInit,
   OnChanges,
   SimpleChanges,
+  inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DateTimeInputComponent } from '@ticketflow/shared-ui';
@@ -131,8 +136,18 @@ export class FilterPanelComponent implements OnInit, OnChanges {
   dateTo = '';
   sort: 'date_asc' | 'date_desc' | 'name_asc' = 'date_asc';
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly filterChanges$ = new Subject<Partial<SearchFilterParams>>();
+
   ngOnInit(): void {
     this.syncInitialParams();
+    this.filterChanges$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((payload) => this.filtersChange.emit(payload));
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -150,7 +165,7 @@ export class FilterPanelComponent implements OnInit, OnChanges {
   }
 
   onFilterChange(): void {
-    this.filtersChange.emit({
+    this.filterChanges$.next({
       eventTypeId: this.selectedTypeId || undefined,
       dateFrom: this.dateFrom || undefined,
       dateTo: this.dateTo || undefined,
@@ -163,6 +178,11 @@ export class FilterPanelComponent implements OnInit, OnChanges {
     this.dateFrom = '';
     this.dateTo = '';
     this.sort = 'date_asc';
-    this.onFilterChange();
+    this.filtersChange.emit({
+      eventTypeId: undefined,
+      dateFrom: undefined,
+      dateTo: undefined,
+      sort: this.sort,
+    });
   }
 }

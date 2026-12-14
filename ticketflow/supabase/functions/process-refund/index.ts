@@ -20,6 +20,24 @@ import {
   sanitizeHttpsUrl,
   sanitizeSubject,
 } from '../_shared/security.ts';
+import {
+  RequestContext,
+  UpstreamError,
+  addContext,
+  createRequestContext,
+  logError,
+  logWarn,
+  parseJsonBody,
+  resilientFetch,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import {
+  getPayPalAccessToken,
+  getPayPalConfig,
+  refundPayPalCapture as sharedRefundPayPalCapture,
+  requireSupabaseEnv,
+} from '../_shared/paypal.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 interface ProcessRefundPayload {
   requestId: string;
@@ -27,33 +45,28 @@ interface ProcessRefundPayload {
   adminNotes?: string | null;
 }
 
-async function getPayPalAccessToken(baseUrl: string, clientId: string, secret: string): Promise<string> {
-  const credentials = btoa(`${clientId}:${secret}`);
-  const res = await fetch(`${baseUrl}/v1/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: 'grant_type=client_credentials',
-  });
-  if (!res.ok) {
-    throw new Error(`PayPal auth error: ${await res.text()}`);
-  }
-  const data = await res.json();
-  return data.access_token as string;
-}
-
 async function resolvePayPalCapture(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   paymentReference: string,
 ): Promise<{ captureId: string; alreadyRefunded: boolean }> {
   // payment_reference is stored as the PayPal Order ID in create-order.
   // Look up the order to extract purchase_units[0].payments.captures[0].
-  const res = await fetch(`${baseUrl}/v2/checkout/orders/${encodeURIComponent(paymentReference)}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await resilientFetch(
+    `${baseUrl}/v2/checkout/orders/${encodeURIComponent(paymentReference)}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    {
+      service: 'paypal-orders',
+      timeoutMs: 8_000,
+      maxRetries: 2,
+      retryable: true,
+      ctx,
+    },
+  );
 
   if (res.ok) {
     const orderData = await res.json();
@@ -64,77 +77,105 @@ async function resolvePayPalCapture(
         alreadyRefunded: capture.status === 'REFUNDED',
       };
     }
+  } else {
+    logWarn(ctx, 'PayPal order lookup non-OK while resolving capture; falling back to paymentReference', {
+      status: res.status,
+    });
   }
 
   // Fallback in case payment_reference is already a capture ID
   return { captureId: paymentReference, alreadyRefunded: false };
 }
 
-async function refundPayPalCapture(
+async function executePayPalRefund(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   captureId: string,
   requestId: string,
   noteToPayer?: string | null,
 ): Promise<{ refundId: string; status: string }> {
-  const bodyPayload: Record<string, string> = {};
-  if (noteToPayer && noteToPayer.trim().length > 0) {
-    bodyPayload.note_to_payer = noteToPayer.trim().slice(0, 255);
-  }
+  const note = noteToPayer && noteToPayer.trim().length > 0
+    ? noteToPayer.trim().slice(0, 255)
+    : undefined;
 
-  const res = await fetch(`${baseUrl}/v2/payments/captures/${encodeURIComponent(captureId)}/refund`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      'PayPal-Request-Id': `refund-req-${requestId}`,
-    },
-    body: JSON.stringify(bodyPayload),
-  });
+  const result = await sharedRefundPayPalCapture(
+    ctx,
+    accessToken,
+    captureId,
+    `refund-req-${requestId}`,
+    undefined,
+    note,
+    baseUrl,
+  );
 
-  if (!res.ok) {
-    const errText = await res.text();
+  if (!result.ok) {
     // If PayPal reports CAPTURE_FULLY_REFUNDED, treat as idempotent success
-    if (errText.includes('CAPTURE_FULLY_REFUNDED')) {
+    if (result.body.includes('CAPTURE_FULLY_REFUNDED')) {
       return { refundId: captureId, status: 'COMPLETED' };
     }
-    throw new Error(`PayPal refund error (${res.status}): ${errText}`);
+    throw new UpstreamError(
+      'paypal-refund',
+      `Refund failed (${result.status}): ${result.body.slice(0, 300)}`,
+      {
+        status: 502,
+        userMessage: 'No se pudo ejecutar el reembolso en PayPal. Intenta de nuevo.',
+      },
+    );
   }
 
-  const data = await res.json();
-  return { refundId: data.id as string, status: data.status as string };
+  let status = 'COMPLETED';
+  try {
+    const parsed = JSON.parse(result.body);
+    if (typeof parsed?.status === 'string') {
+      status = parsed.status;
+    }
+  } catch {
+    // Ignore parse failure if refundId was already extracted
+  }
+  return { refundId: result.refundId ?? captureId, status };
 }
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'process-refund');
   const corsHeaders = getCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
+  let responseHeaders = corsHeaders;
 
   const jsonResponse = (payload: unknown, status = 200) =>
     new Response(JSON.stringify(payload), {
       status,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+      },
     });
 
+  if (req.method !== 'POST') {
+    return jsonResponse({ success: false, error: 'Method not allowed' }, 405);
+  }
+
   try {
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'process-refund',
+      maxRequests: 15,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
+
+    // Fail fast: validate required Supabase env vars before doing DB work
+    const { url: supabaseUrl, serviceRoleKey, anonKey } = requireSupabaseEnv();
+
     // 1. Verify caller JWT and Super-Admin role
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
       return jsonResponse({ success: false, error: 'No autenticado.' }, 401);
     }
-
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
     const supabaseAnon = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
@@ -142,17 +183,27 @@ serve(async (req: Request) => {
 
     const { data: { user: caller }, error: authErr } = await supabaseAnon.auth.getUser();
     if (authErr || !caller) {
+      if (authErr) {
+        logWarn(ctx, 'Auth validation failed', { authError: authErr.message });
+      }
       return jsonResponse({ success: false, error: 'Sesión inválida o expirada.' }, 401);
     }
 
+    addContext(ctx, { userId: caller.id });
+
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    const { data: adminRole } = await supabaseAdmin
+    const { data: adminRole, error: roleErr } = await supabaseAdmin
       .from('user_roles')
       .select('role')
       .eq('user_id', caller.id)
       .eq('role', 'admin')
       .maybeSingle();
+
+    if (roleErr) {
+      logError(ctx, 'Failed to verify admin role', roleErr);
+      return jsonResponse({ success: false, error: 'No se pudo verificar los permisos.' }, 500);
+    }
 
     if (!adminRole) {
       return jsonResponse(
@@ -162,8 +213,10 @@ serve(async (req: Request) => {
     }
 
     // 2. Parse payload and fetch refund request + order
-    const body = (await req.json()) as ProcessRefundPayload;
+    const body = await parseJsonBody<ProcessRefundPayload>(req);
     const { requestId, approved, adminNotes } = body;
+
+    addContext(ctx, { refundRequestId: requestId || null, approved });
 
     if (!requestId || typeof approved !== 'boolean') {
       return jsonResponse({ success: false, error: 'Parámetros inválidos (requestId, approved).' }, 400);
@@ -178,11 +231,10 @@ serve(async (req: Request) => {
       .single();
 
     if (reqErr || !refundReq) {
+      if (reqErr && reqErr.code !== 'PGRST116') {
+        logWarn(ctx, 'Error fetching refund_request', { dbCode: reqErr.code, dbMessage: reqErr.message });
+      }
       return jsonResponse({ success: false, error: 'Solicitud de reembolso no encontrada.' }, 404);
-    }
-
-    if (refundReq.status !== 'pending') {
-      return jsonResponse({ success: false, error: 'Esta solicitud ya fue procesada previamente.' }, 409);
     }
 
     const order = refundReq.orders as unknown as {
@@ -200,6 +252,12 @@ serve(async (req: Request) => {
       profiles?: { display_name?: string | null } | null;
     } | null;
 
+    addContext(ctx, { orderId: order?.id ?? refundReq.order_id });
+
+    if (refundReq.status !== 'pending') {
+      return jsonResponse({ success: false, error: 'Esta solicitud ya fue procesada previamente.' }, 409);
+    }
+
     // SEC-14: Verify ticket has NOT been scanned/checked-in at the door before calling PayPal
     if (approved && order && order.checked_in_at !== null) {
       return jsonResponse(
@@ -211,10 +269,11 @@ serve(async (req: Request) => {
       );
     }
 
-    // 3. If approving a paid PayPal order, atomically lock the pending refund request
-    //    before executing the refund in PayPal (prevents concurrent double-refund race).
+    // 3. If approving a paid PayPal order, validate PayPal config BEFORE acquiring DB lock (Rule 2 & 10),
+    //    then acquire atomic lock with guaranteed try/finally cleanup if refund does not reach terminal state.
     let paypalRefundId: string | null = null;
     let lockAcquired = false;
+    let terminalStateReached = false;
 
     const needsPayPalRefund = Boolean(
       approved &&
@@ -225,83 +284,97 @@ serve(async (req: Request) => {
       Number(order.total) > 0,
     );
 
-    if (needsPayPalRefund && order) {
-      // Atomic conditional update: succeeds only if status is still 'pending' and not locked by another caller
-      const { data: lockedReq, error: lockErr } = await supabaseAdmin
+    const releaseLock = async () => {
+      if (!lockAcquired) return;
+      const { error: unlockErr } = await supabaseAdmin
         .from('refund_requests')
         .update({
-          reviewed_by: caller.id,
-          admin_notes: '[LOCK:processing_paypal_refund]',
+          reviewed_by: null,
+          admin_notes: null,
           updated_at: new Date().toISOString(),
         })
         .eq('id', requestId)
         .eq('status', 'pending')
-        .is('reviewed_by', null)
-        .select('id')
-        .maybeSingle();
-
-      if (lockErr || !lockedReq) {
-        return jsonResponse(
-          {
-            success: false,
-            error: 'Esta solicitud ya está siendo procesada o fue resuelta por otro administrador.',
-          },
-          409,
-        );
+        .eq('reviewed_by', caller.id);
+      if (unlockErr) {
+        logError(ctx, 'CRITICAL: Failed to release refund_requests lock', unlockErr);
+      } else {
+        lockAcquired = false;
       }
-      lockAcquired = true;
+    };
 
-      const releaseLock = async () => {
-        if (!lockAcquired) return;
-        await supabaseAdmin
+    let rpcResult: unknown = null;
+
+    try {
+      if (needsPayPalRefund && order) {
+        // Rule 2: Fail fast on PayPal config BEFORE acquiring the DB lock
+        const ppBaseConfig = getPayPalConfig();
+        const mode = (Deno.env.get('PAYPAL_MODE') ?? 'sandbox').trim().toLowerCase();
+        const paypalConfig = {
+          ...ppBaseConfig,
+          apiBase:
+            Deno.env.get('PAYPAL_API_BASE')?.trim() ||
+            (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'),
+        };
+
+        // Atomic conditional update: succeeds only if status is still 'pending' and not locked by another caller
+        const { data: lockedReq, error: lockErr } = await supabaseAdmin
           .from('refund_requests')
           .update({
-            reviewed_by: null,
-            admin_notes: null,
+            reviewed_by: caller.id,
+            admin_notes: '[LOCK:processing_paypal_refund]',
             updated_at: new Date().toISOString(),
           })
           .eq('id', requestId)
           .eq('status', 'pending')
-          .eq('reviewed_by', caller.id);
-        lockAcquired = false;
-      };
+          .is('reviewed_by', null)
+          .select('id')
+          .maybeSingle();
 
-      const clientId = Deno.env.get('PAYPAL_CLIENT_ID');
-      const clientSecret = Deno.env.get('PAYPAL_CLIENT_SECRET');
-      const mode = Deno.env.get('PAYPAL_MODE') ?? 'sandbox';
+        if (lockErr || !lockedReq) {
+          if (lockErr) {
+            logWarn(ctx, 'Error acquiring refund_requests lock', { dbCode: lockErr.code, dbMessage: lockErr.message });
+          }
+          return jsonResponse(
+            {
+              success: false,
+              error: 'Esta solicitud ya está siendo procesada o fue resuelta por otro administrador.',
+            },
+            409,
+          );
+        }
+        lockAcquired = true;
 
-      if (!clientId || !clientSecret) {
-        await releaseLock();
-        return jsonResponse(
-          { success: false, error: 'Credenciales de PayPal no configuradas en el servidor para ejecutar el reembolso.' },
-          503,
-        );
-      }
-
-      const paypalBase = mode === 'live'
-        ? 'https://api-m.paypal.com'
-        : 'https://api-m.sandbox.paypal.com';
-
-      try {
-        const ppAccessToken = await getPayPalAccessToken(paypalBase, clientId, clientSecret);
+        const ppAccessToken = await getPayPalAccessToken(ctx, paypalConfig);
         const { captureId, alreadyRefunded } = await resolvePayPalCapture(
-          paypalBase,
+          ctx,
+          paypalConfig.apiBase,
           ppAccessToken,
           order.payment_reference!,
         );
+        addContext(ctx, { captureId });
 
         if (!alreadyRefunded) {
-          const ppRefund = await refundPayPalCapture(
-            paypalBase,
+          const ppRefund = await executePayPalRefund(
+            ctx,
+            paypalConfig.apiBase,
             ppAccessToken,
             captureId,
             requestId,
             adminNotes,
           );
           if (ppRefund.status !== 'COMPLETED' && ppRefund.status !== 'PENDING') {
-            await releaseLock();
+            logError(ctx, 'PayPal returned unexpected refund status', undefined, {
+              refundStatus: ppRefund.status,
+              captureId,
+            });
             return jsonResponse(
-              { success: false, error: `PayPal devolvió estado inesperado en reembolso: ${ppRefund.status}` },
+              {
+                success: false,
+                error: 'PayPal devolvió un estado inesperado al procesar el reembolso.',
+                code: 'UPSTREAM_ERROR',
+                requestId: ctx.requestId,
+              },
               502,
             );
           }
@@ -309,65 +382,85 @@ serve(async (req: Request) => {
         } else {
           paypalRefundId = captureId;
         }
-      } catch (ppErr) {
-        await releaseLock();
-        throw ppErr;
-      }
-    } else if (!approved && refundReq.reviewed_by !== null) {
-      return jsonResponse(
-        {
-          success: false,
-          error: 'Esta solicitud está siendo procesada actualmente por otro administrador.',
-        },
-        409,
-      );
-    }
-
-    // 4. Commit atomic database state update via process_refund_request RPC
-    const finalNotes = paypalRefundId
-      ? `${adminNotes?.trim() || 'Reembolso aprobado'} [PayPal Refund ID: ${paypalRefundId}]`
-      : (adminNotes?.trim() || null);
-
-    const { data: rpcResult, error: rpcErr } = await supabaseAnon.rpc('process_refund_request', {
-      p_request_id: requestId,
-      p_approved: approved,
-      p_admin_notes: finalNotes,
-    });
-
-    const rpcPayload = rpcResult as { success?: boolean; error?: string } | null;
-    if (rpcErr || (rpcPayload && rpcPayload.success === false)) {
-      const errMessage = rpcErr?.message ?? rpcPayload?.error ?? 'Error desconocido en process_refund_request';
-      console.error('process_refund_request RPC error:', errMessage);
-
-      if (paypalRefundId) {
-        // Keep lock in place with PayPal refund ID so no duplicate refund occurs, and raise critical alert
-        await supabaseAdmin
-          .from('refund_requests')
-          .update({
-            admin_notes: `[CRITICAL:db_sync_failed] PayPal Refund ID: ${paypalRefundId} | ${errMessage}`.slice(0, 500),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', requestId)
-          .eq('status', 'pending');
-
-        await logSecurityEvent(supabaseAdmin, {
-          severity: 'critical',
-          eventType: 'refund_db_sync_failed_after_paypal',
-          source: 'process-refund',
-          actorId: caller.id,
-          ipAddress: getClientIp(req),
-          targetTable: 'refund_requests',
-          targetId: requestId,
-          metadata: {
-            request_id: requestId,
-            order_id: order?.id ?? refundReq.order_id,
-            paypal_refund_id: paypalRefundId,
-            rpc_error: errMessage,
+        addContext(ctx, { paypalRefundId });
+      } else if (!approved && refundReq.reviewed_by !== null) {
+        return jsonResponse(
+          {
+            success: false,
+            error: 'Esta solicitud está siendo procesada actualmente por otro administrador.',
           },
-        });
+          409,
+        );
       }
 
-      return jsonResponse({ success: false, error: errMessage }, 500);
+      // 4. Commit atomic database state update via process_refund_request RPC
+      const finalNotes = paypalRefundId
+        ? `${adminNotes?.trim() || 'Reembolso aprobado'} [PayPal Refund ID: ${paypalRefundId}]`
+        : (adminNotes?.trim() || null);
+
+      const { data: rpcData, error: rpcErr } = await supabaseAnon.rpc('process_refund_request', {
+        p_request_id: requestId,
+        p_approved: approved,
+        p_admin_notes: finalNotes,
+      });
+
+      const rpcPayload = rpcData as { success?: boolean; error?: string } | null;
+      if (rpcErr || (rpcPayload && rpcPayload.success === false)) {
+        const errMessage = rpcErr?.message ?? rpcPayload?.error ?? 'Error desconocido en process_refund_request';
+        logError(ctx, 'process_refund_request RPC failed', rpcErr ?? new Error(errMessage));
+
+        if (paypalRefundId) {
+          // Keep lock in place with PayPal refund ID so no duplicate refund occurs, and raise critical alert
+          terminalStateReached = true;
+          const { error: dbSyncNoteErr } = await supabaseAdmin
+            .from('refund_requests')
+            .update({
+              admin_notes: `[CRITICAL:db_sync_failed] PayPal Refund ID: ${paypalRefundId} | ${errMessage}`.slice(0, 500),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', requestId)
+            .eq('status', 'pending');
+
+          if (dbSyncNoteErr) {
+            logError(ctx, 'CRITICAL: Failed to persist db_sync_failed marker on refund_requests', dbSyncNoteErr);
+          }
+
+          await logSecurityEvent(supabaseAdmin, {
+            severity: 'critical',
+            eventType: 'refund_db_sync_failed_after_paypal',
+            source: 'process-refund',
+            actorId: caller.id,
+            ipAddress: getClientIp(req),
+            targetTable: 'refund_requests',
+            targetId: requestId,
+            metadata: {
+              request_id: requestId,
+              order_id: order?.id ?? refundReq.order_id,
+              paypal_refund_id: paypalRefundId,
+              rpc_error: errMessage,
+            },
+          });
+        }
+
+        return jsonResponse(
+          {
+            success: false,
+            error: paypalRefundId
+              ? 'El reembolso en PayPal se ejecutó, pero falló la sincronización en base de datos. Se notificó a soporte.'
+              : 'No se pudo completar el procesamiento del reembolso.',
+            code: 'INTERNAL_ERROR',
+            requestId: ctx.requestId,
+          },
+          500,
+        );
+      }
+
+      terminalStateReached = true;
+      rpcResult = rpcData;
+    } finally {
+      if (lockAcquired && !terminalStateReached) {
+        await releaseLock();
+      }
     }
 
     // 5. Send transactional resolution email via Resend (non-blocking for DB state)
@@ -530,35 +623,49 @@ serve(async (req: Request) => {
                 : `Actualización de Solicitud de Reembolso — ${eventName} (Orden #${orderShortId})`,
             );
 
-            const emailRes = await fetch('https://api.resend.com/emails', {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${resendApiKey}`,
-                'Content-Type': 'application/json',
+            const emailRes = await resilientFetch(
+              'https://api.resend.com/emails',
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${resendApiKey}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  from: fromEmail,
+                  to: [targetEmail],
+                  subject,
+                  html: htmlEmail,
+                }),
               },
-              body: JSON.stringify({
-                from: fromEmail,
-                to: [targetEmail],
-                subject,
-                html: htmlEmail,
-              }),
-            });
+              {
+                service: 'resend',
+                timeoutMs: 10_000,
+                maxRetries: 0,
+                retryable: false,
+                ctx,
+              },
+            );
 
             if (emailRes.ok) {
               emailStatus = 'sent';
             } else {
-              console.error('Resend refund email error:', await emailRes.text());
+              const errText = await emailRes.text().catch(() => '');
+              logError(ctx, 'Resend refund email error', undefined, {
+                status: emailRes.status,
+                detail: errText.slice(0, 300),
+              });
               emailStatus = 'failed';
             }
           } else {
             console.log(
-              `[process-refund:simulated] Refund resolution email (${approved ? 'APPROVED' : 'REJECTED'}) for ${targetEmail} (order ${order.id}).`,
+              `[process-refund:simulated] Refund resolution email (${approved ? 'APPROVED' : 'REJECTED'}) for order ${order.id}.`,
             );
             emailStatus = 'simulated';
           }
         }
       } catch (emailErr) {
-        console.error('Non-blocking error sending refund email:', emailErr);
+        logError(ctx, 'Non-blocking error sending refund email', emailErr);
         emailStatus = 'failed';
       }
     }
@@ -569,10 +676,6 @@ serve(async (req: Request) => {
       emailStatus,
     });
   } catch (err) {
-    console.error('process-refund error:', err);
-    return jsonResponse(
-      { success: false, error: err instanceof Error ? err.message : 'Error interno al procesar el reembolso.' },
-      500,
-    );
+    return toErrorResponse(err, ctx, responseHeaders, 'Error interno al procesar el reembolso.');
   }
 });

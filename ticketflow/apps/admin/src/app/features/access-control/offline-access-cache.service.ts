@@ -1,5 +1,6 @@
 import { Injectable, OnDestroy, signal } from '@angular/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { reportError, reportWarn } from '@ticketflow/data-access';
 import type {
   CheckInStats,
   ValidationItem,
@@ -27,6 +28,7 @@ export interface PendingOfflineScan {
   code: string;
   eventId: string;
   scannedAt: string;
+  attempts?: number;
 }
 
 export interface OfflineValidationResponse extends ValidationResponse {
@@ -741,7 +743,10 @@ export class OfflineAccessCacheService implements OnDestroy {
     let conflicts = 0;
     const remaining: PendingOfflineScan[] = [];
 
+    const MAX_SYNC_ATTEMPTS = 5;
+
     for (const entry of queue) {
+      const nextAttempts = (entry.attempts ?? 0) + 1;
       try {
         const res = await validateFn(entry.code, entry.eventId);
         const isConflict = Boolean(res) && res.result === 'refunded';
@@ -757,11 +762,27 @@ export class OfflineAccessCacheService implements OnDestroy {
           conflicts++;
         } else {
           failed++;
-          remaining.push(entry);
+          if (nextAttempts < MAX_SYNC_ATTEMPTS) {
+            remaining.push({ ...entry, attempts: nextAttempts });
+          } else {
+            reportWarn('Dropping offline scan after max sync attempts', {
+              operation: 'offlineCache.syncQueue',
+              eventId: entry.eventId,
+              attempts: nextAttempts,
+              result: res?.result,
+            });
+          }
         }
-      } catch {
+      } catch (err) {
         failed++;
-        remaining.push(entry);
+        reportError(err, {
+          operation: 'offlineCache.syncQueue',
+          eventId: entry.eventId,
+          attempts: nextAttempts,
+        });
+        if (nextAttempts < MAX_SYNC_ATTEMPTS) {
+          remaining.push({ ...entry, attempts: nextAttempts });
+        }
       }
     }
 

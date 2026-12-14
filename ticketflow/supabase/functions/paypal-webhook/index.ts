@@ -41,6 +41,23 @@ import {
   getCorsHeaders,
   logSecurityEvent,
 } from '../_shared/security.ts';
+import {
+  RequestContext,
+  addContext,
+  createRequestContext,
+  logError,
+  logWarn,
+  parseJsonBody,
+  requireEnv,
+  resilientFetch,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import {
+  getPayPalAccessToken,
+  getPayPalConfig,
+  refundPayPalCapture as sharedRefundPayPalCapture,
+} from '../_shared/paypal.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 const PAYPAL_WEBHOOK_ALLOW_HEADERS =
   'paypal-auth-algo, paypal-cert-url, paypal-transmission-id, paypal-transmission-sig, paypal-transmission-time';
@@ -85,28 +102,8 @@ interface PayPalWebhookPayload {
   };
 }
 
-async function getPayPalAccessToken(
-  baseUrl: string,
-  clientId: string,
-  secret: string,
-): Promise<string> {
-  const credentials = btoa(`${clientId}:${secret}`);
-  const res = await fetch(`${baseUrl}/v1/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: 'grant_type=client_credentials',
-  });
-  if (!res.ok) {
-    throw new Error(`PayPal token error: ${await res.text()}`);
-  }
-  const data = await res.json();
-  return data.access_token as string;
-}
-
 async function verifyPayPalWebhookSignature(
+  ctx: RequestContext,
   req: Request,
   baseUrl: string,
   accessToken: string,
@@ -124,37 +121,54 @@ async function verifyPayPalWebhookSignature(
   }
 
   try {
-    const res = await fetch(`${baseUrl}/v1/notifications/verify-webhook-signature`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
+    const res = await resilientFetch(
+      `${baseUrl}/v1/notifications/verify-webhook-signature`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          auth_algo:         authAlgo,
+          cert_url:          certUrl,
+          transmission_id:   transmissionId,
+          transmission_sig:  transmissionSig,
+          transmission_time: transmissionTime,
+          webhook_id:        webhookId,
+          webhook_event:     rawEvent,
+        }),
       },
-      body: JSON.stringify({
-        auth_algo:         authAlgo,
-        cert_url:          certUrl,
-        transmission_id:   transmissionId,
-        transmission_sig:  transmissionSig,
-        transmission_time: transmissionTime,
-        webhook_id:        webhookId,
-        webhook_event:     rawEvent,
-      }),
-    });
+      {
+        service: 'paypal-webhook-verify',
+        timeoutMs: 8_000,
+        maxRetries: 2,
+        retryable: true, // Read-only cryptographic verification is idempotent
+        ctx,
+      },
+    );
 
     if (!res.ok) {
-      console.warn('PayPal verify-webhook-signature non-OK:', await res.text());
+      const errText = await res.text().catch(() => '');
+      logWarn(ctx, 'PayPal verify-webhook-signature non-OK', {
+        status: res.status,
+        detail: errText.slice(0, 300),
+      });
       return false;
     }
 
     const data = await res.json();
     return data.verification_status === 'SUCCESS';
   } catch (err) {
-    console.warn('PayPal verify-webhook-signature error:', err);
+    logWarn(ctx, 'PayPal verify-webhook-signature failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
     return false;
   }
 }
 
 async function fetchVerifiedCapture(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   captureId: string,
@@ -165,69 +179,85 @@ async function fetchVerifiedCapture(
   amount?: { currency_code?: string; value?: string };
   supplementary_data?: { related_ids?: { order_id?: string } };
 } | null> {
-  const res = await fetch(
+  const res = await resilientFetch(
     `${baseUrl}/v2/payments/captures/${encodeURIComponent(captureId)}`,
     {
+      method: 'GET',
       headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    {
+      service: 'paypal-captures',
+      timeoutMs: 8_000,
+      maxRetries: 2,
+      retryable: true,
+      ctx,
     },
   );
   if (!res.ok) {
-    console.warn(`Could not verify capture ${captureId} via PayPal API: ${res.status}`);
+    logWarn(ctx, 'Could not verify capture via PayPal API', {
+      captureId,
+      status: res.status,
+    });
     return null;
   }
   return await res.json();
 }
 
-async function refundPayPalCapture(
+async function webhookAutoRefundCapture(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   captureId: string,
   reasonNote: string,
 ): Promise<{ ok: boolean; refundId: string | null }> {
   try {
-    const res = await fetch(
-      `${baseUrl}/v2/payments/captures/${encodeURIComponent(captureId)}/refund`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-          'PayPal-Request-Id': `webhook-auto-refund-${captureId}`,
-        },
-        body: JSON.stringify({
-          note_to_payer: reasonNote.slice(0, 255),
-        }),
-      },
+    const result = await sharedRefundPayPalCapture(
+      ctx,
+      accessToken,
+      captureId,
+      `webhook-auto-refund-${captureId}`,
+      undefined,
+      reasonNote.slice(0, 255),
+      baseUrl,
     );
 
-    if (!res.ok) {
-      const errText = await res.text();
-      if (errText.includes('CAPTURE_FULLY_REFUNDED')) {
+    if (!result.ok) {
+      if (result.body.includes('CAPTURE_FULLY_REFUNDED')) {
         return { ok: true, refundId: captureId };
       }
-      console.error(`PayPal webhook auto-refund failed for ${captureId}: ${errText}`);
+      logError(ctx, 'PayPal webhook auto-refund failed', undefined, {
+        captureId,
+        status: result.status,
+        detail: result.body.slice(0, 300),
+      });
       return { ok: false, refundId: null };
     }
 
-    const data = await res.json();
-    return { ok: true, refundId: (data.id as string) ?? captureId };
+    return { ok: true, refundId: result.refundId ?? captureId };
   } catch (err) {
-    console.error(`PayPal webhook auto-refund exception for ${captureId}:`, err);
+    logError(ctx, 'PayPal webhook auto-refund exception', err, { captureId });
     return { ok: false, refundId: null };
   }
 }
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'paypal-webhook');
   const corsHeaders = getCorsHeaders(req, PAYPAL_WEBHOOK_ALLOW_HEADERS);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
+  let responseHeaders = corsHeaders;
+
   const jsonResponse = (payload: unknown, status = 200) =>
     new Response(JSON.stringify(payload), {
       status,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+      },
     });
 
   if (req.method !== 'POST') {
@@ -235,24 +265,35 @@ serve(async (req: Request) => {
   }
 
   try {
-    const clientId     = Deno.env.get('PAYPAL_CLIENT_ID');
-    const clientSecret = Deno.env.get('PAYPAL_CLIENT_SECRET');
-    const mode         = Deno.env.get('PAYPAL_MODE') ?? 'sandbox';
-    const webhookId    = (Deno.env.get('PAYPAL_WEBHOOK_ID') ?? '').trim();
-    const clientIp     = getClientIp(req);
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'paypal-webhook',
+      maxRequests: 120,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
 
-    if (!clientId || !clientSecret) {
-      return jsonResponse({ error: 'PayPal credentials not configured' }, 503);
-    }
+    // Fail fast: validate required env vars at the edge
+    const supabaseUrl    = requireEnv('SUPABASE_URL');
+    const serviceRoleKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY');
+    const ppBaseConfig   = getPayPalConfig();
+    const mode           = (Deno.env.get('PAYPAL_MODE') ?? 'sandbox').trim().toLowerCase();
+    const paypalConfig   = {
+      ...ppBaseConfig,
+      apiBase:
+        Deno.env.get('PAYPAL_API_BASE')?.trim() ||
+        (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'),
+    };
+    const paypalBase     = paypalConfig.apiBase;
+    const webhookId      = (Deno.env.get('PAYPAL_WEBHOOK_ID') ?? '').trim();
+    const clientIp       = getClientIp(req);
 
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     // SEC-07 Fail-closed: NEVER process webhooks without PAYPAL_WEBHOOK_ID configured
     if (!webhookId) {
-      console.error('CRITICAL: PAYPAL_WEBHOOK_ID is not configured. Rejecting webhook fail-closed.');
+      logError(ctx, 'CRITICAL: PAYPAL_WEBHOOK_ID is not configured. Rejecting webhook fail-closed.', undefined, {
+        mode,
+      });
       await logSecurityEvent(supabaseAdmin, {
         severity: 'high',
         eventType: 'webhook_misconfigured',
@@ -269,20 +310,18 @@ serve(async (req: Request) => {
       return jsonResponse({ error: 'PayPal webhook verification is not configured' }, 503);
     }
 
-    const paypalBase =
-      mode === 'live'
-        ? 'https://api-m.paypal.com'
-        : 'https://api-m.sandbox.paypal.com';
-
-    const payload = (await req.json()) as PayPalWebhookPayload;
+    const payload = await parseJsonBody<PayPalWebhookPayload>(req);
     if (!payload?.id || !payload?.event_type) {
       return jsonResponse({ error: 'Invalid PayPal webhook payload' }, 400);
     }
 
+    addContext(ctx, { paypalEventId: payload.id, eventType: payload.event_type });
+
     // 1. Authenticate with PayPal API and ALWAYS verify cryptographic webhook signature (SEC-07)
-    const ppAccessToken = await getPayPalAccessToken(paypalBase, clientId, clientSecret);
+    const ppAccessToken = await getPayPalAccessToken(ctx, paypalConfig);
 
     const signatureVerified = await verifyPayPalWebhookSignature(
+      ctx,
       req,
       paypalBase,
       ppAccessToken,
@@ -291,7 +330,7 @@ serve(async (req: Request) => {
     );
 
     if (!signatureVerified) {
-      console.warn(`PayPal webhook signature verification failed for event ${payload.id}`);
+      logWarn(ctx, 'PayPal webhook signature verification failed');
       await logSecurityEvent(supabaseAdmin, {
         severity: 'high',
         eventType: 'webhook_signature_failed',
@@ -316,11 +355,18 @@ serve(async (req: Request) => {
     }
 
     // 2. Check idempotency in paypal_webhook_events (only after valid signature)
-    const { data: existingEvent } = await supabaseAdmin
+    const { data: existingEvent, error: existingEventErr } = await supabaseAdmin
       .from('paypal_webhook_events')
       .select('id, processing_status, order_id')
       .eq('paypal_event_id', payload.id)
       .maybeSingle();
+
+    if (existingEventErr) {
+      logWarn(ctx, 'Failed to query existing paypal_webhook_events', {
+        dbCode: existingEventErr.code,
+        dbMessage: existingEventErr.message,
+      });
+    }
 
     if (
       existingEvent &&
@@ -382,8 +428,10 @@ serve(async (req: Request) => {
       }
     }
 
+    addContext(ctx, { paypalOrderId, captureId });
+
     // Upsert initial webhook log
-    await supabaseAdmin.from('paypal_webhook_events').upsert(
+    const { error: initialUpsertErr } = await supabaseAdmin.from('paypal_webhook_events').upsert(
       {
         paypal_event_id:    payload.id,
         event_type:         eventType,
@@ -398,6 +446,10 @@ serve(async (req: Request) => {
       },
       { onConflict: 'paypal_event_id' },
     );
+
+    if (initialUpsertErr) {
+      logError(ctx, 'Failed to upsert initial paypal_webhook_events row', initialUpsertErr);
+    }
 
     const finishWebhook = async (
       status:
@@ -425,7 +477,7 @@ serve(async (req: Request) => {
 
       // Graceful fallback if DB check constraint has not yet added 'needs_manual_review'
       if (updateErr && status === 'needs_manual_review' && updateErr.code === '23514') {
-        await supabaseAdmin
+        const { error: fallbackErr } = await supabaseAdmin
           .from('paypal_webhook_events')
           .update({
             paypal_order_id:   paypalOrderId,
@@ -436,6 +488,12 @@ serve(async (req: Request) => {
             processed_at:      new Date().toISOString(),
           })
           .eq('paypal_event_id', payload.id);
+
+        if (fallbackErr) {
+          logError(ctx, 'Failed fallback update on paypal_webhook_events', fallbackErr, { status });
+        }
+      } else if (updateErr) {
+        logError(ctx, 'Failed to finalize paypal_webhook_events row', updateErr, { status });
       }
 
       return jsonResponse({
@@ -451,7 +509,7 @@ serve(async (req: Request) => {
     // Case 1: CHECKOUT.ORDER.APPROVED
     // -------------------------------------------------------------------------
     if (eventType === 'CHECKOUT.ORDER.APPROVED' && paypalOrderId) {
-      await supabaseAdmin
+      const { error: approvedErr } = await supabaseAdmin
         .from('paypal_payment_intents')
         .update({
           status:     'approved',
@@ -459,6 +517,13 @@ serve(async (req: Request) => {
         })
         .eq('paypal_order_id', paypalOrderId)
         .eq('status', 'created');
+
+      if (approvedErr) {
+        logWarn(ctx, 'Failed to mark paypal_payment_intents as approved', {
+          dbCode: approvedErr.code,
+          dbMessage: approvedErr.message,
+        });
+      }
 
       return await finishWebhook(
         'reconciled',
@@ -472,6 +537,7 @@ serve(async (req: Request) => {
     if (eventType === 'PAYMENT.CAPTURE.COMPLETED' && captureId) {
       // Defense-in-depth: always verify capture directly against PayPal REST API
       const verifiedCapture = await fetchVerifiedCapture(
+        ctx,
         paypalBase,
         ppAccessToken,
         captureId,
@@ -487,6 +553,7 @@ serve(async (req: Request) => {
       if (!paypalOrderId) {
         paypalOrderId =
           verifiedCapture.supplementary_data?.related_ids?.order_id ?? null;
+        addContext(ctx, { paypalOrderId });
       }
 
       const verifiedAmount = verifiedCapture.amount?.value
@@ -497,28 +564,35 @@ serve(async (req: Request) => {
       let existingOrder: { id: string; status: string } | null = null;
 
       if (paypalOrderId) {
-        const { data: ordByOrderId } = await supabaseAdmin
+        const { data: ordByOrderId, error: ordErr } = await supabaseAdmin
           .from('orders')
           .select('id, status')
           .eq('payment_provider', 'paypal')
           .eq('payment_reference', paypalOrderId)
           .maybeSingle();
+        if (ordErr) {
+          logWarn(ctx, 'Error looking up order by paypalOrderId', { dbCode: ordErr.code, dbMessage: ordErr.message });
+        }
         existingOrder = ordByOrderId;
       }
 
       if (!existingOrder) {
-        const { data: ordByCaptureId } = await supabaseAdmin
+        const { data: ordByCaptureId, error: capOrdErr } = await supabaseAdmin
           .from('orders')
           .select('id, status')
           .eq('payment_provider', 'paypal')
           .eq('payment_reference', captureId)
           .maybeSingle();
+        if (capOrdErr) {
+          logWarn(ctx, 'Error looking up order by captureId', { dbCode: capOrdErr.code, dbMessage: capOrdErr.message });
+        }
         existingOrder = ordByCaptureId;
       }
 
       if (existingOrder) {
+        addContext(ctx, { orderId: existingOrder.id });
         if (paypalOrderId) {
-          await supabaseAdmin
+          const { error: intentCompletedErr } = await supabaseAdmin
             .from('paypal_payment_intents')
             .update({
               paypal_capture_id: captureId,
@@ -528,6 +602,13 @@ serve(async (req: Request) => {
               updated_at:        new Date().toISOString(),
             })
             .eq('paypal_order_id', paypalOrderId);
+
+          if (intentCompletedErr) {
+            logWarn(ctx, 'Failed to update paypal_payment_intents to completed', {
+              dbCode: intentCompletedErr.code,
+              dbMessage: intentCompletedErr.message,
+            });
+          }
         }
 
         return await finishWebhook(
@@ -542,15 +623,20 @@ serve(async (req: Request) => {
       await new Promise((r) => setTimeout(r, 2500));
 
       if (paypalOrderId) {
-        const { data: recheckOrder } = await supabaseAdmin
+        const { data: recheckOrder, error: recheckErr } = await supabaseAdmin
           .from('orders')
           .select('id, status')
           .eq('payment_provider', 'paypal')
           .eq('payment_reference', paypalOrderId)
           .maybeSingle();
 
+        if (recheckErr) {
+          logWarn(ctx, 'Recheck order lookup failed', { dbCode: recheckErr.code, dbMessage: recheckErr.message });
+        }
+
         if (recheckOrder) {
-          await supabaseAdmin
+          addContext(ctx, { orderId: recheckOrder.id });
+          const { error: recheckIntentErr } = await supabaseAdmin
             .from('paypal_payment_intents')
             .update({
               paypal_capture_id: captureId,
@@ -561,6 +647,13 @@ serve(async (req: Request) => {
             })
             .eq('paypal_order_id', paypalOrderId);
 
+          if (recheckIntentErr) {
+            logWarn(ctx, 'Failed to update paypal_payment_intents after recheck', {
+              dbCode: recheckIntentErr.code,
+              dbMessage: recheckIntentErr.message,
+            });
+          }
+
           return await finishWebhook(
             'reconciled',
             `Capture ${captureId} reconciled after in-flight create-order completed (${recheckOrder.id}).`,
@@ -569,13 +662,17 @@ serve(async (req: Request) => {
         }
       }
 
-      const { data: intent } = paypalOrderId
+      const { data: intent, error: intentLookupErr } = paypalOrderId
         ? await supabaseAdmin
             .from('paypal_payment_intents')
             .select('*')
             .eq('paypal_order_id', paypalOrderId)
             .maybeSingle()
-        : { data: null };
+        : { data: null, error: null };
+
+      if (intentLookupErr) {
+        logError(ctx, 'Failed to look up paypal_payment_intents', intentLookupErr);
+      }
 
       if (intent) {
         // Attempt to create the order atomically using the stored session and intent metadata
@@ -596,8 +693,9 @@ serve(async (req: Request) => {
 
         if (!rpcErr && recoveredOrder) {
           const ord = recoveredOrder as { id: string; access_token: string };
+          addContext(ctx, { orderId: ord.id });
 
-          await supabaseAdmin
+          const { error: recoveredIntentErr } = await supabaseAdmin
             .from('paypal_payment_intents')
             .update({
               paypal_capture_id: captureId,
@@ -609,16 +707,30 @@ serve(async (req: Request) => {
             })
             .eq('id', intent.id);
 
+          if (recoveredIntentErr) {
+            logWarn(ctx, 'Failed to update paypal_payment_intents to recovered_by_webhook', {
+              dbCode: recoveredIntentErr.code,
+              dbMessage: recoveredIntentErr.message,
+            });
+          }
+
           // Send transactional QR ticket email via Resend
           try {
-            await supabaseAdmin.functions.invoke('send-ticket-email', {
+            const { error: emailInvokeErr } = await supabaseAdmin.functions.invoke('send-ticket-email', {
               body: {
                 orderId:     ord.id,
                 accessToken: ord.access_token,
               },
             });
+            if (emailInvokeErr) {
+              logWarn(ctx, 'Webhook send-ticket-email returned an error', {
+                errorMessage: emailInvokeErr.message,
+              });
+            }
           } catch (emailErr) {
-            console.warn('Webhook send-ticket-email warning:', emailErr);
+            logWarn(ctx, 'Webhook send-ticket-email invocation threw an exception', {
+              error: emailErr instanceof Error ? emailErr.message : String(emailErr),
+            });
           }
 
           return await finishWebhook(
@@ -630,7 +742,11 @@ serve(async (req: Request) => {
 
         // Order recovery failed (e.g., locks expired) → Auto-refund the buyer!
         const errMessage = rpcErr?.message ?? 'Could not create order from webhook';
-        const refundResult = await refundPayPalCapture(
+        logError(ctx, 'Webhook order recovery failed; attempting PayPal auto-refund', rpcErr, {
+          intentId: intent.id,
+        });
+        const refundResult = await webhookAutoRefundCapture(
+          ctx,
           paypalBase,
           ppAccessToken,
           captureId,
@@ -641,7 +757,7 @@ serve(async (req: Request) => {
           ? 'auto_refunded'
           : 'needs_manual_refund';
 
-        await supabaseAdmin
+        const { error: refundIntentErr } = await supabaseAdmin
           .from('paypal_payment_intents')
           .update({
             paypal_capture_id: captureId,
@@ -653,9 +769,17 @@ serve(async (req: Request) => {
           })
           .eq('id', intent.id);
 
+        if (refundIntentErr) {
+          logError(ctx, 'CRITICAL: Failed to update paypal_payment_intents after webhook auto-refund', refundIntentErr, {
+            intentId: intent.id,
+            newIntentStatus,
+          });
+        }
+
+        // Rule 6: Never leak raw DB rpcErr.message into HTTP webhook response
         return await finishWebhook(
           newIntentStatus,
-          `Order recovery failed (${errMessage}). Auto-refund ${refundResult.ok ? 'succeeded' : 'FAILED'}.`,
+          `Order recovery failed. Auto-refund ${refundResult.ok ? 'succeeded' : 'FAILED'}.`,
         );
       }
 
@@ -695,6 +819,7 @@ serve(async (req: Request) => {
       // Verify real capture state against PayPal API whenever captureId is available
       if (captureId) {
         const verifiedCapture = await fetchVerifiedCapture(
+          ctx,
           paypalBase,
           ppAccessToken,
           captureId,
@@ -704,6 +829,7 @@ serve(async (req: Request) => {
           if (!paypalOrderId) {
             paypalOrderId =
               verifiedCapture.supplementary_data?.related_ids?.order_id ?? null;
+            addContext(ctx, { paypalOrderId });
           }
           // Reject contradictory state if PayPal API still reports capture as COMPLETED
           if (verifiedCapture.status === 'COMPLETED') {
@@ -731,68 +857,94 @@ serve(async (req: Request) => {
       // Resolve paypalOrderId / order_id from paypal_payment_intents if still missing
       let intentOrderId: string | null = null;
       if (!paypalOrderId && captureId) {
-        const { data: intentByCapture } = await supabaseAdmin
+        const { data: intentByCapture, error: intentCapErr } = await supabaseAdmin
           .from('paypal_payment_intents')
           .select('paypal_order_id, order_id')
           .eq('paypal_capture_id', captureId)
           .maybeSingle();
+        if (intentCapErr) {
+          logWarn(ctx, 'Error resolving intent by captureId', { dbCode: intentCapErr.code, dbMessage: intentCapErr.message });
+        }
         if (intentByCapture) {
           paypalOrderId = intentByCapture.paypal_order_id ?? null;
           intentOrderId = intentByCapture.order_id ?? null;
+          addContext(ctx, { paypalOrderId, orderId: intentOrderId });
         }
       }
 
       // Locate matching order in public.orders
       let matchedOrder: { id: string; status: string } | null = null;
       if (paypalOrderId) {
-        const { data: ordByOrderId } = await supabaseAdmin
+        const { data: ordByOrderId, error: ordErr } = await supabaseAdmin
           .from('orders')
           .select('id, status')
           .eq('payment_provider', 'paypal')
           .eq('payment_reference', paypalOrderId)
           .maybeSingle();
+        if (ordErr) {
+          logWarn(ctx, 'Error locating order by paypalOrderId for refund webhook', { dbCode: ordErr.code, dbMessage: ordErr.message });
+        }
         matchedOrder = ordByOrderId;
       }
       if (!matchedOrder && captureId) {
-        const { data: ordByCaptureId } = await supabaseAdmin
+        const { data: ordByCaptureId, error: capErr } = await supabaseAdmin
           .from('orders')
           .select('id, status')
           .eq('payment_provider', 'paypal')
           .eq('payment_reference', captureId)
           .maybeSingle();
+        if (capErr) {
+          logWarn(ctx, 'Error locating order by captureId for refund webhook', { dbCode: capErr.code, dbMessage: capErr.message });
+        }
         matchedOrder = ordByCaptureId;
       }
       if (!matchedOrder && intentOrderId) {
-        const { data: ordById } = await supabaseAdmin
+        const { data: ordById, error: idErr } = await supabaseAdmin
           .from('orders')
           .select('id, status')
           .eq('id', intentOrderId)
           .maybeSingle();
+        if (idErr) {
+          logWarn(ctx, 'Error locating order by intentOrderId for refund webhook', { dbCode: idErr.code, dbMessage: idErr.message });
+        }
         matchedOrder = ordById;
       }
 
       if (matchedOrder) {
+        addContext(ctx, { orderId: matchedOrder.id });
         if (matchedOrder.status !== 'refunded') {
-          await supabaseAdmin
+          const { error: orderRefundErr } = await supabaseAdmin
             .from('orders')
             .update({
               status: 'refunded',
               updated_at: new Date().toISOString(),
             })
             .eq('id', matchedOrder.id);
+
+          if (orderRefundErr) {
+            logError(ctx, 'CRITICAL: Failed to mark order as refunded from webhook', orderRefundErr, {
+              orderId: matchedOrder.id,
+            });
+          }
         }
 
         // Cancel any pending ticket transfers for this refunded/charged-back order
-        await supabaseAdmin
+        const { error: transferCancelErr } = await supabaseAdmin
           .from('ticket_transfers')
           .update({ status: 'cancelled' })
           .eq('order_id', matchedOrder.id)
           .eq('status', 'pending');
+
+        if (transferCancelErr) {
+          logError(ctx, 'Failed to cancel pending ticket transfers for refunded order', transferCancelErr, {
+            orderId: matchedOrder.id,
+          });
+        }
       }
 
       // Update reconciliation intent ledger
       if (paypalOrderId) {
-        await supabaseAdmin
+        const { error: intentRefundErr } = await supabaseAdmin
           .from('paypal_payment_intents')
           .update({
             status: 'refunded_externally',
@@ -800,8 +952,15 @@ serve(async (req: Request) => {
           })
           .eq('paypal_order_id', paypalOrderId)
           .neq('status', 'auto_refunded');
+
+        if (intentRefundErr) {
+          logWarn(ctx, 'Failed to update paypal_payment_intents to refunded_externally by orderId', {
+            dbCode: intentRefundErr.code,
+            dbMessage: intentRefundErr.message,
+          });
+        }
       } else if (captureId) {
-        await supabaseAdmin
+        const { error: intentRefundErr } = await supabaseAdmin
           .from('paypal_payment_intents')
           .update({
             status: 'refunded_externally',
@@ -809,6 +968,13 @@ serve(async (req: Request) => {
           })
           .eq('paypal_capture_id', captureId)
           .neq('status', 'auto_refunded');
+
+        if (intentRefundErr) {
+          logWarn(ctx, 'Failed to update paypal_payment_intents to refunded_externally by captureId', {
+            dbCode: intentRefundErr.code,
+            dbMessage: intentRefundErr.message,
+          });
+        }
       }
 
       await logSecurityEvent(supabaseAdmin, {
@@ -842,7 +1008,7 @@ serve(async (req: Request) => {
 
     if (eventType === 'PAYMENT.CAPTURE.DENIED') {
       if (paypalOrderId) {
-        await supabaseAdmin
+        const { error: deniedErr } = await supabaseAdmin
           .from('paypal_payment_intents')
           .update({
             status:     'denied',
@@ -850,6 +1016,13 @@ serve(async (req: Request) => {
           })
           .eq('paypal_order_id', paypalOrderId)
           .not('status', 'in', '("auto_refunded","completed")');
+
+        if (deniedErr) {
+          logWarn(ctx, 'Failed to update paypal_payment_intents to denied', {
+            dbCode: deniedErr.code,
+            dbMessage: deniedErr.message,
+          });
+        }
       }
 
       return await finishWebhook(
@@ -860,10 +1033,6 @@ serve(async (req: Request) => {
 
     return await finishWebhook('ignored', `Unhandled event type: ${eventType}`);
   } catch (err) {
-    console.error('paypal-webhook error:', err);
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Internal webhook error' },
-      500,
-    );
+    return toErrorResponse(err, ctx, responseHeaders, 'Internal webhook error');
   }
 });

@@ -26,25 +26,28 @@ import {
   getCorsHeaders,
   logSecurityEvent,
 } from '../_shared/security.ts';
+import {
+  RequestContext,
+  UpstreamError,
+  addContext,
+  createRequestContext,
+  logError,
+  logWarn,
+  parseJsonBody,
+  resilientFetch,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import {
+  getPayPalAccessToken,
+  getPayPalConfig,
+  refundPayPalCapture as sharedRefundPayPalCapture,
+  requireSupabaseEnv,
+} from '../_shared/paypal.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 // ---------------------------------------------------------------------------
 // PayPal helpers
 // ---------------------------------------------------------------------------
-
-async function getPayPalAccessToken(baseUrl: string, clientId: string, secret: string): Promise<string> {
-  const credentials = btoa(`${clientId}:${secret}`);
-  const res = await fetch(`${baseUrl}/v1/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: 'grant_type=client_credentials',
-  });
-  if (!res.ok) throw new Error(`PayPal token error: ${await res.text()}`);
-  const data = await res.json();
-  return data.access_token as string;
-}
 
 interface PayPalAmount {
   currency_code: string;
@@ -68,56 +71,98 @@ interface PayPalOrder {
 }
 
 async function getPayPalOrder(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   paypalOrderId: string,
 ): Promise<PayPalOrder> {
-  const res = await fetch(`${baseUrl}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!res.ok) throw new Error(`PayPal order lookup error: ${await res.text()}`);
+  const res = await resilientFetch(
+    `${baseUrl}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    {
+      service: 'paypal-orders',
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryable: true,
+      ctx,
+    },
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new UpstreamError('paypal-orders', `Order lookup failed (${res.status}): ${errText.slice(0, 300)}`, {
+      status: 502,
+      userMessage: 'No se pudo verificar el estado del pago con PayPal. Intenta de nuevo.',
+    });
+  }
   return await res.json();
 }
 
 async function capturePayPalOrder(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   paypalOrderId: string,
 ): Promise<PayPalOrder> {
-  const res = await fetch(`${baseUrl}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  // Deterministic idempotency key generated ONCE outside retries (Rule 4)
+  const idempotencyKey = `capture-${paypalOrderId}`;
+  const res = await resilientFetch(
+    `${baseUrl}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'PayPal-Request-Id': idempotencyKey,
+      },
     },
-  });
-  if (!res.ok) throw new Error(`PayPal capture error: ${await res.text()}`);
+    {
+      service: 'paypal-orders',
+      timeoutMs: 12_000,
+      maxRetries: 2,
+      retryable: true,
+      ctx,
+    },
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new UpstreamError('paypal-orders', `Capture failed (${res.status}): ${errText.slice(0, 300)}`, {
+      status: 502,
+      userMessage: 'No se pudo capturar el pago con PayPal. Intenta de nuevo.',
+    });
+  }
   return await res.json();
 }
 
-async function refundPayPalCapture(
+async function autoRefundPayPalCapture(
+  ctx: RequestContext,
   baseUrl: string,
   accessToken: string,
   captureId: string,
 ): Promise<boolean> {
   try {
-    const res = await fetch(`${baseUrl}/v2/payments/captures/${encodeURIComponent(captureId)}/refund`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        'PayPal-Request-Id': `refund-${captureId}`,
-      },
-      body: '{}',
-    });
-    if (!res.ok) {
-      console.error(`CRITICAL: PayPal auto-refund failed for capture ${captureId}: ${await res.text()}`);
+    const result = await sharedRefundPayPalCapture(
+      ctx,
+      accessToken,
+      captureId,
+      `refund-${captureId}`,
+      undefined,
+      undefined,
+      baseUrl,
+    );
+    if (!result.ok) {
+      logError(ctx, 'CRITICAL: PayPal auto-refund failed', undefined, {
+        captureId,
+        status: result.status,
+        detail: result.body.slice(0, 300),
+      });
       return false;
     }
-    console.log(`PayPal capture ${captureId} auto-refunded.`);
     return true;
   } catch (err) {
-    console.error(`CRITICAL: PayPal auto-refund error for capture ${captureId}:`, err);
+    logError(ctx, 'CRITICAL: PayPal auto-refund exception', err, { captureId });
     return false;
   }
 }
@@ -179,40 +224,61 @@ async function verifyIdempotentOrderOwnership(params: {
 // ---------------------------------------------------------------------------
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'create-order');
   const corsHeaders = getCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+
+  let responseHeaders = corsHeaders;
+
+  const jsonResponse = (payload: unknown, status: number) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+      },
     });
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
   try {
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'create-order',
+      maxRequests: 20,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
+
+    // Fail fast: validate Supabase env vars before doing any work
+    const { url: supabaseUrl, serviceRoleKey, anonKey } = requireSupabaseEnv();
+
     // -------------------------------------------------------------------------
     // 1. Resolve caller identity — authenticated user OR guest
     // -------------------------------------------------------------------------
     const authHeader = req.headers.get('Authorization');
 
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     let user: { id: string; email?: string } | null = null;
 
     if (authHeader) {
-      const supabaseAnon = createClient(
-        Deno.env.get('SUPABASE_URL')!,
-        Deno.env.get('SUPABASE_ANON_KEY')!,
-        { global: { headers: { Authorization: authHeader } } },
-      );
+      const supabaseAnon = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+      });
       const { data: { user: authUser }, error: authError } = await supabaseAnon.auth.getUser();
-      if (!authError && authUser) {
+      if (authError) {
+        logWarn(ctx, 'Optional auth token validation failed; proceeding as guest if guestEmail provided', {
+          authError: authError.message,
+        });
+      } else if (authUser) {
         user = authUser;
+        addContext(ctx, { userId: authUser.id });
       }
     }
 
@@ -221,22 +287,22 @@ serve(async (req: Request) => {
     // `isFree` from the client is IGNORED — the server decides based on the
     // computed total (0 → courtesy, > 0 → PayPal capture required).
     // -------------------------------------------------------------------------
-    const body = await req.json() as {
+    const body = await parseJsonBody<{
       paypalOrderId?: string;
       sessionId:      string;
       eventId:        string;
       couponId?:      string | null;
       guestEmail?:    string;     // Required for guests
       guestName?:     string;
-    };
+    }>(req);
 
     const { paypalOrderId, sessionId, eventId, couponId, guestEmail, guestName } = body;
 
-    const jsonResponse = (payload: unknown, status: number) =>
-      new Response(JSON.stringify(payload), {
-        status,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    addContext(ctx, {
+      eventId: eventId || null,
+      sessionId: sessionId || null,
+      paypalOrderId: paypalOrderId || null,
+    });
 
     // Must have a logged-in user OR guest email
     if (!user && (!guestEmail || guestEmail.trim() === '')) {
@@ -257,14 +323,22 @@ serve(async (req: Request) => {
     //     paypal-webhook or a retry), verify ownership (SEC-11) before returning.
     // -------------------------------------------------------------------------
     if (paypalOrderId) {
-      const { data: existingOrder } = await supabaseAdmin
+      const { data: existingOrder, error: existingOrderErr } = await supabaseAdmin
         .from('orders')
         .select('*')
         .eq('payment_provider', 'paypal')
         .eq('payment_reference', paypalOrderId)
         .maybeSingle();
 
+      if (existingOrderErr) {
+        logWarn(ctx, 'Idempotency order lookup failed', {
+          dbCode: existingOrderErr.code,
+          dbMessage: existingOrderErr.message,
+        });
+      }
+
       if (existingOrder) {
+        addContext(ctx, { orderId: existingOrder.id });
         const isOwner = await verifyIdempotentOrderOwnership({
           supabaseAdmin,
           existingOrder,
@@ -320,7 +394,10 @@ serve(async (req: Request) => {
     });
 
     if (quoteErr || !quote) {
-      console.warn('calculate_checkout_quote error:', quoteErr);
+      logWarn(ctx, 'calculate_checkout_quote failed', {
+        dbCode: quoteErr?.code ?? null,
+        dbMessage: quoteErr?.message ?? null,
+      });
       return jsonResponse({ error: 'Las reservas han expirado o no son válidas. Por favor reinicia el proceso de compra.' }, 409);
     }
 
@@ -340,33 +417,37 @@ serve(async (req: Request) => {
         return jsonResponse({ error: 'Esta orden requiere pago.' }, 402);
       }
 
-      const clientId     = Deno.env.get('PAYPAL_CLIENT_ID');
-      const clientSecret = Deno.env.get('PAYPAL_CLIENT_SECRET');
-      const mode         = Deno.env.get('PAYPAL_MODE') ?? 'sandbox';
+      const ppBaseConfig = getPayPalConfig();
+      const mode = (Deno.env.get('PAYPAL_MODE') ?? 'sandbox').trim().toLowerCase();
+      const paypalConfig = {
+        ...ppBaseConfig,
+        apiBase:
+          Deno.env.get('PAYPAL_API_BASE')?.trim() ||
+          (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'),
+      };
+      paypalBase = paypalConfig.apiBase;
 
-      if (!clientId || !clientSecret) {
-        return jsonResponse({ error: 'Pasarela de pago no configurada.' }, 503);
-      }
-
-      paypalBase = mode === 'live'
-        ? 'https://api-m.paypal.com'
-        : 'https://api-m.sandbox.paypal.com';
-
-      ppAccessToken = await getPayPalAccessToken(paypalBase, clientId, clientSecret);
+      ppAccessToken = await getPayPalAccessToken(ctx, paypalConfig);
 
       // 4a. Verify BEFORE capturing: approved (or already completed), bound to this session, right amount
-      const ppOrder = await getPayPalOrder(paypalBase, ppAccessToken, paypalOrderId);
+      const ppOrder = await getPayPalOrder(ctx, paypalBase, ppAccessToken, paypalOrderId);
       const unit = ppOrder.purchase_units?.[0];
 
       if (ppOrder.status !== 'APPROVED' && ppOrder.status !== 'COMPLETED') {
         return jsonResponse({ error: `Pago PayPal no aprobado: ${ppOrder.status}` }, 402);
       }
       if (unit?.custom_id !== sessionId) {
-        console.warn(`PayPal order ${paypalOrderId} custom_id mismatch for session ${sessionId}`);
+        logWarn(ctx, 'PayPal order custom_id mismatch', {
+          paypalCustomId: unit?.custom_id ?? null,
+        });
         return jsonResponse({ error: 'La orden de pago no corresponde a esta compra.' }, 400);
       }
       if (unit?.amount?.currency_code !== 'MXN' || !amountsMatch(unit?.amount?.value, expectedTotal)) {
-        console.warn(`PayPal amount mismatch: ${unit?.amount?.value} ${unit?.amount?.currency_code} vs ${expectedTotal} MXN`);
+        logWarn(ctx, 'PayPal amount mismatch before capture', {
+          paypalAmount: unit?.amount?.value ?? null,
+          paypalCurrency: unit?.amount?.currency_code ?? null,
+          expectedTotal,
+        });
         return jsonResponse({ error: 'El monto del pago no coincide con el total de la orden. Por favor reinicia el pago.' }, 409);
       }
 
@@ -374,20 +455,24 @@ serve(async (req: Request) => {
       const captureResult =
         ppOrder.status === 'COMPLETED'
           ? ppOrder
-          : await capturePayPalOrder(paypalBase, ppAccessToken, paypalOrderId);
+          : await capturePayPalOrder(ctx, paypalBase, ppAccessToken, paypalOrderId);
 
       const capture = captureResult.purchase_units?.[0]?.payments?.captures?.[0];
       captureId = capture?.id ?? null;
+      addContext(ctx, { captureId });
 
       if (captureResult.status !== 'COMPLETED' || capture?.status !== 'COMPLETED') {
         return jsonResponse({ error: `Pago PayPal no completado: ${captureResult.status}` }, 402);
       }
 
       if (capture.amount?.currency_code !== 'MXN' || !amountsMatch(capture.amount?.value, expectedTotal)) {
-        console.error(`CRITICAL: captured amount ${capture.amount?.value} differs from expected ${expectedTotal}`);
-        const refunded = await refundPayPalCapture(paypalBase, ppAccessToken, capture.id);
+        logError(ctx, 'CRITICAL: captured amount differs from expected', undefined, {
+          capturedAmount: capture.amount?.value ?? null,
+          expectedTotal,
+        });
+        const refunded = await autoRefundPayPalCapture(ctx, paypalBase, ppAccessToken, capture.id);
 
-        await supabaseAdmin
+        const { error: mismatchIntentErr } = await supabaseAdmin
           .from('paypal_payment_intents')
           .update({
             paypal_capture_id: capture.id,
@@ -397,6 +482,12 @@ serve(async (req: Request) => {
             updated_at:        new Date().toISOString(),
           })
           .eq('paypal_order_id', paypalOrderId);
+
+        if (mismatchIntentErr) {
+          logError(ctx, 'CRITICAL: Failed to update paypal_payment_intents after amount mismatch', mismatchIntentErr, {
+            refunded,
+          });
+        }
 
         return jsonResponse({
           error: refunded
@@ -426,14 +517,22 @@ serve(async (req: Request) => {
     if (rpcErr) {
       // Check if paypal-webhook concurrently created the order while we were capturing
       if (paypalOrderId) {
-        const { data: concurrentOrder } = await supabaseAdmin
+        const { data: concurrentOrder, error: concurrentErr } = await supabaseAdmin
           .from('orders')
           .select('*')
           .eq('payment_provider', 'paypal')
           .eq('payment_reference', paypalOrderId)
           .maybeSingle();
 
+        if (concurrentErr) {
+          logWarn(ctx, 'Concurrent order recovery lookup failed', {
+            dbCode: concurrentErr.code,
+            dbMessage: concurrentErr.message,
+          });
+        }
+
         if (concurrentOrder) {
+          addContext(ctx, { orderId: concurrentOrder.id });
           const isOwner = await verifyIdempotentOrderOwnership({
             supabaseAdmin,
             existingOrder: concurrentOrder,
@@ -479,16 +578,19 @@ serve(async (req: Request) => {
         }
       }
 
-      console.error('create_order_atomic error:', rpcErr);
+      logError(ctx, 'create_order_atomic RPC failed', rpcErr);
       let refunded = false;
       if (captureId) {
-        refunded = await refundPayPalCapture(paypalBase, ppAccessToken, captureId);
+        refunded = await autoRefundPayPalCapture(ctx, paypalBase, ppAccessToken, captureId);
         if (!refunded) {
-          console.error(`CRITICAL: PayPal capture ${captureId} (order ${paymentReference}) succeeded but DB order failed and auto-refund failed. Needs manual refund.`);
+          logError(ctx, 'CRITICAL: PayPal capture succeeded, DB order failed, and auto-refund failed. Needs manual refund.', undefined, {
+            captureId,
+            paymentReference,
+          });
         }
 
         if (paypalOrderId) {
-          await supabaseAdmin
+          const { error: refundIntentErr } = await supabaseAdmin
             .from('paypal_payment_intents')
             .update({
               paypal_capture_id: captureId,
@@ -498,6 +600,13 @@ serve(async (req: Request) => {
               updated_at:        new Date().toISOString(),
             })
             .eq('paypal_order_id', paypalOrderId);
+
+          if (refundIntentErr) {
+            logError(ctx, 'CRITICAL: Failed to record refund/needs_manual_refund in paypal_payment_intents', refundIntentErr, {
+              refunded,
+              captureId,
+            });
+          }
         }
       }
       return jsonResponse({
@@ -518,9 +627,10 @@ serve(async (req: Request) => {
       guest_email?:  string;
       guest_name?:   string;
     };
+    addContext(ctx, { orderId: order.id });
 
     if (paypalOrderId) {
-      await supabaseAdmin
+      const { error: completedIntentErr } = await supabaseAdmin
         .from('paypal_payment_intents')
         .update({
           paypal_capture_id: captureId,
@@ -531,6 +641,13 @@ serve(async (req: Request) => {
           updated_at:        new Date().toISOString(),
         })
         .eq('paypal_order_id', paypalOrderId);
+
+      if (completedIntentErr) {
+        logWarn(ctx, 'Non-blocking paypal_payment_intents completed update failed', {
+          dbCode: completedIntentErr.code,
+          dbMessage: completedIntentErr.message,
+        });
+      }
     }
 
     const ticketUrl = `${storeBaseUrl.replace(/\/$/, '')}/ticket/${order.id}?token=${order.access_token}`;
@@ -538,36 +655,36 @@ serve(async (req: Request) => {
     // 6a. Transactional email channel: Resend via send-ticket-email (for BOTH guests and authenticated users)
     if (order.id) {
       try {
-        await supabaseAdmin.functions.invoke('send-ticket-email', {
+        const { error: emailInvokeErr } = await supabaseAdmin.functions.invoke('send-ticket-email', {
           body: {
             orderId:     order.id,
             accessToken: order.access_token,
           },
         });
+        if (emailInvokeErr) {
+          logWarn(ctx, 'send-ticket-email returned an error', {
+            errorMessage: emailInvokeErr.message,
+          });
+        }
       } catch (emailErr) {
-        console.warn('send-ticket-email invocation warning:', emailErr);
+        logWarn(ctx, 'send-ticket-email invocation threw an exception', {
+          error: emailErr instanceof Error ? emailErr.message : String(emailErr),
+        });
       }
     }
 
     // -------------------------------------------------------------------------
     // 7. Return result
     // -------------------------------------------------------------------------
-    return new Response(
-      JSON.stringify({
+    return jsonResponse(
+      {
         order: orderResult,
         ticketUrl,      // Always return the public ticket URL (works for guests + auth)
         isGuest: !user,
-      }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       },
+      200,
     );
   } catch (err) {
-    console.error('create-order error:', err);
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    );
+    return toErrorResponse(err, ctx, responseHeaders);
   }
 });

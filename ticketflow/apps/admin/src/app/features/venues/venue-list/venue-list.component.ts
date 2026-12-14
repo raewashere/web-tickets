@@ -147,6 +147,8 @@ interface DisplayStaffRow {
                     *ngIf="v.mapUrl"
                     [src]="v.mapUrl"
                     [alt]="'Mapa de ' + v.name"
+                    loading="lazy"
+                    decoding="async"
                     class="w-full h-full object-cover"
                   />
                   <i

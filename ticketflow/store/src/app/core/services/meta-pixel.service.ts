@@ -170,15 +170,37 @@ export class MetaPixelService {
       }
     }
 
-    // Load Meta Pixel SDK exclusively via script.src
-    const script = doc.createElement('script');
-    script.id = this.SCRIPT_ID;
-    script.async = true;
-    script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-    head.appendChild(script);
-
     window.fbq('init', pixelId);
     window.fbq('track', 'PageView');
+
+    // Defer Meta Pixel external script until after initial page load / browser idle
+    // (window.fbq stub already queues events synchronously so nothing is lost).
+    const injectScript = () => {
+      if (doc.getElementById(this.SCRIPT_ID)) return;
+      const script = doc.createElement('script');
+      script.id = this.SCRIPT_ID;
+      script.async = true;
+      script.defer = true;
+      script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      head.appendChild(script);
+    };
+
+    const scheduleIdleInject = () => {
+      const win = window as unknown as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        win.requestIdleCallback(injectScript, { timeout: 2500 });
+      } else {
+        setTimeout(injectScript, 1500);
+      }
+    };
+
+    if (doc.readyState === 'complete') {
+      scheduleIdleInject();
+    } else {
+      window.addEventListener('load', scheduleIdleInject, { once: true });
+    }
 
     // <noscript> fallback img
     const noscript = doc.createElement('noscript');

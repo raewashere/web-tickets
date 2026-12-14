@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from '@ticketflow/data-access';
+import { SupabaseService, optimizeImageToWebp } from '@ticketflow/data-access';
 import type {
   Venue,
   VenueConfiguration,
@@ -317,7 +317,9 @@ export class VenuesService {
   /**
    * Upload venue map / croquis to Supabase Storage.
    */
-  async uploadMap(file: File, prefix?: string): Promise<string> {
+  async uploadMap(rawFile: File, prefix?: string): Promise<string> {
+    this.getValidatedImageExtension(rawFile);
+    const file = await optimizeImageToWebp(rawFile, { maxWidth: 1600, quality: 0.82 });
     const ext = this.getValidatedImageExtension(file);
     const {
       data: { user },
@@ -338,6 +340,7 @@ export class VenuesService {
       .from(STORAGE_BUCKETS.VENUE_MAPS)
       .upload(filePath, file, {
         upsert: true,
+        cacheControl: '31536000',
         contentType: VenuesService.IMAGE_CONTENT_TYPES[ext],
       });
 

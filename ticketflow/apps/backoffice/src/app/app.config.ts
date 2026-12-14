@@ -7,6 +7,7 @@ import { registerLocaleData } from '@angular/common';
 import localeEsMx from '@angular/common/locales/es-MX';
 import { provideRouter } from '@angular/router';
 import { appRoutes } from './app.routes';
+import { provideGlobalErrorHandling } from '@ticketflow/data-access';
 
 registerLocaleData(localeEsMx, 'es-MX');
 
@@ -14,6 +15,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     { provide: LOCALE_ID, useValue: 'es-MX' },
     provideBrowserGlobalErrorListeners(),
+    ...provideGlobalErrorHandling({ appName: 'backoffice' }),
     provideRouter(appRoutes),
   ],
 };

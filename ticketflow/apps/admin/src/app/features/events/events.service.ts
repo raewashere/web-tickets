@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from '@ticketflow/data-access';
+import { SupabaseService, optimizeImageToWebp } from '@ticketflow/data-access';
 import type {
   Event,
   EventLineupItem,
@@ -337,9 +337,11 @@ export class EventsService {
   }
 
   /**
-   * Upload flyer image to Supabase Storage bucket `event-flyers`.
+   * Upload flyer image to Supabase Storage bucket `event-flyers` (converted to WebP client-side).
    */
-  async uploadFlyer(file: File, artistId: string): Promise<string> {
+  async uploadFlyer(rawFile: File, artistId: string): Promise<string> {
+    this.getValidatedImageExtension(rawFile);
+    const file = await optimizeImageToWebp(rawFile, { maxWidth: 1600, quality: 0.82 });
     const ext = this.getValidatedImageExtension(file);
     const filePath = `${artistId}/${Date.now()}.${ext}`;
 
@@ -347,6 +349,7 @@ export class EventsService {
       .from(STORAGE_BUCKETS.EVENT_FLYERS)
       .upload(filePath, file, {
         upsert: true,
+        cacheControl: '31536000',
         contentType: EventsService.IMAGE_CONTENT_TYPES[ext],
       });
 

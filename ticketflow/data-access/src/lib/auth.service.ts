@@ -1,8 +1,10 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
+import { Injectable, OnDestroy, signal, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { SupabaseService } from './supabase.service';
 import type { RoleType } from '@ticketflow/models';
+import { reportError, reportWarn } from './errors/app-errors';
+import { RequestCacheService } from './cache/request-cache.service';
 
 export interface AuthState {
   user: User | null;
@@ -12,9 +14,11 @@ export interface AuthState {
 }
 
 @Injectable({ providedIn: 'root' })
-export class AuthService {
+export class AuthService implements OnDestroy {
   private readonly supabase = inject(SupabaseService);
   private readonly router = inject(Router);
+  private readonly cache = inject(RequestCacheService);
+  private authSubscription: { unsubscribe: () => void } | null = null;
 
   /** Internal mutable signal */
   private readonly _state = signal<AuthState>({
@@ -65,87 +69,161 @@ export class AuthService {
     this.init();
   }
 
+  ngOnDestroy(): void {
+    this.authSubscription?.unsubscribe();
+    this.authSubscription = null;
+  }
+
   // ─── Initialisation ────────────────────────────────────────────────────────
 
   private async init(): Promise<void> {
-    // Rehydrate from an existing session (e.g. after page reload)
-    const {
-      data: { session },
-    } = await this.supabase.client.auth.getSession();
+    try {
+      // Rehydrate from an existing session (e.g. after page reload)
+      const {
+        data: { session },
+        error,
+      } = await this.supabase.client.auth.getSession();
 
-    if (session) {
-      const roles = await this.fetchRoles(session.user.id);
-      this._state.set({ user: session.user, session, loading: false, roles });
-    } else {
-      this._state.set({ user: null, session: null, loading: false, roles: [] });
-    }
-
-    // React to future auth changes (login, logout, token refresh, password recovery)
-    this.supabase.client.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        this._passwordRecovery.set(true);
-      } else if (event === 'SIGNED_OUT') {
-        this._passwordRecovery.set(false);
+      if (error) {
+        reportError(error, { operation: 'auth.init.getSession' });
       }
 
       if (session) {
         const roles = await this.fetchRoles(session.user.id);
         this._state.set({ user: session.user, session, loading: false, roles });
       } else {
-        this._state.set({
-          user: null,
-          session: null,
-          loading: false,
-          roles: [],
-        });
+        this._state.set({ user: null, session: null, loading: false, roles: [] });
       }
-    });
+    } catch (err) {
+      reportError(err, { operation: 'auth.init' });
+      this._state.set({ user: null, session: null, loading: false, roles: [] });
+    }
+
+    // React to future auth changes (login, logout, token refresh, password recovery)
+    const { data: listener } = this.supabase.client.auth.onAuthStateChange(
+      async (event, session) => {
+        try {
+          if (event === 'PASSWORD_RECOVERY') {
+            this._passwordRecovery.set(true);
+          } else if (event === 'SIGNED_OUT') {
+            this._passwordRecovery.set(false);
+          }
+
+          if (session) {
+            const roles = await this.fetchRoles(session.user.id);
+            this._state.set({ user: session.user, session, loading: false, roles });
+          } else {
+            this._state.set({
+              user: null,
+              session: null,
+              loading: false,
+              roles: [],
+            });
+          }
+        } catch (err) {
+          reportError(err, {
+            operation: 'auth.onAuthStateChange',
+            event,
+            userId: session?.user?.id ?? null,
+          });
+          this._state.update((prev) => ({ ...prev, loading: false }));
+        }
+      },
+    );
+    this.authSubscription = listener.subscription;
   }
 
   private async fetchRoles(userId: string): Promise<RoleType[]> {
-    const { data } = await this.supabase.client
+    const { data, error } = await this.supabase.client
       .from('user_roles')
       .select('role')
       .eq('user_id', userId);
+    if (error) {
+      reportError(error, { operation: 'auth.fetchRoles', userId });
+      // Preserve existing roles for the same user on transient DB error
+      const current = this._state();
+      if (current.user?.id === userId && current.roles.length > 0) {
+        return current.roles;
+      }
+      return [];
+    }
     return (data ?? []).map((r: { role: RoleType }) => r.role);
   }
 
-  /** Re-fetch current user's roles from DB and sync signal state */
+  /** Re-fetch current user's roles from DB (deduplicated in-flight across concurrent guards) */
   async refreshRoles(): Promise<RoleType[]> {
     const current = this._state();
     if (!current.user) return [];
-    const roles = await this.fetchRoles(current.user.id);
-    this._state.set({ ...current, roles });
-    return roles;
+    const userId = current.user.id;
+    return this.cache.getOrFetch(
+      `auth:refreshRoles:${userId}`,
+      async () => {
+        const roles = await this.fetchRoles(userId);
+        this._state.update((prev) =>
+          prev.user?.id === userId ? { ...prev, roles } : prev,
+        );
+        return roles;
+      },
+      0, // in-flight deduplication only
+    );
   }
 
-  /** Wait until initial auth check finishes */
-  async waitForAuthReady(): Promise<AuthState> {
+  /** Wait until initial auth check finishes (bounded with timeout + cleanup) */
+  async waitForAuthReady(timeoutMs = 10_000): Promise<AuthState> {
     if (!this._state().loading) {
       return this._state();
     }
     return new Promise((resolve) => {
+      const startedAt = Date.now();
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+      const cleanup = () => {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+      };
       const check = () => {
         if (!this._state().loading) {
+          cleanup();
           resolve(this._state());
-        } else {
-          setTimeout(check, 30);
+          return;
         }
+        if (Date.now() - startedAt >= timeoutMs) {
+          cleanup();
+          reportWarn('waitForAuthReady timed out', {
+            operation: 'auth.waitForAuthReady',
+            timeoutMs,
+          });
+          this._state.update((prev) => ({ ...prev, loading: false }));
+          resolve(this._state());
+          return;
+        }
+        timerId = setTimeout(check, 30);
       };
       check();
     });
   }
 
-  /** Get the artist ID associated with the current user if one exists */
+  /** Get the artist ID associated with the current user if one exists (cached 60s + deduplicated) */
   async getCurrentArtistId(): Promise<string | null> {
     const user = this.user();
     if (!user) return null;
-    const { data } = await this.supabase.client
-      .from('artists')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    return data?.id ?? null;
+    return this.cache.getOrFetch(
+      `auth:artistId:${user.id}`,
+      async () => {
+        const { data, error } = await this.supabase.client
+          .from('artists')
+          .select('id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (error) {
+          reportError(error, { operation: 'auth.getCurrentArtistId', userId: user.id });
+          return null;
+        }
+        return data?.id ?? null;
+      },
+      60_000,
+    );
   }
 
   // ─── Auth actions ──────────────────────────────────────────────────────────
@@ -208,7 +286,11 @@ export class AuthService {
             if (!Array.isArray(parsed) || parsed.length === 0) {
               keysToRemove.push(key);
             }
-          } catch {
+          } catch (parseErr) {
+            reportWarn('Corrupt offline queue entry removed on logout', {
+              operation: 'auth.clearOfflineEventCaches',
+              key,
+            }, parseErr);
             keysToRemove.push(key);
           }
         }
@@ -216,8 +298,10 @@ export class AuthService {
       for (const key of keysToRemove) {
         localStorage.removeItem(key);
       }
-    } catch {
-      // Ignore storage access errors
+    } catch (storageErr) {
+      reportWarn('Unable to clear offline event caches', {
+        operation: 'auth.clearOfflineEventCaches',
+      }, storageErr);
     }
   }
 
@@ -245,8 +329,13 @@ export class AuthService {
 
   /** Sign out, clear offline event caches (preserving unsynced queues), and redirect to login page. */
   async logout(): Promise<void> {
+    const userId = this.user()?.id ?? null;
+    this.cache.clear();
     this.clearOfflineEventCaches();
-    await this.supabase.client.auth.signOut();
+    const { error } = await this.supabase.client.auth.signOut();
+    if (error) {
+      reportError(error, { operation: 'auth.logout', userId });
+    }
     await this.router.navigate(['/login']);
   }
 

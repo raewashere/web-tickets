@@ -5,6 +5,7 @@ import {
   EventEmitter,
   OnInit,
   OnChanges,
+  OnDestroy,
   SimpleChanges,
   inject,
   signal,
@@ -182,7 +183,7 @@ import {
     </div>
   `,
 })
-export class VenuePickerComponent implements OnInit, OnChanges {
+export class VenuePickerComponent implements OnInit, OnChanges, OnDestroy {
   @Input() selectedVenueId?: string | null;
   @Input() selectedConfigId?: string | null;
 
@@ -204,6 +205,13 @@ export class VenuePickerComponent implements OnInit, OnChanges {
     await this.fetchVenues();
     if (this.selectedVenueId) {
       await this.resolveSelectedVenue(this.selectedVenueId);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.searchTimeout) {
+      clearTimeout(this.searchTimeout);
+      this.searchTimeout = null;
     }
   }
 

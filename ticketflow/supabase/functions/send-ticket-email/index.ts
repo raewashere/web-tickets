@@ -19,6 +19,17 @@ import {
   sanitizeSubject,
   timingSafeEqual,
 } from '../_shared/security.ts';
+import {
+  addContext,
+  createRequestContext,
+  logError,
+  logWarn,
+  parseJsonBody,
+  resilientFetch,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import { requireSupabaseEnv } from '../_shared/paypal.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 const EMAIL_COOLDOWN_MS = 120_000; // 2 minutes anti-spam cooldown
 
@@ -69,10 +80,22 @@ async function zlibDeflate(raw: Uint8Array): Promise<Uint8Array> {
   const cs = new CompressionStream('deflate');
   const readPromise = new Response(cs.readable).arrayBuffer();
   const writer = cs.writable.getWriter();
-  await writer.write(raw);
-  await writer.close();
-  const compressed = await readPromise;
-  return new Uint8Array(compressed);
+  let closed = false;
+  try {
+    await writer.write(raw);
+    await writer.close();
+    closed = true;
+    const compressed = await readPromise;
+    return new Uint8Array(compressed);
+  } catch (err) {
+    if (!closed) {
+      await writer.abort(err).catch(() => undefined);
+    }
+    await readPromise.catch(() => undefined);
+    throw err;
+  } finally {
+    writer.releaseLock();
+  }
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -150,35 +173,51 @@ async function generateQrPngBase64(payload: string, targetSize = 220): Promise<s
 // ---------------------------------------------------------------------------
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'send-ticket-email');
   const corsHeaders = getCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  let responseHeaders = corsHeaders;
+
+  const jsonResponse = (payload: unknown, status = 200, extraHeaders?: Record<string, string>) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+        ...extraHeaders,
+      },
     });
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
   try {
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'send-ticket-email',
+      maxRequests: 10,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
+
+    // Fail fast: validate required env vars before DB work
+    const { url: supabaseUrl, serviceRoleKey, anonKey } = requireSupabaseEnv();
     const authHeader = req.headers.get('Authorization');
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    const body = await req.json() as OrderEmailPayload;
+    const body = await parseJsonBody<OrderEmailPayload>(req);
     const { orderId, accessToken } = body;
 
+    addContext(ctx, { orderId: orderId || null });
+
     if (!orderId) {
-      return new Response(JSON.stringify({ error: 'Missing orderId parameter.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Missing orderId parameter.' }, 400);
     }
 
     // 1. Fetch order details with relations
@@ -189,11 +228,16 @@ serve(async (req: Request) => {
       .single();
 
     if (orderErr || !order) {
-      return new Response(JSON.stringify({ error: 'Order not found.' }), {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      if (orderErr && orderErr.code !== 'PGRST116') {
+        logWarn(ctx, 'Error fetching order for ticket email', {
+          dbCode: orderErr.code,
+          dbMessage: orderErr.message,
+        });
+      }
+      return jsonResponse({ error: 'Order not found.' }, 404);
     }
+
+    addContext(ctx, { eventId: order.event_id ?? null });
 
     // 2. Verify authorization: internal service_role, order's access_token, or authenticated owner/admin
     const bearerToken = authHeader?.replace(/^Bearer\s+/i, '').trim() ?? '';
@@ -209,33 +253,32 @@ serve(async (req: Request) => {
 
     if (!isServiceRole && !hasValidAccessToken) {
       if (!authHeader) {
-        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-          status: 401,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return jsonResponse({ error: 'Unauthorized' }, 401);
       }
       const supabaseAnon = createClient(supabaseUrl, anonKey, {
         global: { headers: { Authorization: authHeader } },
       });
       const { data: { user: caller }, error: callerErr } = await supabaseAnon.auth.getUser();
       if (callerErr || !caller) {
-        return new Response(JSON.stringify({ error: 'Invalid session token.' }), {
-          status: 401,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        if (callerErr) {
+          logWarn(ctx, 'Auth validation failed', { authError: callerErr.message });
+        }
+        return jsonResponse({ error: 'Invalid session token.' }, 401);
       }
+      addContext(ctx, { userId: caller.id });
       if (order.customer_id !== caller.id) {
-        const { data: adminRole } = await supabaseAdmin
+        const { data: adminRole, error: roleErr } = await supabaseAdmin
           .from('user_roles')
           .select('role')
           .eq('user_id', caller.id)
           .eq('role', 'admin')
           .maybeSingle();
+        if (roleErr) {
+          logError(ctx, 'Failed to verify admin role', roleErr);
+          return jsonResponse({ error: 'No se pudo verificar los permisos.' }, 500);
+        }
         if (!adminRole) {
-          return new Response(JSON.stringify({ error: 'Forbidden' }), {
-            status: 403,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
+          return jsonResponse({ error: 'Forbidden' }, 403);
         }
       }
     }
@@ -246,16 +289,10 @@ serve(async (req: Request) => {
       const elapsedMs = Date.now() - lastSentMs;
       if (Number.isFinite(elapsedMs) && elapsedMs < EMAIL_COOLDOWN_MS) {
         const retryAfterSec = Math.max(1, Math.ceil((EMAIL_COOLDOWN_MS - elapsedMs) / 1000));
-        return new Response(
-          JSON.stringify({ error: 'Espera 2 minutos antes de reenviar tu boleto.' }),
-          {
-            status: 429,
-            headers: {
-              ...corsHeaders,
-              'Content-Type': 'application/json',
-              'Retry-After': String(retryAfterSec),
-            },
-          },
+        return jsonResponse(
+          { error: 'Espera 2 minutos antes de reenviar tu boleto.' },
+          429,
+          { 'Retry-After': String(retryAfterSec) },
         );
       }
     }
@@ -263,15 +300,18 @@ serve(async (req: Request) => {
     // 3. Resolve recipient email strictly from the order (prevents email spoofing/exfiltration)
     let targetEmail: string | undefined = order.guest_email || undefined;
     if (!targetEmail && order.customer_id) {
-      const { data: userData } = await supabaseAdmin.auth.admin.getUserById(order.customer_id);
+      const { data: userData, error: userLookupErr } = await supabaseAdmin.auth.admin.getUserById(order.customer_id);
+      if (userLookupErr) {
+        logWarn(ctx, 'Failed to look up customer email via auth.admin.getUserById', {
+          customerId: order.customer_id,
+          authError: userLookupErr.message,
+        });
+      }
       targetEmail = userData?.user?.email;
     }
 
     if (!targetEmail) {
-      return new Response(JSON.stringify({ error: 'Customer email not found.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Customer email not found.' }, 400);
     }
 
     const customerName = order.profiles?.display_name || order.guest_name || targetEmail.split('@')[0];
@@ -464,40 +504,58 @@ serve(async (req: Request) => {
     const subject = sanitizeSubject(`🎟️ Tus Boletos para ${eventName} — Orden #${orderShortId}`);
 
     if (resendApiKey) {
-      const resendRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from:
-            Deno.env.get('RESEND_FROM_EMAIL') ||
-            Deno.env.get('EMAIL_FROM') ||
-            'BoletoCoqueto <onboarding@resend.dev>',
-          to: [targetEmail],
-          subject,
-          html: htmlEmail,
-          attachments: [
-            {
-              filename: 'boleto-qr.png',
-              content: qrPngBase64,
-              content_type: 'image/png',
-              content_id: 'ticket-qr',
+      try {
+        const resendRes = await resilientFetch(
+          'https://api.resend.com/emails',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              'Content-Type': 'application/json',
             },
-          ],
-        }),
-      });
+            body: JSON.stringify({
+              from:
+                Deno.env.get('RESEND_FROM_EMAIL') ||
+                Deno.env.get('EMAIL_FROM') ||
+                'BoletoCoqueto <onboarding@resend.dev>',
+              to: [targetEmail],
+              subject,
+              html: htmlEmail,
+              attachments: [
+                {
+                  filename: 'boleto-qr.png',
+                  content: qrPngBase64,
+                  content_type: 'image/png',
+                  content_id: 'ticket-qr',
+                },
+              ],
+            }),
+          },
+          {
+            service: 'resend',
+            timeoutMs: 12_000,
+            maxRetries: 0,
+            retryable: false,
+            ctx,
+          },
+        );
 
-      if (resendRes.ok) {
-        emailStatus = 'sent';
-      } else {
-        const errText = await resendRes.text();
-        console.error('Resend API error:', errText);
+        if (resendRes.ok) {
+          emailStatus = 'sent';
+        } else {
+          const errText = await resendRes.text().catch(() => '');
+          logError(ctx, 'Resend ticket email error', undefined, {
+            status: resendRes.status,
+            detail: errText.slice(0, 300),
+          });
+          emailStatus = 'failed';
+        }
+      } catch (resendErr) {
+        logError(ctx, 'Resend ticket email request failed', resendErr);
         emailStatus = 'failed';
       }
     } else {
-      console.log(`[send-ticket-email:simulated] Email to ${targetEmail} for order ${orderId} generated with local PNG QR (${qrPngBase64.length} b64 chars).`);
+      console.log(`[send-ticket-email:simulated] Ticket email for order ${orderId} generated with local PNG QR (${qrPngBase64.length} b64 chars).`);
     }
 
     // Update last_email_sent_at upon successful send/simulation for cooldown enforcement
@@ -508,27 +566,23 @@ serve(async (req: Request) => {
         .eq('id', order.id);
 
       if (cooldownUpdateErr) {
-        console.warn('Non-blocking orders.last_email_sent_at update warning:', cooldownUpdateErr.message);
+        logWarn(ctx, 'Non-blocking orders.last_email_sent_at update warning', {
+          dbCode: cooldownUpdateErr.code,
+          dbMessage: cooldownUpdateErr.message,
+        });
       }
     }
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse(
+      {
         success: emailStatus !== 'failed',
         orderId,
         recipient: targetEmail,
         status: emailStatus,
-      }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       },
+      200,
     );
   } catch (err) {
-    console.error('send-ticket-email error:', err);
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    );
+    return toErrorResponse(err, ctx, responseHeaders);
   }
 });

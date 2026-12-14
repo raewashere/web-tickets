@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SupabaseService } from '@ticketflow/data-access';
+import { SupabaseService, optimizeImageToWebp } from '@ticketflow/data-access';
 import type { Artist, ArtistType, ArtistWithType } from '@ticketflow/models';
 import { STORAGE_BUCKETS } from '@ticketflow/models';
 
@@ -155,11 +155,13 @@ export class ArtistsService {
     return ext;
   }
 
-  /** Upload multiple gallery photos to Supabase Storage and get their public URLs */
+  /** Upload multiple gallery photos to Supabase Storage (converted to WebP client-side) */
   async uploadGalleryPhotos(files: File[], userId: string): Promise<string[]> {
     const urls: string[] = [];
     for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+      const rawFile = files[i];
+      this.getValidatedImageExtension(rawFile);
+      const file = await optimizeImageToWebp(rawFile, { maxWidth: 1600, quality: 0.82 });
       const fileExt = this.getValidatedImageExtension(file);
       const filePath = `${userId}/gallery-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
 
@@ -167,6 +169,7 @@ export class ArtistsService {
         .from(STORAGE_BUCKETS.ARTIST_PHOTOS)
         .upload(filePath, file, {
           upsert: true,
+          cacheControl: '31536000',
           contentType: ArtistsService.IMAGE_CONTENT_TYPES[fileExt],
         });
 
@@ -186,8 +189,10 @@ export class ArtistsService {
     return urls;
   }
 
-  /** Upload artist photo to Supabase Storage and get public URL */
-  async uploadPhoto(file: File, userId: string): Promise<string> {
+  /** Upload artist photo to Supabase Storage (converted to WebP client-side) */
+  async uploadPhoto(rawFile: File, userId: string): Promise<string> {
+    this.getValidatedImageExtension(rawFile);
+    const file = await optimizeImageToWebp(rawFile, { maxWidth: 1200, quality: 0.82 });
     const fileExt = this.getValidatedImageExtension(file);
     const filePath = `${userId}/photo-${Date.now()}.${fileExt}`;
 
@@ -195,6 +200,7 @@ export class ArtistsService {
       .from(STORAGE_BUCKETS.ARTIST_PHOTOS)
       .upload(filePath, file, {
         upsert: true,
+        cacheControl: '31536000',
         contentType: ArtistsService.IMAGE_CONTENT_TYPES[fileExt],
       });
 

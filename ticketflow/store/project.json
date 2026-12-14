@@ -20,7 +20,10 @@
             "input": "store/public"
           }
         ],
-        "styles": ["store/src/styles.css"]
+        "styles": [
+          "node_modules/@fortawesome/fontawesome-free/css/all.min.css",
+          "store/src/styles.css"
+        ]
       },
       "configurations": {
         "production": {

@@ -18,6 +18,7 @@ import {
   SpinnerComponent,
   ToastService,
 } from '@ticketflow/shared-ui';
+import { reportError, toUserMessage } from '@ticketflow/data-access';
 
 const EVENT_TYPE_LABELS: Record<string, string> = {
   signup_role_escalation_blocked: 'Intento de escalación de rol en registro',
@@ -559,6 +560,9 @@ export class SecurityAuditComponent implements OnInit, OnDestroy {
     this.stopAutoRefresh();
   }
 
+  private consecutiveLoadFailures = 0;
+  private readonly MAX_AUTO_REFRESH_FAILURES = 3;
+
   async loadLogs(): Promise<void> {
     this.isLoading.set(true);
     this.errorMessage.set(null);
@@ -573,12 +577,28 @@ export class SecurityAuditComponent implements OnInit, OnDestroy {
       this.logs.set(result.logs);
       this.totalRecords.set(result.total);
       this.lastUpdatedAt.set(new Date().toISOString());
+      this.consecutiveLoadFailures = 0;
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'No se pudo cargar la bitácora de seguridad.';
-      this.errorMessage.set(msg);
+      this.consecutiveLoadFailures += 1;
+      const classified = reportError(err, {
+        operation: 'backoffice.securityAudit.loadLogs',
+        severity: this.selectedSeverity(),
+        consecutiveFailures: this.consecutiveLoadFailures,
+      });
+      this.errorMessage.set(
+        toUserMessage(classified, 'No se pudo cargar la bitácora de seguridad.'),
+      );
+      // Circuit breaker for polling: stop hammering a failing endpoint (Rule 9)
+      if (
+        this.autoRefreshEnabled() &&
+        this.consecutiveLoadFailures >= this.MAX_AUTO_REFRESH_FAILURES
+      ) {
+        this.stopAutoRefresh();
+        this.toast.warning(
+          'Actualización automática pausada',
+          'Se detuvo el refresco automático tras varios errores consecutivos. Reintenta manualmente.',
+        );
+      }
     } finally {
       this.isLoading.set(false);
     }
@@ -628,9 +648,13 @@ export class SecurityAuditComponent implements OnInit, OnDestroy {
       }
       await this.loadLogs();
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Error al ejecutar detección de anomalías.';
-      this.toast.error('Error en escaneo', msg);
+      const classified = reportError(err, {
+        operation: 'backoffice.securityAudit.runAnomalyScan',
+      });
+      this.toast.error(
+        'Error en escaneo',
+        toUserMessage(classified, 'Error al ejecutar detección de anomalías.'),
+      );
     } finally {
       this.isScanningAnomalies.set(false);
     }

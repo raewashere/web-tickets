@@ -7,6 +7,16 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getCorsHeaders } from '../_shared/security.ts';
+import {
+  addContext,
+  createRequestContext,
+  logError,
+  logWarn,
+  parseJsonBody,
+  requireEnv,
+  toErrorResponse,
+} from '../_shared/resilience.ts';
+import { applyApiEdgeControls } from '../_shared/api-standards.ts';
 
 const INVALID_COUPON_MESSAGE =
   'El código de cupón no es válido o no aplica para esta compra.';
@@ -36,16 +46,23 @@ interface QuoteResult {
 }
 
 serve(async (req: Request) => {
+  const ctx = createRequestContext(req, 'apply-coupon');
   const corsHeaders = getCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
+  let responseHeaders = corsHeaders;
+
   const jsonResponse = (payload: unknown, status = 200) =>
     new Response(JSON.stringify(payload), {
       status,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: {
+        ...responseHeaders,
+        'Content-Type': 'application/json',
+        'X-Request-Id': ctx.requestId,
+      },
     });
 
   if (req.method !== 'POST') {
@@ -53,18 +70,31 @@ serve(async (req: Request) => {
   }
 
   try {
+    const { headers: apiHeaders } = applyApiEdgeControls(req, corsHeaders, {
+      endpoint: 'apply-coupon',
+      maxRequests: 20,
+      windowMs: 60_000,
+    }, ctx);
+    responseHeaders = apiHeaders;
+
+    // Fail fast: validate required environment variables before DB work
+    const supabaseUrl = requireEnv('SUPABASE_URL');
+    const serviceRoleKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY');
+
     // 1. Parse body — client-supplied `subtotal` and `items` are strictly IGNORED (SEC-14)
-    const body = await req.json() as {
+    const body = await parseJsonBody<{
       code?: string;
       eventId?: string;
       sessionId?: string;
       subtotal?: number;
       items?: unknown;
-    };
+    }>(req);
 
     const codeClean = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
     const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+
+    addContext(ctx, { eventId: eventId || null, sessionId: sessionId || null });
 
     if (!codeClean || !eventId || !sessionId) {
       return jsonResponse({ error: 'Se requieren code, eventId y sessionId.' }, 400);
@@ -77,18 +107,23 @@ serve(async (req: Request) => {
       });
     }
 
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     // 2. Verify caller has active server-side ticket locks before touching coupons (anti-enumeration)
-    const { data: activeLocks } = await supabaseAdmin
+    const { data: activeLocks, error: locksErr } = await supabaseAdmin
       .from('ticket_locks')
       .select('id')
       .eq('session_id', sessionId)
       .gt('locked_until', new Date().toISOString())
       .limit(1);
+
+    if (locksErr) {
+      logError(ctx, 'Failed to query active ticket_locks', locksErr);
+      return jsonResponse({
+        valid: false,
+        message: 'No pudimos verificar tu reserva. Intenta de nuevo.',
+      }, 500);
+    }
 
     if (!activeLocks || activeLocks.length === 0) {
       return jsonResponse({
@@ -105,9 +140,16 @@ serve(async (req: Request) => {
       .eq('is_active', true)
       .maybeSingle<CouponRow>();
 
-    if (couponErr || !coupon) {
+    if (couponErr) {
+      logWarn(ctx, 'Error querying coupon', { dbCode: couponErr.code, dbMessage: couponErr.message });
       return jsonResponse({ valid: false, message: INVALID_COUPON_MESSAGE });
     }
+
+    if (!coupon) {
+      return jsonResponse({ valid: false, message: INVALID_COUPON_MESSAGE });
+    }
+
+    addContext(ctx, { couponId: coupon.id });
 
     const now = new Date();
     const wrongEvent = Boolean(coupon.event_id && coupon.event_id !== eventId);
@@ -130,7 +172,10 @@ serve(async (req: Request) => {
     );
 
     if (quoteErr || !quoteRaw) {
-      console.warn('apply-coupon calculate_checkout_quote error:', quoteErr);
+      logWarn(ctx, 'calculate_checkout_quote failed', {
+        dbCode: quoteErr?.code ?? null,
+        dbMessage: quoteErr?.message ?? null,
+      });
       if (quoteErr?.code === 'P0001') {
         return jsonResponse({
           valid: false,
@@ -150,11 +195,18 @@ serve(async (req: Request) => {
         let hasEligibleTicket = !targetSku && Number(quote.subtotal ?? 0) > 0;
 
         if (targetSku) {
-          const { data: locks } = await supabaseAdmin
+          const { data: locks, error: bogoLocksErr } = await supabaseAdmin
             .from('ticket_locks')
             .select('quantity, ticket_types(sku)')
             .eq('session_id', sessionId)
             .gt('locked_until', new Date().toISOString());
+
+          if (bogoLocksErr) {
+            logWarn(ctx, 'Failed to query ticket_locks for BOGO eligibility check', {
+              dbCode: bogoLocksErr.code,
+              dbMessage: bogoLocksErr.message,
+            });
+          }
 
           hasEligibleTicket = (locks ?? []).some((row) => {
             const tt = (row as { ticket_types?: { sku?: string } | null }).ticket_types;
@@ -187,10 +239,6 @@ serve(async (req: Request) => {
       message: '¡Cupón aplicado exitosamente!',
     });
   } catch (err) {
-    console.error('apply-coupon error:', err);
-    return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Internal error' },
-      500,
-    );
+    return toErrorResponse(err, ctx, responseHeaders);
   }
 });

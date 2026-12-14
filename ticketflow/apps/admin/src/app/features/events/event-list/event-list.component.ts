@@ -12,7 +12,7 @@ import { EventsService } from '../events.service';
 import { ArtistsService } from '../../artists/artists.service';
 import { AuthService } from '@ticketflow/data-access';
 import type { EventWithRelations, EventStatus } from '@ticketflow/models';
-import { SpinnerComponent } from '@ticketflow/shared-ui';
+import { SkeletonComponent } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'app-event-list',
@@ -21,7 +21,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
     CommonModule,
     RouterModule,
     FormsModule,
-    SpinnerComponent,
+    SkeletonComponent,
   ],
   template: `
     <div class="flex flex-col gap-gutter-xl">
@@ -119,10 +119,11 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
         </div>
       </div>
 
-      <!-- Loading State -->
-      <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando tus eventos...</p>
+      <!-- Loading State (Skeleton) -->
+      <div *ngIf="isLoading()" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md" aria-busy="true" aria-label="Cargando tus eventos">
+        <tf-skeleton variant="event-card"></tf-skeleton>
+        <tf-skeleton variant="event-card"></tf-skeleton>
+        <tf-skeleton variant="event-card"></tf-skeleton>
       </div>
 
       <!-- Error State -->

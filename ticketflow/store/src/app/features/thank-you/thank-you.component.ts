@@ -144,6 +144,7 @@ export class ThankYouComponent implements OnInit, OnDestroy {
   guestOrderId: string | null = null;
   guestToken: string | null = null;
   private animationFrameId?: number;
+  private confettiTimerId?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
     this.orderTotal = parseFloat(this.route.snapshot.queryParamMap.get('total') ?? '0');
@@ -161,10 +162,14 @@ export class ThankYouComponent implements OnInit, OnDestroy {
     this.toast.success('¡Compra completada con éxito!', 'Tus entradas han sido emitidas y enviadas a tu correo.');
 
     // Launch Confetti Cannon
-    setTimeout(() => this.launchConfetti(), 100);
+    this.confettiTimerId = setTimeout(() => this.launchConfetti(), 100);
   }
 
   ngOnDestroy(): void {
+    if (this.confettiTimerId !== undefined) {
+      clearTimeout(this.confettiTimerId);
+      this.confettiTimerId = undefined;
+    }
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
     }
