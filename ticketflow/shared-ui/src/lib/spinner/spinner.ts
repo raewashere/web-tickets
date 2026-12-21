@@ -1,10 +1,10 @@
-import { Component, Input } from '@angular/core';
+import { Component, input } from '@angular/core';
 
 @Component({
   selector: 'tf-spinner',
   standalone: true,
   template: `
-    <div [class]="spinnerClasses" role="status" [attr.aria-label]="label">
+    <div [class]="spinnerClasses" role="status" [attr.aria-label]="label()">
       <div
         class="border-4 border-current border-t-transparent rounded-full animate-spin"
         [class]="circleClasses"
@@ -13,8 +13,8 @@ import { Component, Input } from '@angular/core';
   `,
 })
 export class SpinnerComponent {
-  @Input() size: 'sm' | 'md' | 'lg' = 'md';
-  @Input() label = 'Loading...';
+  readonly size = input<'sm' | 'md' | 'lg'>('md');
+  readonly label = input('Loading...');
 
   get spinnerClasses(): string {
     return 'flex items-center justify-center text-primary';
@@ -26,6 +26,6 @@ export class SpinnerComponent {
       md: 'w-8 h-8',
       lg: 'w-12 h-12',
     };
-    return sizes[this.size];
+    return sizes[this.size()];
   }
 }

@@ -5,7 +5,7 @@ import {
   signal,
   computed,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { VenuesService } from '../venues.service';
@@ -43,10 +43,10 @@ interface DisplayStaffRow {
 @Component({
   selector: 'app-venue-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, SpinnerComponent],
+  imports: [RouterModule, FormsModule, SpinnerComponent, NgClass],
   template: `
     <div class="flex flex-col gap-gutter-xl">
-
+    
       <!-- Page Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div>
@@ -57,46 +57,48 @@ interface DisplayStaffRow {
             Configura sedes georreferenciadas, aforos e invita porteros para el escaneo QR en puerta.
           </p>
         </div>
-
+    
         <a
           routerLink="/venues/new"
           class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity self-start sm:self-auto"
-        >
+          >
           <i class="fa-solid fa-plus text-sm" aria-hidden="true"></i>
           <span>Nuevo Recinto</span>
         </a>
       </div>
-
+    
       <!-- Error Alert -->
-      <div
-        *ngIf="errorMessage()"
-        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center justify-between gap-3"
-      >
-        <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
-          <span>{{ errorMessage() }}</span>
+      @if (errorMessage()) {
+        <div
+          class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center justify-between gap-3"
+          >
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+          <button type="button" (click)="loadAll()" class="text-xs font-bold underline shrink-0">
+            Reintentar
+          </button>
         </div>
-        <button type="button" (click)="loadAll()" class="text-xs font-bold underline shrink-0">
-          Reintentar
-        </button>
-      </div>
-
+      }
+    
       <!-- Loading State -->
-      <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Cargando recintos y personal...
-        </p>
-      </div>
-
-      <ng-container *ngIf="!isLoading()">
+      @if (isLoading()) {
+        <div class="py-20 flex flex-col items-center justify-center gap-3">
+          <tf-spinner size="lg" />
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Cargando recintos y personal...
+          </p>
+        </div>
+      }
+    
+      @if (!isLoading()) {
         <!-- Venues Grid -->
         <section aria-label="Recintos configurados" class="flex flex-col gap-gutter-md">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
               Recintos y Configuraciones de Aforo ({{ filteredVenues().length }})
             </h2>
-
             <div class="relative w-full sm:w-72">
               <span class="absolute left-3 top-1/2 -translate-y-1/2 text-light-outline dark:text-dark-outline text-xs" aria-hidden="true">
                 <i class="fa-solid fa-magnifying-glass"></i>
@@ -109,122 +111,131 @@ interface DisplayStaffRow {
                 placeholder="Buscar recinto o dirección..."
                 aria-label="Buscar recinto"
                 class="w-full pl-9 pr-3.5 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
-              />
+                />
             </div>
           </div>
-
-          <div
-            *ngIf="filteredVenues().length === 0"
-            class="py-12 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-3"
-          >
-            <i class="fa-solid fa-location-dot text-3xl text-light-outline dark:text-dark-outline" aria-hidden="true"></i>
-            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {{ venues().length === 0
+          @if (filteredVenues().length === 0) {
+            <div
+              class="py-12 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-3"
+              >
+              <i class="fa-solid fa-location-dot text-3xl text-light-outline dark:text-dark-outline" aria-hidden="true"></i>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {{ venues().length === 0
                 ? 'Aún no hay recintos registrados.'
                 : 'Ningún recinto coincide con tu búsqueda.' }}
-            </p>
-            <a
-              *ngIf="venues().length === 0"
-              routerLink="/venues/new"
-              class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm font-bold"
-            >
-              Registrar Primer Recinto
-            </a>
-          </div>
-
-          <div *ngIf="filteredVenues().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
-            <article
-              *ngFor="let v of filteredVenues()"
-              class="h-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden flex flex-col justify-between"
-            >
-              <div>
-                <!-- Map Image or Placeholder -->
-                <div
-                  class="relative h-40 overflow-hidden"
-                  [ngClass]="!v.mapUrl ? 'bg-light-inverse-surface flex items-center justify-center' : ''"
-                >
-                  <img
-                    *ngIf="v.mapUrl"
-                    [src]="v.mapUrl"
-                    [alt]="'Mapa de ' + v.name"
-                    loading="lazy"
-                    decoding="async"
-                    class="w-full h-full object-cover"
-                  />
-                  <i
-                    *ngIf="!v.mapUrl"
-                    class="fa-solid fa-map-location-dot text-4xl text-light-tertiary/80"
-                    aria-hidden="true"
-                  ></i>
-
-                  <!-- Verified / In Review Badge -->
-                  <span
-                    *ngIf="v.verified"
-                    class="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-light-tertiary-container text-light-on-tertiary-container px-3 py-1 rounded-full font-label text-label-sm shadow-sm"
+              </p>
+              @if (venues().length === 0) {
+                <a
+                  routerLink="/venues/new"
+                  class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm font-bold"
                   >
-                    <i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i>
-                    <span>Verificado</span>
-                  </span>
-
-                  <span
-                    *ngIf="!v.verified"
-                    class="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container px-3 py-1 rounded-full font-label text-label-sm shadow-sm"
+                  Registrar Primer Recinto
+                </a>
+              }
+            </div>
+          }
+          @if (filteredVenues().length > 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+              @for (v of filteredVenues(); track v) {
+                <article
+                  class="h-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden flex flex-col justify-between"
                   >
-                    <span>En revisión</span>
-                  </span>
-                </div>
-
-                <!-- Card Body -->
-                <div class="p-5 flex flex-col gap-gutter-sm">
-                  <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                    {{ v.name }}
-                  </h3>
-                  <p *ngIf="v.address" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    <i class="fa-solid fa-location-dot mr-1.5" aria-hidden="true"></i>{{ v.address }}
-                  </p>
-                  <a
-                    *ngIf="v.coordsLabel && v.lat !== null && v.lng !== null"
-                    [href]="'https://www.google.com/maps/search/?api=1&query=' + v.lat + ',' + v.lng"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="font-mono text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline tabular-nums inline-flex items-center gap-1 self-start"
-                  >
-                    <span>{{ v.coordsLabel }}</span>
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
-                  </a>
-
-                  <div *ngIf="v.configs.length > 0" class="flex flex-wrap gap-2 pt-1">
-                    <span
-                      *ngFor="let cfg of v.configs"
-                      class="px-2.5 py-1 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
-                    >
-                      {{ cfg.label }}
-                    </span>
+                  <div>
+                    <!-- Map Image or Placeholder -->
+                    <div
+                      class="relative h-40 overflow-hidden"
+                      [ngClass]="!v.mapUrl ? 'bg-light-inverse-surface flex items-center justify-center' : ''"
+                      >
+                      @if (v.mapUrl) {
+                        <img
+                          [src]="v.mapUrl"
+                          [alt]="'Mapa de ' + v.name"
+                          loading="lazy"
+                          decoding="async"
+                          class="w-full h-full object-cover"
+                          />
+                      }
+                      @if (!v.mapUrl) {
+                        <i
+                          class="fa-solid fa-map-location-dot text-4xl text-light-tertiary/80"
+                          aria-hidden="true"
+                        ></i>
+                      }
+                      <!-- Verified / In Review Badge -->
+                      @if (v.verified) {
+                        <span
+                          class="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-light-tertiary-container text-light-on-tertiary-container px-3 py-1 rounded-full font-label text-label-sm shadow-sm"
+                          >
+                          <i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i>
+                          <span>Verificado</span>
+                        </span>
+                      }
+                      @if (!v.verified) {
+                        <span
+                          class="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container px-3 py-1 rounded-full font-label text-label-sm shadow-sm"
+                          >
+                          <span>En revisión</span>
+                        </span>
+                      }
+                    </div>
+                    <!-- Card Body -->
+                    <div class="p-5 flex flex-col gap-gutter-sm">
+                      <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                        {{ v.name }}
+                      </h3>
+                      @if (v.address) {
+                        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          <i class="fa-solid fa-location-dot mr-1.5" aria-hidden="true"></i>{{ v.address }}
+                        </p>
+                      }
+                      @if (v.coordsLabel && v.lat !== null && v.lng !== null) {
+                        <a
+                          [href]="'https://www.google.com/maps/search/?api=1&query=' + v.lat + ',' + v.lng"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="font-mono text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline tabular-nums inline-flex items-center gap-1 self-start"
+                          >
+                          <span>{{ v.coordsLabel }}</span>
+                          <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                        </a>
+                      }
+                      @if (v.configs.length > 0) {
+                        <div class="flex flex-wrap gap-2 pt-1">
+                          @for (cfg of v.configs; track cfg) {
+                            <span
+                              class="px-2.5 py-1 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
+                              >
+                              {{ cfg.label }}
+                            </span>
+                          }
+                        </div>
+                      }
+                      @if (v.configs.length === 0) {
+                        <p class="text-xs italic text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">
+                          Sin configuraciones de aforo definidas aún.
+                        </p>
+                      }
+                    </div>
                   </div>
-                  <p *ngIf="v.configs.length === 0" class="text-xs italic text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">
-                    Sin configuraciones de aforo definidas aún.
-                  </p>
-                </div>
-              </div>
-
-              <footer class="px-5 pb-4 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-end gap-2">
-                <a
-                  [routerLink]="['/venues', v.id]"
-                  class="px-3.5 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm font-semibold hover:bg-light-primary-container/50 transition-colors"
-                >
-                  Ver / Aforos
-                </a>
-                <a
-                  [routerLink]="['/venues', v.id, 'edit']"
-                  class="px-3.5 py-2 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm font-semibold hover:opacity-90 transition-opacity"
-                >
-                  Editar Sede
-                </a>
-              </footer>
-            </article>
-          </div>
+                  <footer class="px-5 pb-4 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-end gap-2">
+                    <a
+                      [routerLink]="['/venues', v.id]"
+                      class="px-3.5 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm font-semibold hover:bg-light-primary-container/50 transition-colors"
+                      >
+                      Ver / Aforos
+                    </a>
+                    <a
+                      [routerLink]="['/venues', v.id, 'edit']"
+                      class="px-3.5 py-2 rounded-md bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm font-semibold hover:opacity-90 transition-opacity"
+                      >
+                      Editar Sede
+                    </a>
+                  </footer>
+                </article>
+              }
+            </div>
+          }
         </section>
-
         <!-- Staff / Doormen Management -->
         <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-lg">
           <div>
@@ -235,116 +246,123 @@ interface DisplayStaffRow {
               Invita personal por correo electrónico para habilitarles el escáner QR en eventos específicos.
             </p>
           </div>
-
           <!-- Notice if no events yet -->
-          <div
-            *ngIf="artistEvents().length === 0"
-            class="p-4 rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <span>Crea al menos un evento para poder invitar y asignar porteros.</span>
-            <a routerLink="/events/new" class="font-label font-bold text-light-primary dark:text-dark-primary hover:underline shrink-0">
-              Crear Evento
-            </a>
-          </div>
-
-          <!-- Invite Form (only when real events exist) -->
-          <form
-            *ngIf="artistEvents().length > 0"
-            id="invite-form"
-            (submit)="onInviteSubmit($event)"
-            class="grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end"
-          >
-            <label class="md:col-span-5 flex flex-col gap-1">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Correo del portero</span>
-              <input
-                id="staff-email"
-                name="staffEmail"
-                type="email"
-                required
-                [(ngModel)]="inviteEmail"
-                placeholder="portero@correo.mx"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
-              />
-            </label>
-
-            <label class="md:col-span-4 flex flex-col gap-1">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Evento asignado</span>
-              <select
-                id="staff-event"
-                name="staffEvent"
-                [(ngModel)]="selectedEventId"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
-              >
-                <option *ngFor="let ev of artistEvents()" [value]="ev.id">
-                  {{ ev.name }}
-                </option>
-              </select>
-            </label>
-
-            <div class="md:col-span-3">
-              <button
-                type="submit"
-                [disabled]="isInviting() || !inviteEmail.trim() || !selectedEventId"
-                class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                <tf-spinner *ngIf="isInviting()" size="sm" color="white"></tf-spinner>
-                <i *ngIf="!isInviting()" class="fa-solid fa-user-plus text-sm" aria-hidden="true"></i>
-                <span>Invitar</span>
-              </button>
-            </div>
-          </form>
-
-          <!-- Empty Staff State -->
-          <div
-            *ngIf="artistEvents().length > 0 && realStaffRows().length === 0"
-            class="py-8 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-          >
-            Aún no has asignado ni invitado porteros a tus eventos.
-          </div>
-
-          <!-- Staff List -->
-          <div *ngIf="realStaffRows().length > 0" id="staff-list" class="flex flex-col gap-gutter-sm">
+          @if (artistEvents().length === 0) {
             <div
-              *ngFor="let row of realStaffRows()"
-              class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div class="flex flex-col gap-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                    {{ row.name }}
-                  </span>
-                  <span
-                    *ngIf="row.status === 'active'"
-                    class="inline-flex items-center gap-1 bg-light-tertiary-container text-light-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-label-sm"
-                  >
-                    <span>Activo</span>
-                  </span>
-                  <span
-                    *ngIf="row.status === 'pending'"
-                    class="inline-flex items-center bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant px-2.5 py-0.5 rounded-full font-label text-label-sm"
-                  >
-                    <span>Pendiente</span>
-                  </span>
-                </div>
-                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {{ row.emailOrSubtitle }} · {{ row.eventName }}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                (click)="onRemoveStaffRow(row)"
-                class="self-start sm:self-center px-3.5 py-1.5 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity"
+              class="p-4 rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <span>{{ row.status === 'active' ? 'Revocar' : 'Cancelar' }}</span>
-              </button>
+              <span>Crea al menos un evento para poder invitar y asignar porteros.</span>
+              <a routerLink="/events/new" class="font-label font-bold text-light-primary dark:text-dark-primary hover:underline shrink-0">
+                Crear Evento
+              </a>
             </div>
-          </div>
+          }
+          <!-- Invite Form (only when real events exist) -->
+          @if (artistEvents().length > 0) {
+            <form
+              id="invite-form"
+              (submit)="onInviteSubmit($event)"
+              class="grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end"
+              >
+              <label class="md:col-span-5 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Correo del portero</span>
+                <input
+                  id="staff-email"
+                  name="staffEmail"
+                  type="email"
+                  required
+                  [(ngModel)]="inviteEmail"
+                  placeholder="portero@correo.mx"
+                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+                  />
+              </label>
+              <label class="md:col-span-4 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Evento asignado</span>
+                <select
+                  id="staff-event"
+                  name="staffEvent"
+                  [(ngModel)]="selectedEventId"
+                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+                  >
+                  @for (ev of artistEvents(); track ev) {
+                    <option [value]="ev.id">
+                      {{ ev.name }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <div class="md:col-span-3">
+                <button
+                  type="submit"
+                  [disabled]="isInviting() || !inviteEmail.trim() || !selectedEventId"
+                  class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-50"
+                  >
+                  @if (isInviting()) {
+                    <tf-spinner size="sm" color="white" />
+                  }
+                  @if (!isInviting()) {
+                    <i class="fa-solid fa-user-plus text-sm" aria-hidden="true"></i>
+                  }
+                  <span>Invitar</span>
+                </button>
+              </div>
+            </form>
+          }
+          <!-- Empty Staff State -->
+          @if (artistEvents().length > 0 && realStaffRows().length === 0) {
+            <div
+              class="py-8 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+              Aún no has asignado ni invitado porteros a tus eventos.
+            </div>
+          }
+          <!-- Staff List -->
+          @if (realStaffRows().length > 0) {
+            <div id="staff-list" class="flex flex-col gap-gutter-sm">
+              @for (row of realStaffRows(); track row) {
+                <div
+                  class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                        {{ row.name }}
+                      </span>
+                      @if (row.status === 'active') {
+                        <span
+                          class="inline-flex items-center gap-1 bg-light-tertiary-container text-light-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-label-sm"
+                          >
+                          <span>Activo</span>
+                        </span>
+                      }
+                      @if (row.status === 'pending') {
+                        <span
+                          class="inline-flex items-center bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant px-2.5 py-0.5 rounded-full font-label text-label-sm"
+                          >
+                          <span>Pendiente</span>
+                        </span>
+                      }
+                    </div>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {{ row.emailOrSubtitle }} · {{ row.eventName }}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="onRemoveStaffRow(row)"
+                    class="self-start sm:self-center px-3.5 py-1.5 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity"
+                    >
+                    <span>{{ row.status === 'active' ? 'Revocar' : 'Cancelar' }}</span>
+                  </button>
+                </div>
+              }
+            </div>
+          }
         </section>
-      </ng-container>
-
+      }
+    
     </div>
-  `,
+    `,
 })
 export class VenueListComponent implements OnInit {
   private readonly venuesService = inject(VenuesService);

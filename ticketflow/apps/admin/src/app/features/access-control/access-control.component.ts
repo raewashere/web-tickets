@@ -6,11 +6,11 @@ import {
   signal,
   computed,
   effect,
-  ViewChild,
   ElementRef,
   PLATFORM_ID,
+  viewChild
 } from '@angular/core';
-import { isPlatformBrowser, CommonModule } from '@angular/common';
+import { isPlatformBrowser, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
@@ -49,7 +49,7 @@ interface DisplayLogEntry {
 @Component({
   selector: 'app-access-control',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, SpinnerComponent],
+  imports: [FormsModule, RouterModule, SpinnerComponent, NgClass],
   template: `
     <div class="flex flex-col gap-gutter-xl">
       <!-- Top Header & Event Selector -->
@@ -69,7 +69,7 @@ interface DisplayLogEntry {
                   ? 'bg-light-tertiary-container text-light-on-tertiary-container border-light-tertiary/40 dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container dark:border-dark-tertiary/40'
                   : 'bg-light-error-container text-light-on-error-container border-light-error/40 dark:bg-dark-error-container dark:text-dark-on-error-container dark:border-dark-error/40'
               "
-            >
+              >
               <i
                 class="fa-solid text-xs"
                 [ngClass]="offlineCache.isOnline() ? 'fa-wifi' : 'fa-plug-circle-xmark'"
@@ -82,84 +82,91 @@ interface DisplayLogEntry {
             Valida boletos en puerta en tiempo real o en modo offline.
           </p>
         </div>
-
-        <div *ngIf="!isLoading() && events().length > 0" class="flex flex-wrap items-center gap-gutter-sm">
-          <!-- Selector (Admin/Artist, or Doorman assigned to multiple events) -->
-          <select
-            *ngIf="!isDoormanMode() || events().length > 1"
-            aria-label="Seleccionar evento activo"
-            [ngModel]="selectedEventId()"
-            (ngModelChange)="onEventChanged($event)"
-            class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg focus:outline-none focus:ring-2 focus:ring-light-primary"
-          >
-            <option *ngFor="let ev of events()" [value]="ev.id">
-              {{ formatEventOption(ev) }}
-            </option>
-          </select>
-
-          <!-- Assigned Event Pill (Doorman with a single assigned event) -->
-          <div
-            *ngIf="isDoormanMode() && events().length === 1 && selectedEvent() as assignedEv"
-            class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg"
-          >
-            {{ formatEventOption(assignedEv) }}
+    
+        @if (!isLoading() && events().length > 0) {
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <!-- Selector (Admin/Artist, or Doorman assigned to multiple events) -->
+            @if (!isDoormanMode() || events().length > 1) {
+              <select
+                aria-label="Seleccionar evento activo"
+                [ngModel]="selectedEventId()"
+                (ngModelChange)="onEventChanged($event)"
+                class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg focus:outline-none focus:ring-2 focus:ring-light-primary"
+                >
+                @for (ev of events(); track ev) {
+                  <option [value]="ev.id">
+                    {{ formatEventOption(ev) }}
+                  </option>
+                }
+              </select>
+            }
+            <!-- Assigned Event Pill (Doorman with a single assigned event) -->
+            @if (isDoormanMode() && events().length === 1 && selectedEvent(); as assignedEv) {
+              <div
+                class="px-3.5 py-2.5 rounded-md bg-light-surface-container text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-lg"
+                >
+                {{ formatEventOption(assignedEv) }}
+              </div>
+            }
+            <button
+              type="button"
+              (click)="refreshStatsAndLogs()"
+              aria-label="Actualizar estadísticas"
+              class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+              >
+              <i class="fa-solid fa-rotate text-sm" aria-hidden="true"></i>
+            </button>
           </div>
-
-          <button
-            type="button"
-            (click)="refreshStatsAndLogs()"
-            aria-label="Actualizar estadísticas"
-            class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-          >
-            <i class="fa-solid fa-rotate text-sm" aria-hidden="true"></i>
-          </button>
-        </div>
+        }
       </div>
-
+    
       <!-- Loading State -->
-      <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Cargando eventos disponibles para control de acceso...
-        </p>
-      </div>
-
-      <!-- Empty State: No Published Events -->
-      <div
-        *ngIf="!isLoading() && events().length === 0"
-        class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
-      >
-        <div class="w-16 h-16 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center text-2xl">
-          <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
-        </div>
-        <div class="space-y-1 max-w-md">
-          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-            {{ isDoormanMode() ? 'Sin evento asignado' : 'No tienes eventos activos' }}
-          </h2>
+      @if (isLoading()) {
+        <div class="py-20 flex flex-col items-center justify-center gap-3">
+          <tf-spinner size="lg" />
           <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {{ isDoormanMode()
-              ? 'Solicita al organizador que te asigne como portero de un evento publicado.'
-              : 'Publica un evento primero para habilitar el escáner QR en puerta.' }}
+            Cargando eventos disponibles para control de acceso...
           </p>
         </div>
-        <a
-          *ngIf="!isDoormanMode()"
-          routerLink="/events/new"
-          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
-        >
-          <i class="fa-solid fa-plus" aria-hidden="true"></i>
-          <span>Crear Evento</span>
-        </a>
-      </div>
-
+      }
+    
+      <!-- Empty State: No Published Events -->
+      @if (!isLoading() && events().length === 0) {
+        <div
+          class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
+          >
+          <div class="w-16 h-16 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center text-2xl">
+            <i class="fa-solid fa-qrcode" aria-hidden="true"></i>
+          </div>
+          <div class="space-y-1 max-w-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              {{ isDoormanMode() ? 'Sin evento asignado' : 'No tienes eventos activos' }}
+            </h2>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {{ isDoormanMode()
+              ? 'Solicita al organizador que te asigne como portero de un evento publicado.'
+              : 'Publica un evento primero para habilitar el escáner QR en puerta.' }}
+            </p>
+          </div>
+          @if (!isDoormanMode()) {
+            <a
+              routerLink="/events/new"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
+              >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>Crear Evento</span>
+            </a>
+          }
+        </div>
+      }
+    
       <!-- Active Event Scanner & Stats -->
-      <ng-container *ngIf="!isLoading() && selectedEventId()">
-
+      @if (!isLoading() && selectedEventId()) {
         <!-- Offline Mode Control Bar -->
         <section
           aria-label="Modo offline y sincronización"
           class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-gutter-md"
-        >
+          >
           <div class="flex items-start gap-3 min-w-0">
             <span
               class="inline-flex items-center justify-center w-10 h-10 rounded-lg shrink-0"
@@ -170,7 +177,7 @@ interface DisplayLogEntry {
                   ? 'bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container'
                   : 'bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant'
               "
-            >
+              >
               <i
                 class="fa-solid"
                 [ngClass]="!offlineCache.isOnline() ? 'fa-cloud-arrow-down' : 'fa-shield-halved'"
@@ -180,60 +187,65 @@ interface DisplayLogEntry {
             <div class="min-w-0">
               <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
                 {{
-                  !offlineCache.isOnline()
-                    ? 'Modo Offline Activo'
-                    : cacheSummary()
-                    ? 'Respaldo Offline Listo'
-                    : 'Modo Offline (PWA)'
+                !offlineCache.isOnline()
+                ? 'Modo Offline Activo'
+                : cacheSummary()
+                ? 'Respaldo Offline Listo'
+                : 'Modo Offline (PWA)'
                 }}
               </p>
               <p
                 id="offline-cache-meta"
                 class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-              >
-                <ng-container *ngIf="cacheSummary() as summary; else noCacheMeta">
+                >
+                @if (cacheSummary(); as summary) {
                   <span class="font-mono text-mono-md tabular-nums font-semibold text-light-on-surface dark:text-dark-on-surface">
                     {{ summary.totalOrders }}
                   </span>
                   {{ summary.totalOrders === 1 ? 'orden en caché' : 'órdenes en caché' }}
                   · Última descarga:
                   <span class="font-mono text-mono-md tabular-nums">{{ formatCacheTime(summary.cachedAt) }}</span>
-                </ng-container>
-                <ng-template #noCacheMeta>
+                } @else {
                   Sin caché local para este evento. Descarga las órdenes confirmadas antes de perder conexión.
-                </ng-template>
+                }
               </p>
             </div>
           </div>
-
           <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
-            <button
-              id="sync-offline-btn"
-              *ngIf="pendingSyncCount() > 0"
-              type="button"
-              (click)="syncPendingOfflineScans()"
-              [disabled]="!offlineCache.isOnline() || isSyncingOffline()"
-              class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              <tf-spinner *ngIf="isSyncingOffline()" size="sm"></tf-spinner>
-              <i *ngIf="!isSyncingOffline()" class="fa-solid fa-cloud-arrow-up text-xs" aria-hidden="true"></i>
-              <span>Sincronizar ({{ pendingSyncCount() }})</span>
-            </button>
-
+            @if (pendingSyncCount() > 0) {
+              <button
+                id="sync-offline-btn"
+                type="button"
+                (click)="syncPendingOfflineScans()"
+                [disabled]="!offlineCache.isOnline() || isSyncingOffline()"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
+                >
+                @if (isSyncingOffline()) {
+                  <tf-spinner size="sm" />
+                }
+                @if (!isSyncingOffline()) {
+                  <i class="fa-solid fa-cloud-arrow-up text-xs" aria-hidden="true"></i>
+                }
+                <span>Sincronizar ({{ pendingSyncCount() }})</span>
+              </button>
+            }
             <button
               id="prepare-offline-btn"
               type="button"
               (click)="prepareOfflineCache()"
               [disabled]="!offlineCache.isOnline() || isPreparingOffline()"
               class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              <tf-spinner *ngIf="isPreparingOffline()" size="sm" color="white"></tf-spinner>
-              <i *ngIf="!isPreparingOffline()" class="fa-solid fa-download text-xs" aria-hidden="true"></i>
+              >
+              @if (isPreparingOffline()) {
+                <tf-spinner size="sm" color="white" />
+              }
+              @if (!isPreparingOffline()) {
+                <i class="fa-solid fa-download text-xs" aria-hidden="true"></i>
+              }
               <span>{{ isPreparingOffline() ? 'Descargando...' : 'Preparar modo offline' }}</span>
             </button>
           </div>
         </section>
-
         <!-- 4 Real Attendance KPIs -->
         <section aria-label="Resumen de asistencia" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col gap-1">
@@ -242,21 +254,18 @@ interface DisplayLogEntry {
               {{ stats().totalSoldTickets }}
             </p>
           </article>
-
           <article class="bg-light-primary-container/60 dark:bg-dark-primary-container/50 border border-light-primary/30 dark:border-dark-primary/30 rounded-xl p-4 flex flex-col gap-1">
             <span class="font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container">Ingresados en puerta</span>
             <p id="checkin-counter" class="font-mono text-headline-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
               {{ stats().totalCheckedIn }}
             </p>
           </article>
-
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col gap-1">
             <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Por ingresar</span>
             <p class="font-mono text-headline-md font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
               {{ pendingTickets() }}
             </p>
           </article>
-
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col gap-1">
             <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Afluencia</span>
             <p class="font-mono text-headline-md font-bold text-light-primary dark:text-dark-primary tabular-nums">
@@ -264,13 +273,10 @@ interface DisplayLogEntry {
             </p>
           </article>
         </section>
-
         <!-- Two-Column Scanner + Check-in Log -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
-
           <!-- Left Column: Camera Viewfinder & Validation Result -->
           <section class="lg:col-span-6 flex flex-col gap-gutter-md">
-
             <!-- Camera Viewfinder -->
             <div class="bg-light-inverse-surface text-light-inverse-on-surface rounded-xl p-6 flex flex-col items-center gap-gutter-md shadow-lg">
               <div class="w-full flex items-center justify-between gap-2">
@@ -278,19 +284,20 @@ interface DisplayLogEntry {
                   <i class="fa-solid fa-camera" aria-hidden="true"></i>
                   <span>
                     {{ isCameraActive() ? 'Cámara activa' : 'Visor listo' }}
-                    <ng-container *ngIf="doorsOpenLabel()"> · Puertas {{ doorsOpenLabel() }}</ng-container>
+                    @if (doorsOpenLabel()) {
+                      · Puertas {{ doorsOpenLabel() }}
+                    }
                   </span>
                 </span>
                 <button
                   type="button"
                   (click)="toggleCamera()"
                   class="font-label text-label-sm text-light-inverse-on-surface/85 hover:text-light-tertiary transition-colors inline-flex items-center gap-1.5"
-                >
+                  >
                   <i class="fa-solid text-xs" [ngClass]="isCameraActive() ? 'fa-stop' : 'fa-video'" aria-hidden="true"></i>
                   <span>{{ isCameraActive() ? 'Detener cámara' : 'Activar cámara' }}</span>
                 </button>
               </div>
-
               <!-- Viewfinder Frame -->
               <div
                 role="button"
@@ -300,7 +307,7 @@ interface DisplayLogEntry {
                 (keydown.enter)="!isCameraActive() && startCamera()"
                 (keydown.space)="$event.preventDefault(); !isCameraActive() && startCamera()"
                 class="relative w-full max-w-xs aspect-square rounded-xl border-2 border-light-tertiary/60 bg-light-inverse-on-surface/5 flex flex-col items-center justify-center gap-3 p-6 overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-light-tertiary"
-              >
+                >
                 <video
                   #videoEl
                   playsinline
@@ -309,74 +316,80 @@ interface DisplayLogEntry {
                   class="absolute inset-0 w-full h-full object-cover"
                   [class.hidden]="!isCameraActive()"
                 ></video>
-
                 <!-- Active camera scanning reticle -->
-                <div
-                  *ngIf="isCameraActive()"
-                  class="relative z-10 w-48 h-48 border-2 border-light-tertiary/80 rounded-lg pointer-events-none shadow-[0_0_0_9999px_rgba(33,11,44,0.45)]"
-                ></div>
-
+                @if (isCameraActive()) {
+                  <div
+                    class="relative z-10 w-48 h-48 border-2 border-light-tertiary/80 rounded-lg pointer-events-none shadow-[0_0_0_9999px_rgba(33,11,44,0.45)]"
+                  ></div>
+                }
                 <!-- Placeholder when camera is off -->
-                <ng-container *ngIf="!isCameraActive()">
+                @if (!isCameraActive()) {
                   <i class="fa-solid fa-qrcode text-6xl text-light-tertiary/80" aria-hidden="true"></i>
                   <p class="font-body text-body-sm text-light-inverse-on-surface/80 text-center">
                     Toca aquí o pulsa "Activar cámara" para escanear códigos QR
                   </p>
-                </ng-container>
+                }
               </div>
             </div>
-
             <!-- Validation Result Card (Idle or Real Result) -->
-            <div
-              *ngIf="displayBanner() as banner"
-              id="scan-result"
-              role="status"
-              aria-live="polite"
-              class="border border-light-outline-variant/40 dark:border-dark-outline-variant/40 rounded-xl p-5 flex items-start gap-4 transition-colors duration-state-change"
-              [ngClass]="resultCardClasses()"
-            >
-              <span
-                id="scan-icon-wrap"
-                class="inline-flex items-center justify-center w-11 h-11 rounded-full shrink-0"
-                [ngClass]="resultIconWrapClasses()"
-              >
-                <i id="scan-icon" class="text-xl" [ngClass]="resultIconClass()" aria-hidden="true"></i>
-              </span>
-              <div class="flex flex-col gap-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 id="scan-title" class="font-title text-title-lg">{{ banner.title }}</h2>
-                  <span *ngIf="banner.code" id="scan-code" class="font-mono text-mono-md font-semibold">{{ banner.code }}</span>
-                  <span
-                    *ngIf="lastResultWasOffline()"
-                    id="offline-validated-badge"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm"
+            @if (displayBanner(); as banner) {
+              <div
+                id="scan-result"
+                role="status"
+                aria-live="polite"
+                class="border border-light-outline-variant/40 dark:border-dark-outline-variant/40 rounded-xl p-5 flex items-start gap-4 transition-colors duration-state-change"
+                [ngClass]="resultCardClasses()"
+                >
+                <span
+                  id="scan-icon-wrap"
+                  class="inline-flex items-center justify-center w-11 h-11 rounded-full shrink-0"
+                  [ngClass]="resultIconWrapClasses()"
                   >
-                    <i class="fa-solid fa-shield-halved text-xs" aria-hidden="true"></i>
-                    <span>Validado Offline</span>
-                  </span>
-                </div>
-                <p id="scan-detail" class="font-body text-body-sm">
-                  {{ banner.detail }}
-                </p>
-                <!-- Full order items breakdown -->
-                <div *ngIf="lastResult()?.items?.length" class="mt-2 flex flex-wrap gap-1.5">
-                  <span
-                    *ngFor="let item of lastResult()!.items"
-                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/10 text-xs font-mono font-semibold"
-                  >
-                    {{ item.quantity }}× {{ item.ticket_type_name }}
-                    <span *ngIf="item.sku" class="opacity-75">({{ item.sku }})</span>
-                  </span>
+                  <i id="scan-icon" class="text-xl" [ngClass]="resultIconClass()" aria-hidden="true"></i>
+                </span>
+                <div class="flex flex-col gap-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="scan-title" class="font-title text-title-lg">{{ banner.title }}</h2>
+                    @if (banner.code) {
+                      <span id="scan-code" class="font-mono text-mono-md font-semibold">{{ banner.code }}</span>
+                    }
+                    @if (lastResultWasOffline()) {
+                      <span
+                        id="offline-validated-badge"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm"
+                        >
+                        <i class="fa-solid fa-shield-halved text-xs" aria-hidden="true"></i>
+                        <span>Validado Offline</span>
+                      </span>
+                    }
+                  </div>
+                  <p id="scan-detail" class="font-body text-body-sm">
+                    {{ banner.detail }}
+                  </p>
+                  <!-- Full order items breakdown -->
+                  @if (lastResult()?.items?.length) {
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                      @for (item of lastResult()!.items; track item) {
+                        <span
+                          class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/10 text-xs font-mono font-semibold"
+                          >
+                          {{ item.quantity }}× {{ item.ticket_type_name }}
+                          @if (item.sku) {
+                            <span class="opacity-75">({{ item.sku }})</span>
+                          }
+                        </span>
+                      }
+                    </div>
+                  }
                 </div>
               </div>
-            </div>
-
+            }
             <!-- Manual Code Lookup -->
             <form
               id="manual-form"
               (submit)="onManualSubmit($event)"
               class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm"
-            >
+              >
               <input
                 id="manual-input"
                 name="manualCode"
@@ -385,19 +398,19 @@ interface DisplayLogEntry {
                 aria-label="Código manual de boleto"
                 placeholder="Ingreso manual: TICKETFLOW-AUTH-..."
                 class="flex-1 px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md focus:outline-none focus:ring-2 focus:ring-light-primary"
-              />
+                />
               <button
                 type="submit"
                 [disabled]="isValidating() || !manualCodeInput.trim()"
                 class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                <tf-spinner *ngIf="isValidating()" size="sm" color="white"></tf-spinner>
+                >
+                @if (isValidating()) {
+                  <tf-spinner size="sm" color="white" />
+                }
                 <span>Validar QR</span>
               </button>
             </form>
-
           </section>
-
           <!-- Right Column: Recent Check-in Log -->
           <section class="lg:col-span-6 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
             <div class="flex items-center justify-between gap-2">
@@ -408,70 +421,75 @@ interface DisplayLogEntry {
                 {{ displayLogs().length }} escaneos
               </span>
             </div>
-
-            <div
-              *ngIf="displayLogs().length === 0"
-              class="py-12 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
-            >
-              <i class="fa-solid fa-clipboard-list text-3xl opacity-40 mb-2 block" aria-hidden="true"></i>
-              <p class="font-body text-body-sm">Aún no se han escaneado boletos para este evento.</p>
-            </div>
-
-            <div *ngIf="displayLogs().length > 0" id="checkin-log" class="flex flex-col gap-gutter-sm">
+            @if (displayLogs().length === 0) {
               <div
-                *ngFor="let entry of displayLogs()"
-                class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-3.5 flex items-center justify-between gap-3"
-              >
-                <div class="flex items-center gap-3 min-w-0">
-                  <i
-                    *ngIf="entry.state === 'valid'"
-                    class="fa-solid fa-circle-check text-light-primary dark:text-dark-primary shrink-0"
-                    aria-hidden="true"
-                  ></i>
-                  <i
-                    *ngIf="entry.state === 'used'"
-                    class="fa-solid fa-triangle-exclamation text-light-tertiary shrink-0"
-                    aria-hidden="true"
-                  ></i>
-                  <i
-                    *ngIf="entry.state === 'invalid'"
-                    class="fa-solid fa-circle-xmark text-light-error dark:text-dark-error shrink-0"
-                    aria-hidden="true"
-                  ></i>
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
-                        {{ entry.title }}
-                      </p>
-                      <span
-                        *ngIf="entry.offline"
-                        class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
-                      >
-                        Validado Offline
-                      </span>
-                    </div>
-                    <p
-                      class="font-body text-body-sm truncate"
-                      [ngClass]="entry.state === 'invalid' ? 'text-light-error dark:text-dark-error' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'"
-                    >
-                      {{ entry.subtitle }}
-                    </p>
-                  </div>
-                </div>
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
-                  {{ entry.relativeTime }}
-                </span>
+                class="py-12 px-4 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                >
+                <i class="fa-solid fa-clipboard-list text-3xl opacity-40 mb-2 block" aria-hidden="true"></i>
+                <p class="font-body text-body-sm">Aún no se han escaneado boletos para este evento.</p>
               </div>
-            </div>
+            }
+            @if (displayLogs().length > 0) {
+              <div id="checkin-log" class="flex flex-col gap-gutter-sm">
+                @for (entry of displayLogs(); track entry) {
+                  <div
+                    class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-3.5 flex items-center justify-between gap-3"
+                    >
+                    <div class="flex items-center gap-3 min-w-0">
+                      @if (entry.state === 'valid') {
+                        <i
+                          class="fa-solid fa-circle-check text-light-primary dark:text-dark-primary shrink-0"
+                          aria-hidden="true"
+                        ></i>
+                      }
+                      @if (entry.state === 'used') {
+                        <i
+                          class="fa-solid fa-triangle-exclamation text-light-tertiary shrink-0"
+                          aria-hidden="true"
+                        ></i>
+                      }
+                      @if (entry.state === 'invalid') {
+                        <i
+                          class="fa-solid fa-circle-xmark text-light-error dark:text-dark-error shrink-0"
+                          aria-hidden="true"
+                        ></i>
+                      }
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
+                            {{ entry.title }}
+                          </p>
+                          @if (entry.offline) {
+                            <span
+                              class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
+                              >
+                              Validado Offline
+                            </span>
+                          }
+                        </div>
+                        <p
+                          class="font-body text-body-sm truncate"
+                          [ngClass]="entry.state === 'invalid' ? 'text-light-error dark:text-dark-error' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'"
+                          >
+                          {{ entry.subtitle }}
+                        </p>
+                      </div>
+                    </div>
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                      {{ entry.relativeTime }}
+                    </span>
+                  </div>
+                }
+              </div>
+            }
           </section>
-
         </div>
-      </ng-container>
+      }
     </div>
-  `,
+    `,
 })
 export class AccessControlComponent implements OnInit, OnDestroy {
-  @ViewChild('videoEl') videoEl?: ElementRef<HTMLVideoElement>;
+  readonly videoEl = viewChild<ElementRef<HTMLVideoElement>>('videoEl');
 
   private readonly accessControl = inject(AccessControlService);
   private readonly supabase = inject(SupabaseService);
@@ -946,9 +964,10 @@ export class AccessControlComponent implements OnInit, OnDestroy {
 
       this.cameraInitTimerId = setTimeout(() => {
         this.cameraInitTimerId = null;
-        if (this.isDestroyed || !this.videoEl?.nativeElement || !this.mediaStream) return;
-        this.videoEl.nativeElement.srcObject = this.mediaStream;
-        this.videoEl.nativeElement.play().catch((playErr) => {
+        const videoEl = this.videoEl();
+        if (this.isDestroyed || !videoEl?.nativeElement || !this.mediaStream) return;
+        videoEl.nativeElement.srcObject = this.mediaStream;
+        videoEl.nativeElement.play().catch((playErr) => {
           console.warn('[access-control] Video play interrupted:', playErr);
         });
         this.startScanLoop();
@@ -1002,8 +1021,9 @@ export class AccessControlComponent implements OnInit, OnDestroy {
     }
 
     this.scanIntervalId = setInterval(async () => {
-      if (!this.videoEl?.nativeElement || this.isValidating() || !detector) return;
-      const video = this.videoEl.nativeElement;
+      const videoEl = this.videoEl();
+      if (!videoEl?.nativeElement || this.isValidating() || !detector) return;
+      const video = videoEl.nativeElement;
       if (video.readyState < video.HAVE_CURRENT_DATA) return;
 
       try {

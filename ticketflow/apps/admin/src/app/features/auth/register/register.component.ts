@@ -5,6 +5,6 @@ import { LoginComponent } from '../login/login.component';
   selector: 'app-register',
   standalone: true,
   imports: [LoginComponent],
-  template: `<app-login></app-login>`,
+  template: `<app-login />`,
 })
 export class RegisterComponent {}

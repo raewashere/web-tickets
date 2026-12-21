@@ -1,21 +1,20 @@
 import {
   Component,
-  Input,
-  Output,
-  EventEmitter,
   OnInit,
   OnDestroy,
   signal,
   computed,
   inject,
+  input,
+  output
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { ToastService } from '@ticketflow/shared-ui';
 
 @Component({
   selector: 'store-countdown-timer',
   standalone: true,
-  imports: [CommonModule],
+  imports: [NgClass],
   template: `
     <div
       class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg font-label text-label-sm transition-colors duration-state-change border"
@@ -44,8 +43,8 @@ import { ToastService } from '@ticketflow/shared-ui';
   `,
 })
 export class CountdownTimerComponent implements OnInit, OnDestroy {
-  @Input({ required: true }) expiryTime!: number; // Unix timestamp in ms
-  @Output() timerExpired = new EventEmitter<void>();
+  readonly expiryTime = input.required<number>(); // Unix timestamp in ms
+  readonly timerExpired = output<void>();
 
   private readonly toast = inject(ToastService);
   private hasWarned = false;
@@ -78,7 +77,7 @@ export class CountdownTimerComponent implements OnInit, OnDestroy {
 
   private updateRemaining(): void {
     const now = Date.now();
-    const diff = Math.max(0, Math.floor((this.expiryTime - now) / 1000));
+    const diff = Math.max(0, Math.floor((this.expiryTime() - now) / 1000));
     this.remainingSeconds.set(diff);
 
     if (diff >= 120) {

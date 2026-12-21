@@ -1,15 +1,15 @@
-import { Component, Input, forwardRef } from '@angular/core';
+import { Component, forwardRef, input } from '@angular/core';
 import {
   ControlValueAccessor,
   NG_VALUE_ACCESSOR,
   ReactiveFormsModule,
 } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+
 
 @Component({
   selector: 'tf-input',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [ReactiveFormsModule],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -19,44 +19,51 @@ import { CommonModule } from '@angular/common';
   ],
   template: `
     <div class="flex flex-col gap-1">
-      <label *ngIf="label" [for]="inputId" class="text-sm font-semibold text-on-surface">
-        {{ label }}
-        <span *ngIf="required" class="text-error ml-0.5">*</span>
-      </label>
+      @if (label(); as labelText) {
+        <label [for]="inputId()" class="text-sm font-semibold text-on-surface">
+          {{ labelText }}
+          @if (required()) {
+            <span class="text-error ml-0.5">*</span>
+          }
+        </label>
+      }
       <input
-        [id]="inputId"
-        [type]="type"
-        [placeholder]="placeholder"
+        [id]="inputId()"
+        [type]="type()"
+        [placeholder]="placeholder()"
         [disabled]="isDisabled"
         [value]="value"
         [class]="inputClasses"
         (input)="onInput($event)"
         (blur)="onTouched()"
-      />
-      <p *ngIf="hint && !error" class="text-xs text-on-surface-variant">{{ hint }}</p>
-      <p *ngIf="error" class="text-xs text-error font-medium">{{ error }}</p>
+        />
+      @if (hint() && !error()) {
+        <p class="text-xs text-on-surface-variant">{{ hint() }}</p>
+      }
+      @if (error(); as errorText) {
+        <p class="text-xs text-error font-medium">{{ errorText }}</p>
+      }
     </div>
-  `,
+    `,
 })
 export class InputComponent implements ControlValueAccessor {
-  @Input() label?: string;
-  @Input() placeholder = '';
-  @Input() type = 'text';
-  @Input() hint?: string;
-  @Input() error?: string;
-  @Input() required = false;
-  @Input() inputId = `tf-input-${Math.random().toString(36).slice(2)}`;
+  readonly label = input<string>();
+  readonly placeholder = input('');
+  readonly type = input('text');
+  readonly hint = input<string>();
+  readonly error = input<string>();
+  readonly required = input(false);
+  readonly inputId = input(`tf-input-${Math.random().toString(36).slice(2)}`);
 
   value = '';
   isDisabled = false;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  onChange = (_: string) => {};
-  onTouched = () => {};
+  onChange: (value: string) => void = () => undefined;
+  onTouched: () => void = () => undefined;
 
   get inputClasses(): string {
     const base =
       'w-full rounded-xl border px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50 disabled:cursor-not-allowed bg-surface';
-    return this.error
+    return this.error()
       ? `${base} border-error focus:border-error focus:ring-error/20`
       : `${base} border-outline/50 focus:border-primary`;
   }

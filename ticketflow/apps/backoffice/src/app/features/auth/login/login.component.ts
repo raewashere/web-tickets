@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SupabaseService, AuthService } from '@ticketflow/data-access';
@@ -7,7 +7,7 @@ import { SupabaseService, AuthService } from '@ticketflow/data-access';
 @Component({
   selector: 'app-backoffice-login',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   template: `
     <div class="min-h-screen bg-light-inverse-surface text-light-inverse-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-body antialiased flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
       <!-- Brand Mark Above Card -->
@@ -22,7 +22,7 @@ import { SupabaseService, AuthService } from '@ticketflow/data-access';
           <span class="font-label text-label-sm text-light-inverse-on-surface/70">Backoffice Global</span>
         </div>
       </div>
-
+    
       <!-- Centered Auth Card -->
       <main class="w-full max-w-md bg-light-surface-container text-light-on-surface dark:bg-dark-surface-container dark:text-dark-on-surface rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-6 sm:p-8 shadow-xl flex flex-col gap-gutter-lg">
         <!-- Header -->
@@ -38,33 +38,34 @@ import { SupabaseService, AuthService } from '@ticketflow/data-access';
             Acceso exclusivo para Super Administradores de BoletoCoqueto.
           </p>
         </div>
-
+    
         <!-- Error message -->
-        <div
-          *ngIf="errorMessage()"
-          class="p-3.5 rounded-md bg-light-error-container dark:bg-dark-error-container border border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm flex items-center gap-2.5"
-        >
-          <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
-          <span>{{ errorMessage() }}</span>
-        </div>
-
+        @if (errorMessage()) {
+          <div
+            class="p-3.5 rounded-md bg-light-error-container dark:bg-dark-error-container border border-light-error/30 dark:border-dark-error/30 text-light-on-error-container dark:text-dark-on-error-container font-body text-body-sm flex items-center gap-2.5"
+            >
+            <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+    
         <!-- Google OAuth Button -->
         <button
           type="button"
           (click)="loginWithGoogle()"
           [disabled]="isLoading()"
           class="w-full inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-50"
-        >
+          >
           <i class="fa-brands fa-google" aria-hidden="true"></i>
           <span>Iniciar sesión con Google</span>
         </button>
-
+    
         <div class="flex items-center gap-3">
           <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
           <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">o con credenciales</span>
           <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
         </div>
-
+    
         <!-- Form Email/Password -->
         <form (ngSubmit)="loginWithEmail()" class="flex flex-col gap-gutter-md">
           <label class="flex flex-col gap-1.5">
@@ -76,9 +77,9 @@ import { SupabaseService, AuthService } from '@ticketflow/data-access';
               required
               placeholder="admin@boletocoqueto.com"
               class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-            />
+              />
           </label>
-
+    
           <label class="flex flex-col gap-1.5">
             <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Contraseña</span>
             <input
@@ -88,26 +89,32 @@ import { SupabaseService, AuthService } from '@ticketflow/data-access';
               required
               placeholder="••••••••"
               class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-            />
+              />
           </label>
-
+    
           <button
             type="submit"
             [disabled]="isLoading() || !email || !password"
             class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity disabled:opacity-50 mt-1"
-          >
-            <span *ngIf="isLoading()">Verificando permisos...</span>
-            <span *ngIf="!isLoading()">Entrar al Backoffice</span>
-            <i *ngIf="!isLoading()" class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
+            >
+            @if (isLoading()) {
+              <span>Verificando permisos...</span>
+            }
+            @if (!isLoading()) {
+              <span>Entrar al Backoffice</span>
+            }
+            @if (!isLoading()) {
+              <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
+            }
           </button>
         </form>
       </main>
-
+    
       <p class="mt-6 font-label text-label-sm text-light-inverse-on-surface/70 text-center">
         boletocoqueto.com · Consola central de administración y finanzas en MXN
       </p>
     </div>
-  `,
+    `,
 })
 export class BackofficeLoginComponent {
   private readonly supabase = inject(SupabaseService).client;

@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule } from '@angular/router';
 import { SeoService } from '../../core/services/seo.service';
 
@@ -31,7 +31,7 @@ interface CalculatorPreset {
 @Component({
   selector: 'store-sell-tickets',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RouterModule],
   template: `
     <div class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
       <!-- B2B Hero -->

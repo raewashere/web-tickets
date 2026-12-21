@@ -1,11 +1,11 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { RouterModule } from '@angular/router';
 
 @Component({
   selector: 'store-footer',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RouterModule],
   template: `
     <!-- Shared Store App Footer -->
     <footer class="bg-light-inverse-surface text-light-inverse-on-surface border-t border-light-outline-variant/20">

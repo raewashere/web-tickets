@@ -1,15 +1,15 @@
-import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, input } from '@angular/core';
+
 
 export type SkeletonVariant = 'text' | 'title' | 'avatar' | 'card' | 'event-card' | 'button';
 
 @Component({
   selector: 'tf-skeleton',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <!-- Event Card Skeleton Preset -->
-    <ng-container *ngIf="variant === 'event-card'">
+    @if (variant() === 'event-card') {
       <div class="rounded-3xl border border-slate-200 dark:border-dark-outline-variant bg-white dark:bg-dark-surface-container overflow-hidden shadow-sm animate-pulse">
         <div class="aspect-[16/9] bg-slate-200 dark:bg-dark-surface-variant"></div>
         <div class="p-5 space-y-3">
@@ -22,31 +22,32 @@ export type SkeletonVariant = 'text' | 'title' | 'avatar' | 'card' | 'event-card
           </div>
         </div>
       </div>
-    </ng-container>
-
+    }
+    
     <!-- Card Skeleton Preset -->
-    <ng-container *ngIf="variant === 'card'">
+    @if (variant() === 'card') {
       <div class="rounded-2xl border border-slate-200 dark:border-dark-outline-variant bg-white dark:bg-dark-surface-container p-6 space-y-4 animate-pulse">
         <div class="h-5 bg-slate-200 dark:bg-dark-surface-variant rounded w-1/3"></div>
         <div class="h-4 bg-slate-200 dark:bg-dark-surface-variant rounded w-full"></div>
         <div class="h-4 bg-slate-200 dark:bg-dark-surface-variant rounded w-2/3"></div>
       </div>
-    </ng-container>
-
+    }
+    
     <!-- Custom / Primitive Skeletons -->
-    <div
-      *ngIf="variant !== 'event-card' && variant !== 'card'"
-      [class]="skeletonClasses"
-      [style.width]="width"
-      [style.height]="height"
-    ></div>
-  `,
+    @if (variant() !== 'event-card' && variant() !== 'card') {
+      <div
+        [class]="skeletonClasses"
+        [style.width]="width()"
+        [style.height]="height()"
+      ></div>
+    }
+    `,
 })
 export class SkeletonComponent {
-  @Input() variant: SkeletonVariant = 'text';
-  @Input() width?: string;
-  @Input() height?: string;
-  @Input() customClass = '';
+  readonly variant = input<SkeletonVariant>('text');
+  readonly width = input<string>();
+  readonly height = input<string>();
+  readonly customClass = input('');
 
   get skeletonClasses(): string {
     const base = 'animate-pulse bg-slate-200 dark:bg-slate-700 rounded-xl inline-block';
@@ -58,6 +59,6 @@ export class SkeletonComponent {
       'event-card': '',
       button: 'h-10 w-28 rounded-xl',
     };
-    return `${base} ${variantMap[this.variant] || ''} ${this.customClass}`.trim();
+    return `${base} ${variantMap[this.variant()] || ''} ${this.customClass()}`.trim();
   }
 }

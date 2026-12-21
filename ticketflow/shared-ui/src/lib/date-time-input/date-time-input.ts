@@ -1,13 +1,13 @@
 import {
   Component,
   ElementRef,
-  ViewChild,
   computed,
   forwardRef,
   input,
   signal,
+  viewChild
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import {
   AbstractControl,
   ControlValueAccessor,
@@ -144,7 +144,7 @@ export function formatTime24Keystroke(raw: string, previous: string): string {
 @Component({
   selector: 'tf-date-time-input',
   standalone: true,
-  imports: [CommonModule],
+  imports: [NgClass],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -182,8 +182,8 @@ export function formatTime24Keystroke(raw: string, previous: string): string {
                 ? 'border-light-error dark:border-dark-error focus:ring-light-error dark:focus:ring-dark-error'
                 : 'border-light-outline-variant dark:border-dark-outline-variant focus:ring-light-primary dark:focus:ring-dark-primary'
             "
-          />
-
+            />
+    
           <!-- Hidden native date picker synced to dd/MM/yyyy -->
           <input
             #nativeDatePicker
@@ -194,8 +194,8 @@ export function formatTime24Keystroke(raw: string, previous: string): string {
             [disabled]="disabled()"
             (change)="onNativeDatePicked($event)"
             class="sr-only"
-          />
-
+            />
+    
           <button
             type="button"
             [disabled]="disabled()"
@@ -203,61 +203,65 @@ export function formatTime24Keystroke(raw: string, previous: string): string {
             title="Elegir fecha en calendario"
             aria-label="Abrir calendario"
             class="absolute inset-y-0 right-0 px-3 flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors disabled:opacity-40"
-          >
+            >
             <i class="fa-regular fa-calendar text-sm" aria-hidden="true"></i>
           </button>
         </div>
-
+    
         <!-- Optional 24h HH:mm time input -->
-        <div *ngIf="includeTime()" class="relative w-28 shrink-0">
-          <input
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            maxlength="5"
-            placeholder="20:00"
-            [value]="timeText()"
-            [disabled]="disabled()"
-            [required]="required()"
-            aria-label="Hora en formato 24 horas (HH:mm)"
-            [attr.aria-invalid]="hasTimeError() ? 'true' : null"
-            (input)="onTimeTextInput($event)"
-            (blur)="onFieldBlur()"
-            class="w-full pl-3 pr-8 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline focus:outline-none focus:ring-2 font-mono text-mono-md tabular-nums transition-colors disabled:opacity-50"
+        @if (includeTime()) {
+          <div class="relative w-28 shrink-0">
+            <input
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="5"
+              placeholder="20:00"
+              [value]="timeText()"
+              [disabled]="disabled()"
+              [required]="required()"
+              aria-label="Hora en formato 24 horas (HH:mm)"
+              [attr.aria-invalid]="hasTimeError() ? 'true' : null"
+              (input)="onTimeTextInput($event)"
+              (blur)="onFieldBlur()"
+              class="w-full pl-3 pr-8 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline focus:outline-none focus:ring-2 font-mono text-mono-md tabular-nums transition-colors disabled:opacity-50"
             [ngClass]="
               hasTimeError()
                 ? 'border-light-error dark:border-dark-error focus:ring-light-error dark:focus:ring-dark-error'
                 : 'border-light-outline-variant dark:border-dark-outline-variant focus:ring-light-primary dark:focus:ring-dark-primary'
             "
-          />
-          <span
-            class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-light-on-surface-variant/75 dark:text-dark-on-surface-variant/75"
-            aria-hidden="true"
-          >
-            <i class="fa-regular fa-clock text-xs"></i>
-          </span>
-        </div>
+              />
+            <span
+              class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-light-on-surface-variant/75 dark:text-dark-on-surface-variant/75"
+              aria-hidden="true"
+              >
+              <i class="fa-regular fa-clock text-xs"></i>
+            </span>
+          </div>
+        }
       </div>
-
+    
       <!-- Validation hint or readable es-MX preview -->
-      <p
-        *ngIf="hasValidationError()"
-        class="font-body text-xs text-light-error dark:text-dark-error"
-      >
-        {{ validationErrorText() }}
-      </p>
-
-      <p
-        *ngIf="showPreview() && !hasValidationError() && readablePreview()"
-        class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant"
-      >
-        {{ readablePreview() }}
-      </p>
+      @if (hasValidationError()) {
+        <p
+          class="font-body text-xs text-light-error dark:text-dark-error"
+          >
+          {{ validationErrorText() }}
+        </p>
+      }
+    
+      @if (showPreview() && !hasValidationError() && readablePreview()) {
+        <p
+          class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant"
+          >
+          {{ readablePreview() }}
+        </p>
+      }
     </div>
-  `,
+    `,
 })
 export class DateTimeInputComponent implements ControlValueAccessor, Validator {
-  @ViewChild('nativeDatePicker') nativeDatePicker?: ElementRef<HTMLInputElement>;
+  readonly nativeDatePicker = viewChild<ElementRef<HTMLInputElement>>('nativeDatePicker');
 
   readonly includeTime = input<boolean>(true);
   readonly required = input<boolean>(false);
@@ -272,9 +276,9 @@ export class DateTimeInputComponent implements ControlValueAccessor, Validator {
   readonly disabled = signal(false);
   readonly touched = signal(false);
 
-  private onChange: (value: string) => void = () => {};
-  private onTouched: () => void = () => {};
-  private onValidatorChange: () => void = () => {};
+  private onChange: (value: string) => void = () => undefined;
+  private onTouched: () => void = () => undefined;
+  private onValidatorChange: () => void = () => undefined;
 
   readonly hasDateError = computed(() => {
     const raw = this.dateText().trim();
@@ -366,7 +370,8 @@ export class DateTimeInputComponent implements ControlValueAccessor, Validator {
     this.onValidatorChange = fn;
   }
 
-  validate(_control: AbstractControl): ValidationErrors | null {
+  validate(_control?: AbstractControl): ValidationErrors | null {
+    void _control;
     const rawDate = this.dateText().trim();
     const rawTime = this.timeText().trim();
 
@@ -386,7 +391,7 @@ export class DateTimeInputComponent implements ControlValueAccessor, Validator {
   }
 
   openCalendarPicker(): void {
-    const el = this.nativeDatePicker?.nativeElement;
+    const el = this.nativeDatePicker()?.nativeElement;
     if (!el || this.disabled()) return;
     if (typeof el.showPicker === 'function') {
       try {

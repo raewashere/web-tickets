@@ -1,24 +1,23 @@
 import {
   Component,
-  Input,
-  Output,
-  EventEmitter,
   OnInit,
-  OnChanges,
-  SimpleChanges,
+  effect,
   inject,
   signal,
+  linkedSignal,
+  input,
+  output
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass, DecimalPipe } from '@angular/common';
 import {
   ReactiveFormsModule,
   FormBuilder,
   FormGroup,
   Validators,
 } from '@angular/forms';
-import { TicketsService, UpsertTicketTypeDto } from '../tickets.service';
+import { TicketsService } from '../tickets.service';
 import { AuthService } from '@ticketflow/data-access';
-import type { TicketTypeWithAvailability, TicketType } from '@ticketflow/models';
+import type { TicketType } from '@ticketflow/models';
 import { SpinnerComponent } from '@ticketflow/shared-ui';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
@@ -26,11 +25,12 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
   selector: 'app-ticket-type-form',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     SpinnerComponent,
     RouterModule,
-  ],
+    DecimalPipe,
+    NgClass
+],
   template: `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
       <div class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant">
@@ -38,7 +38,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
         <div class="flex items-center justify-between px-6 py-4 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
           <div>
             <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              {{ ticket ? 'Editar Tipo de Boleto' : 'Nuevo Tipo de Boleto' }}
+              {{ activeTicket() ? 'Editar Tipo de Boleto' : 'Nuevo Tipo de Boleto' }}
             </h3>
             <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
               Define la tarifa, SKU, aforo y descripción para esta localidad.
@@ -48,93 +48,100 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
             type="button"
             (click)="onCancel()"
             class="w-8 h-8 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant flex items-center justify-center transition-colors"
-          >
+            >
             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
-
+    
         <!-- Body Form -->
         <form [formGroup]="ticketForm" (ngSubmit)="onSubmit()" class="p-6 flex flex-col gap-4">
           <!-- Error alert -->
-          <div
-            *ngIf="errorMessage()"
-            class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-2"
-          >
-            <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
-            <span>{{ errorMessage() }}</span>
-          </div>
-
+          @if (errorMessage()) {
+            <div
+              class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-2"
+              >
+              <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+    
           <!-- Name -->
           <div>
-            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
+            <label for="ticketTypeNameInput" class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Nombre de la Localidad *
             </label>
             <input
+              id="ticketTypeNameInput"
               type="text"
               formControlName="name"
               (input)="onNameChange()"
               placeholder="Ej. VIP Front Row, Preferente A, General"
               class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-            />
-            <p
-              *ngIf="ticketForm.get('name')?.touched && ticketForm.get('name')?.invalid"
-              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
-            >
-              El nombre del boleto es obligatorio.
-            </p>
+              />
+            @if (ticketForm.get('name')?.touched && ticketForm.get('name')?.invalid) {
+              <p
+                class="font-body text-xs text-light-error dark:text-dark-error mt-1"
+                >
+                El nombre del boleto es obligatorio.
+              </p>
+            }
           </div>
-
+    
           <!-- SKU -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+              <label for="ticketTypeSkuInput" class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
                 Código SKU único *
               </label>
               <button
                 type="button"
                 (click)="autoSuggestSku()"
                 class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline font-semibold inline-flex items-center gap-1"
-              >
+                >
                 <i class="fa-solid fa-wand-magic-sparkles text-xs" aria-hidden="true"></i> Sugerir SKU
               </button>
             </div>
             <input
+              id="ticketTypeSkuInput"
               type="text"
               formControlName="sku"
               placeholder="Ej. VIP-01, GEN-100"
               class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md uppercase"
-            />
-            <p
-              *ngIf="ticketForm.get('sku')?.touched && ticketForm.get('sku')?.invalid"
-              class="font-body text-xs text-light-error dark:text-dark-error mt-1"
-            >
-              El SKU es obligatorio y debe ser único para este show.
-            </p>
+              />
+            @if (ticketForm.get('sku')?.touched && ticketForm.get('sku')?.invalid) {
+              <p
+                class="font-body text-xs text-light-error dark:text-dark-error mt-1"
+                >
+                El SKU es obligatorio y debe ser único para este show.
+              </p>
+            }
           </div>
-
+    
           <!-- Price and Stock Row -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Price -->
             <div>
-              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
+              <label for="ticketTypePriceInput" class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Precio de Venta ($ MXN) *
               </label>
               <input
+                id="ticketTypePriceInput"
                 type="number"
                 min="0"
                 step="0.01"
                 formControlName="price"
                 placeholder="500.00"
                 class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
-              />
+                />
             </div>
-
+    
             <!-- Stock -->
             <div>
-              <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
+              <label for="ticketTypeStockInput" class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
                 Boletos Disponibles (Stock) *
               </label>
               <input
+                id="ticketTypeStockInput"
                 type="number"
                 min="1"
                 [max]="remainingCapacity !== null ? remainingCapacity : null"
@@ -142,36 +149,39 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
                 formControlName="stock"
                 placeholder="100"
                 class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
-              />
+                />
               <!-- Venue capacity helper -->
-              <div *ngIf="venueCapacity !== null" class="mt-2 p-2.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 font-body text-[11px] space-y-0.5">
-                <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span>Aforo total del recinto:</span>
-                  <span class="font-mono font-bold tabular-nums">{{ venueCapacity }}</span>
-                </div>
-                <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span>Asignados en otras localidades:</span>
-                  <span class="font-mono font-bold tabular-nums">{{ usedStock }}</span>
-                </div>
-                <div
-                  class="flex justify-between font-bold pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60"
+              @if (venueCapacity() !== null) {
+                <div class="mt-2 p-2.5 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 font-body text-[11px] space-y-0.5">
+                  <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span>Aforo total del recinto:</span>
+                    <span class="font-mono font-bold tabular-nums">{{ venueCapacity() }}</span>
+                  </div>
+                  <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span>Asignados en otras localidades:</span>
+                    <span class="font-mono font-bold tabular-nums">{{ usedStock() }}</span>
+                  </div>
+                  <div
+                    class="flex justify-between font-bold pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60"
                   [ngClass]="(remainingCapacity ?? 0) > 0
                     ? 'text-light-primary dark:text-dark-primary'
                     : 'text-light-error dark:text-dark-error'"
-                >
-                  <span>Disponibles para esta localidad:</span>
-                  <span class="font-mono tabular-nums">{{ remainingCapacity }}</span>
+                    >
+                    <span>Disponibles para esta localidad:</span>
+                    <span class="font-mono tabular-nums">{{ remainingCapacity }}</span>
+                  </div>
                 </div>
-              </div>
-              <p
-                *ngIf="ticketForm.get('stock')?.errors?.['max']"
-                class="font-body text-xs text-light-error dark:text-dark-error mt-1 font-semibold"
-              >
-                El stock supera la capacidad disponible del recinto (máx. {{ remainingCapacity }} boletos).
-              </p>
+              }
+              @if (ticketForm.get('stock')?.errors?.['max']) {
+                <p
+                  class="font-body text-xs text-light-error dark:text-dark-error mt-1 font-semibold"
+                  >
+                  El stock supera la capacidad disponible del recinto (máx. {{ remainingCapacity }} boletos).
+                </p>
+              }
             </div>
           </div>
-
+    
           <!-- Live Commission Calculation Box -->
           <div class="p-4 rounded-lg bg-light-primary-container/60 dark:bg-dark-primary-container/50 border border-light-outline-variant/70 dark:border-dark-outline-variant/70 space-y-1.5 text-xs">
             <div class="flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -187,20 +197,21 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
               <span class="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">\${{ getCommission().netToArtist | number:'1.2-2' }}</span>
             </div>
           </div>
-
+    
           <!-- Description -->
           <div>
-            <label class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
+            <label for="ticketTypeDescInput" class="block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface mb-1.5">
               Beneficios / Qué incluye (opcional)
             </label>
             <textarea
+              id="ticketTypeDescInput"
               formControlName="description"
               rows="2"
               placeholder="Ej. Acceso preferencial, foto con el artista, póster de regalo..."
               class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm resize-none"
             ></textarea>
           </div>
-
+    
           <!-- Active checkbox -->
           <div class="flex items-center gap-3 p-3 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
             <input
@@ -208,12 +219,12 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
               id="is_active"
               formControlName="is_active"
               class="w-4 h-4 rounded text-light-primary focus:ring-light-primary border-light-outline-variant cursor-pointer"
-            />
+              />
             <label for="is_active" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer select-none">
               Habilitado para la venta en taquilla pública
             </label>
           </div>
-
+    
           <!-- Footer Actions -->
           <div class="flex items-center justify-end gap-3 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
             <button
@@ -221,35 +232,42 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
               (click)="onCancel()"
               [disabled]="isSubmitting()"
               class="px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-50"
-            >
+              >
               Cancelar
             </button>
-
+    
             <button
               type="submit"
               [disabled]="ticketForm.invalid || isSubmitting()"
               class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              <span *ngIf="!isSubmitting()">{{ ticket ? 'Guardar Cambios' : 'Crear Boleto' }}</span>
-              <span *ngIf="isSubmitting()" class="inline-flex items-center gap-2">
-                <tf-spinner size="sm" color="white"></tf-spinner>
-                <span>Guardando...</span>
-              </span>
+              >
+              @if (!isSubmitting()) {
+                <span>{{ activeTicket() ? 'Guardar Cambios' : 'Crear Boleto' }}</span>
+              }
+              @if (isSubmitting()) {
+                <span class="inline-flex items-center gap-2">
+                  <tf-spinner size="sm" color="white" />
+                  <span>Guardando...</span>
+                </span>
+              }
             </button>
           </div>
         </form>
       </div>
     </div>
-  `,
+    `,
 })
-export class TicketTypeFormComponent implements OnInit, OnChanges {
-  @Input({ required: false }) eventId!: string;
-  @Input() ticket: TicketType | null = null;
-  @Input() venueCapacity: number | null = null;
-  @Input() usedStock = 0;
+export class TicketTypeFormComponent implements OnInit {
+  readonly eventId = input<string>('');
+  readonly ticket = input<TicketType | null>(null);
+  readonly venueCapacity = input<number | null>(null);
+  readonly usedStock = input(0);
 
-  @Output() saved = new EventEmitter<TicketType>();
-  @Output() cancelled = new EventEmitter<void>();
+  readonly resolvedEventId = linkedSignal(() => this.eventId());
+  readonly activeTicket = linkedSignal(() => this.ticket());
+
+  readonly saved = output<TicketType>();
+  readonly cancelled = output<void>();
 
   private readonly fb = inject(FormBuilder);
   private readonly ticketsService = inject(TicketsService);
@@ -257,7 +275,7 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  /** true when rendered as a routed page (not as a modal @Input component) */
+  /** true when rendered as a routed page (not as a modal input component) */
   readonly isPageMode = signal(false);
 
   readonly isSubmitting = signal(false);
@@ -266,10 +284,26 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
 
   ticketForm: FormGroup = this.initForm();
 
+  constructor() {
+    effect(() => {
+      this.activeTicket();
+      this.populateForm();
+    });
+
+    effect(() => {
+      this.venueCapacity();
+      this.usedStock();
+      this.activeTicket();
+      this.updateStockValidator();
+    });
+  }
+
   get remainingCapacity(): number | null {
-    if (this.venueCapacity === null) return null;
-    const myCurrentStock = this.ticket ? Number(this.ticket.stock || 0) : 0;
-    return Math.max(0, this.venueCapacity - this.usedStock + myCurrentStock);
+    const cap = this.venueCapacity();
+    if (cap === null) return null;
+    const current = this.activeTicket();
+    const myCurrentStock = current ? Number(current.stock || 0) : 0;
+    return Math.max(0, cap - this.usedStock() + myCurrentStock);
   }
 
   ngOnInit(): void {
@@ -277,15 +311,15 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
     const routeEventId = this.route.snapshot.paramMap.get('id');
     const routeTid = this.route.snapshot.paramMap.get('tid');
 
-    if (routeEventId && !this.eventId) {
-      this.eventId = routeEventId;
+    if (routeEventId && !this.resolvedEventId()) {
+      this.resolvedEventId.set(routeEventId);
       this.isPageMode.set(true);
 
       if (routeTid) {
         // Edit mode: load existing ticket type
         this.isLoadingTicket.set(true);
         this.ticketsService.getTicketTypeById(routeTid).then((tt) => {
-          this.ticket = tt;
+          this.activeTicket.set(tt);
           this.populateForm();
           this.isLoadingTicket.set(false);
         }).catch(() => {
@@ -297,15 +331,6 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
       }
     } else {
       this.populateForm();
-    }
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['ticket'] && !changes['ticket'].firstChange) {
-      this.populateForm();
-    }
-    if (changes['venueCapacity'] || changes['usedStock'] || changes['ticket']) {
-      this.updateStockValidator();
     }
   }
 
@@ -335,14 +360,15 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
   }
 
   private populateForm(): void {
-    if (this.ticket) {
+    const current = this.activeTicket();
+    if (current) {
       this.ticketForm.patchValue({
-        name: this.ticket.name,
-        sku: this.ticket.sku,
-        price: this.ticket.price,
-        stock: this.ticket.stock,
-        description: this.ticket.description || '',
-        is_active: this.ticket.is_active,
+        name: current.name,
+        sku: current.sku,
+        price: current.price,
+        stock: current.stock,
+        description: current.description || '',
+        is_active: current.is_active,
       });
     } else {
       this.ticketForm.reset({
@@ -357,7 +383,7 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
   }
 
   onNameChange(): void {
-    if (!this.ticket && !this.ticketForm.get('sku')?.dirty) {
+    if (!this.activeTicket() && !this.ticketForm.get('sku')?.dirty) {
       const name = this.ticketForm.get('name')?.value || '';
       if (name.length >= 3) {
         this.ticketForm.patchValue({
@@ -382,7 +408,7 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
 
   onCancel(): void {
     if (this.isPageMode()) {
-      this.router.navigate(['/events', this.eventId, 'tickets']);
+      this.router.navigate(['/events', this.resolvedEventId(), 'tickets']);
     } else {
       this.cancelled.emit();
     }
@@ -396,13 +422,15 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
 
     const val = this.ticketForm.value;
     const userId = this.authService.user()?.id;
+    const currentTicket = this.activeTicket();
+    const targetEventId = this.resolvedEventId();
 
     try {
-      if (this.ticket) {
+      if (currentTicket) {
         const updated = await this.ticketsService.updateTicketType(
-          this.ticket.id,
+          currentTicket.id,
           {
-            event_id: this.eventId,
+            event_id: targetEventId,
             name: val.name,
             sku: val.sku,
             price: Number(val.price),
@@ -413,14 +441,14 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
           userId
         );
         if (this.isPageMode()) {
-          this.router.navigate(['/events', this.eventId, 'tickets']);
+          this.router.navigate(['/events', targetEventId, 'tickets']);
         } else {
           this.saved.emit(updated);
         }
       } else {
         const created = await this.ticketsService.createTicketType(
           {
-            event_id: this.eventId,
+            event_id: targetEventId,
             name: val.name,
             sku: val.sku,
             price: Number(val.price),
@@ -431,7 +459,7 @@ export class TicketTypeFormComponent implements OnInit, OnChanges {
           userId
         );
         if (this.isPageMode()) {
-          this.router.navigate(['/events', this.eventId, 'tickets']);
+          this.router.navigate(['/events', targetEventId, 'tickets']);
         } else {
           this.saved.emit(created);
         }

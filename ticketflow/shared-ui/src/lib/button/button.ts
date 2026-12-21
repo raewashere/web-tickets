@@ -1,5 +1,5 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'accent' | 'outline';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -7,26 +7,28 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 @Component({
   selector: 'tf-button',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <button
-      [type]="type"
-      [disabled]="disabled || loading"
+      [type]="type()"
+      [disabled]="disabled() || loading()"
       [class]="buttonClasses"
-      (click)="onClick.emit($event)"
-    >
-      <span *ngIf="loading" class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2"></span>
-      <ng-content></ng-content>
+      (click)="buttonClick.emit($event)"
+      >
+      @if (loading()) {
+        <span class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2"></span>
+      }
+      <ng-content />
     </button>
-  `,
+    `,
 })
 export class ButtonComponent {
-  @Input() variant: ButtonVariant = 'primary';
-  @Input() size: ButtonSize = 'md';
-  @Input() disabled = false;
-  @Input() loading = false;
-  @Input() type: 'button' | 'submit' | 'reset' = 'button';
-  @Output() onClick = new EventEmitter<MouseEvent>();
+  readonly variant = input<ButtonVariant>('primary');
+  readonly size = input<ButtonSize>('md');
+  readonly disabled = input(false);
+  readonly loading = input(false);
+  readonly type = input<'button' | 'submit' | 'reset'>('button');
+  readonly buttonClick = output<MouseEvent>();
 
   get buttonClasses(): string {
     const base =
@@ -48,6 +50,6 @@ export class ButtonComponent {
       outline: 'bg-transparent text-on-surface border border-outline hover:bg-on-surface/5 focus:ring-primary',
     };
 
-    return `${base} ${sizes[this.size]} ${variants[this.variant]}`;
+    return `${base} ${sizes[this.size()]} ${variants[this.variant()]}`;
   }
 }

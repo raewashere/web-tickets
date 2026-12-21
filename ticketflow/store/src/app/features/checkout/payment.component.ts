@@ -6,7 +6,7 @@ import {
   signal,
   PLATFORM_ID,
 } from '@angular/core';
-import { isPlatformBrowser, CommonModule } from '@angular/common';
+import { isPlatformBrowser, DatePipe, DecimalPipe } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { CheckoutService } from './checkout.service';
 import { MetaPixelService } from '../../core/services/meta-pixel.service';
@@ -52,14 +52,15 @@ interface PayPalButtonsOptions {
   selector: 'store-payment',
   standalone: true,
   imports: [
-    CommonModule,
     RouterModule,
     CountdownTimerComponent,
     SpinnerComponent,
-  ],
+    DatePipe,
+    DecimalPipe
+],
   template: `
     <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-gutter-lg">
-
+    
       <!-- Steps Indicator -->
       <div class="flex items-center justify-center gap-3 sm:gap-6 font-label text-label-sm">
         <a routerLink="/checkout" class="flex items-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors">
@@ -79,41 +80,39 @@ interface PayPalButtonsOptions {
           <span>Boletos Emitidos</span>
         </div>
       </div>
-
+    
       <!-- Empty Cart Fallback -->
-      <div
-        *ngIf="!checkout.cart()"
-        class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
-      >
-        <i class="fa-solid fa-triangle-exclamation text-4xl text-light-tertiary" aria-hidden="true"></i>
-        <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          No se encontró una orden activa en el carrito.
-        </p>
-        <a
-          routerLink="/search"
-          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shadow-sm"
-        >
-          Ir a la Cartelera
-        </a>
-      </div>
-
-      <ng-container *ngIf="checkout.cart() as cart">
+      @if (!checkout.cart()) {
+        <div
+          class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
+          >
+          <i class="fa-solid fa-triangle-exclamation text-4xl text-light-tertiary" aria-hidden="true"></i>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No se encontró una orden activa en el carrito.
+          </p>
+          <a
+            routerLink="/search"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shadow-sm"
+            >
+            Ir a la Cartelera
+          </a>
+        </div>
+      }
+    
+      @if (checkout.cart(); as cart) {
         <!-- Top Bar -->
         <div class="flex flex-wrap items-center justify-between gap-gutter-sm pb-4 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
           <a
             routerLink="/checkout"
             class="inline-flex items-center gap-2 font-label text-label-lg text-light-on-surface/85 dark:text-dark-on-surface/85 hover:text-light-primary dark:hover:text-dark-primary transition-colors"
-          >
+            >
             <i class="fa-solid fa-arrow-left text-sm" aria-hidden="true"></i>
             <span>Volver al resumen</span>
           </a>
-
-          <store-countdown-timer
-            [expiryTime]="checkout.expiryTime()"
+          <store-countdown-timer [expiryTime]="checkout.expiryTime()"
             (timerExpired)="onTimerExpired()"
-          ></store-countdown-timer>
+           />
         </div>
-
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
           <!-- Left: Payment Gateway -->
           <div class="lg:col-span-7 flex flex-col gap-gutter-lg">
@@ -132,100 +131,101 @@ interface PayPalButtonsOptions {
                   <span>TLS 256-bit</span>
                 </span>
               </div>
-
               <!-- Error alert -->
-              <div
-                *ngIf="errorMessage()"
-                class="p-4 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center gap-2.5"
-              >
-                <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
-                <span>{{ errorMessage() }}</span>
-              </div>
-
-              <!-- Processing overlay -->
-              <div
-                *ngIf="isProcessing()"
-                class="flex flex-col items-center justify-center py-10 gap-4"
-              >
-                <tf-spinner size="lg" color="primary"></tf-spinner>
-                <p class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                  {{ processingMessage() }}
-                </p>
-              </div>
-
-              <!-- 1. Zero-cost courtesy flow -->
-              <div
-                *ngIf="checkout.total() === 0 && !isProcessing()"
-                class="p-6 rounded-xl bg-light-secondary-container/50 dark:bg-dark-secondary-container/40 border border-light-secondary/40 dark:border-dark-secondary/40 text-center flex flex-col items-center gap-3"
-              >
-                <div class="w-12 h-12 rounded-full bg-light-tertiary text-light-on-tertiary flex items-center justify-center text-xl">
-                  <i class="fa-solid fa-gift" aria-hidden="true"></i>
+              @if (errorMessage()) {
+                <div
+                  class="p-4 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center gap-2.5"
+                  >
+                  <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+                  <span>{{ errorMessage() }}</span>
                 </div>
-                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                  Cortesía 100% Bonificada
-                </h2>
-                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
-                  Tu orden tiene un costo de <strong>$0.00 MXN</strong> gracias al cupón o cortesía aplicado. No requieres ingresar métodos de pago.
-                </p>
-                <button
-                  type="button"
-                  class="w-full sm:w-auto px-6 py-3 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm mt-2"
-                  [disabled]="isProcessing()"
-                  (click)="processCourtesyOrder()"
-                >
-                  Canjear y Obtener Mis Boletos Gratis
-                </button>
-              </div>
-
-              <!-- 2. PayPal Smart Buttons (renders when total > 0) -->
-              <div *ngIf="checkout.total() > 0 && !isProcessing()" class="flex flex-col gap-4">
-                <div class="p-5 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low flex flex-col gap-4">
-                  <div class="flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                      <i class="fa-brands fa-paypal text-2xl text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
-                      <div>
-                        <span class="font-title text-body-md font-bold text-light-on-surface dark:text-dark-on-surface block">
-                          PayPal Express Checkout
-                        </span>
-                        <span class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          Paga con tarjeta de débito/crédito (Visa, Mastercard, AMEX) o tu cuenta PayPal, sin necesidad de registrarte
-                        </span>
-                      </div>
-                    </div>
-                    <span class="font-label text-label-sm font-semibold text-light-on-primary-container dark:text-dark-on-primary-container bg-light-primary-container dark:bg-dark-primary-container px-2.5 py-1 rounded-full">
-                      Seguro
-                    </span>
-                  </div>
-
-                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Total a pagar:
-                    <strong class="font-mono text-mono-md font-bold text-light-primary dark:text-dark-primary">
-                      \${{ checkout.total() | number:'1.2-2' }} MXN
-                    </strong>
+              }
+              <!-- Processing overlay -->
+              @if (isProcessing()) {
+                <div
+                  class="flex flex-col items-center justify-center py-10 gap-4"
+                  >
+                  <tf-spinner size="lg" color="primary" />
+                  <p class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                    {{ processingMessage() }}
                   </p>
-
-                  <!-- PayPal SDK renders its buttons here -->
-                  <div id="paypal-button-container" class="min-h-[55px]">
-                    <div *ngIf="paypalLoading()" class="flex items-center justify-center py-4 gap-2">
-                      <tf-spinner size="sm" color="primary"></tf-spinner>
-                      <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        Cargando botones de pago...
+                </div>
+              }
+              <!-- 1. Zero-cost courtesy flow -->
+              @if (checkout.total() === 0 && !isProcessing()) {
+                <div
+                  class="p-6 rounded-xl bg-light-secondary-container/50 dark:bg-dark-secondary-container/40 border border-light-secondary/40 dark:border-dark-secondary/40 text-center flex flex-col items-center gap-3"
+                  >
+                  <div class="w-12 h-12 rounded-full bg-light-tertiary text-light-on-tertiary flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-gift" aria-hidden="true"></i>
+                  </div>
+                  <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                    Cortesía 100% Bonificada
+                  </h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
+                    Tu orden tiene un costo de <strong>$0.00 MXN</strong> gracias al cupón o cortesía aplicado. No requieres ingresar métodos de pago.
+                  </p>
+                  <button
+                    type="button"
+                    class="w-full sm:w-auto px-6 py-3 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity shadow-sm mt-2"
+                    [disabled]="isProcessing()"
+                    (click)="processCourtesyOrder()"
+                    >
+                    Canjear y Obtener Mis Boletos Gratis
+                  </button>
+                </div>
+              }
+              <!-- 2. PayPal Smart Buttons (renders when total > 0) -->
+              @if (checkout.total() > 0 && !isProcessing()) {
+                <div class="flex flex-col gap-4">
+                  <div class="p-5 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low flex flex-col gap-4">
+                    <div class="flex items-center justify-between gap-3">
+                      <div class="flex items-center gap-3">
+                        <i class="fa-brands fa-paypal text-2xl text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+                        <div>
+                          <span class="font-title text-body-md font-bold text-light-on-surface dark:text-dark-on-surface block">
+                            PayPal Express Checkout
+                          </span>
+                          <span class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            Paga con tarjeta de débito/crédito (Visa, Mastercard, AMEX) o tu cuenta PayPal, sin necesidad de registrarte
+                          </span>
+                        </div>
+                      </div>
+                      <span class="font-label text-label-sm font-semibold text-light-on-primary-container dark:text-dark-on-primary-container bg-light-primary-container dark:bg-dark-primary-container px-2.5 py-1 rounded-full">
+                        Seguro
                       </span>
                     </div>
-                    <div
-                      *ngIf="!paypalLoading() && paypalError()"
-                      class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-xs text-center"
-                    >
-                      <i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>
-                      {{ paypalError() }}
-                      <button type="button" (click)="retryPayPal()" class="ml-2 underline font-bold">
-                        Reintentar
-                      </button>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Total a pagar:
+                      <strong class="font-mono text-mono-md font-bold text-light-primary dark:text-dark-primary">
+                        \${{ checkout.total() | number:'1.2-2' }} MXN
+                      </strong>
+                    </p>
+                    <!-- PayPal SDK renders its buttons here -->
+                    <div id="paypal-button-container" class="min-h-[55px]">
+                      @if (paypalLoading()) {
+                        <div class="flex items-center justify-center py-4 gap-2">
+                          <tf-spinner size="sm" color="primary" />
+                          <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            Cargando botones de pago...
+                          </span>
+                        </div>
+                      }
+                      @if (!paypalLoading() && paypalError()) {
+                        <div
+                          class="p-3.5 rounded-lg bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-xs text-center"
+                          >
+                          <i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>
+                          {{ paypalError() }}
+                          <button type="button" (click)="retryPayPal()" class="ml-2 underline font-bold">
+                            Reintentar
+                          </button>
+                        </div>
+                      }
                     </div>
                   </div>
                 </div>
-              </div>
-
+              }
               <!-- Cancel Button -->
               <div class="pt-2 text-center">
                 <button
@@ -233,53 +233,56 @@ interface PayPalButtonsOptions {
                   (click)="cancelCheckout()"
                   [disabled]="isProcessing()"
                   class="font-label text-label-sm font-bold text-light-error dark:text-dark-error hover:underline disabled:opacity-40"
-                >
+                  >
                   Cancelar reserva y regresar a la cartelera
                 </button>
               </div>
             </section>
           </div>
-
           <!-- Right: Order Summary & QR Notice -->
           <aside class="lg:col-span-5 lg:sticky lg:top-24 flex flex-col gap-gutter-md">
             <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4 shadow-sm">
               <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface pb-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
                 Resumen de Compra
               </h2>
-
               <div class="flex flex-col gap-1">
                 <p class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
                   {{ cart.eventName }}
                 </p>
-                <p *ngIf="cart.venueName" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {{ cart.venueName }}
-                </p>
-                <p *ngIf="cart.eventDate" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {{ cart.eventDate | date:'mediumDate' }}
-                </p>
+                @if (cart.venueName) {
+                  <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {{ cart.venueName }}
+                  </p>
+                }
+                @if (cart.eventDate) {
+                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {{ cart.eventDate | date:'mediumDate' }}
+                  </p>
+                }
               </div>
-
               <div class="bg-light-surface dark:bg-dark-surface-container-low rounded-lg p-4 border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2">
-                <div *ngFor="let item of cart.items" class="flex items-center justify-between gap-2 text-sm">
-                  <span class="font-body text-light-on-surface dark:text-dark-on-surface">
-                    {{ item.quantity }} × {{ item.name }}
-                  </span>
-                  <span class="font-mono font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    \${{ (item.price * item.quantity) | number:'1.2-2' }} MXN
-                  </span>
-                </div>
-
+                @for (item of cart.items; track item) {
+                  <div class="flex items-center justify-between gap-2 text-sm">
+                    <span class="font-body text-light-on-surface dark:text-dark-on-surface">
+                      {{ item.quantity }} × {{ item.name }}
+                    </span>
+                    <span class="font-mono font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                      \${{ (item.price * item.quantity) | number:'1.2-2' }} MXN
+                    </span>
+                  </div>
+                }
                 <div class="pt-2 mt-1 border-t border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex flex-col gap-1 text-sm">
                   <div class="flex justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     <span>Subtotal</span>
                     <span class="font-mono tabular-nums">\${{ checkout.subtotal() | number:'1.2-2' }} MXN</span>
                   </div>
-                  <div *ngIf="checkout.discount() > 0" class="flex justify-between text-light-primary dark:text-dark-primary font-semibold">
-                    <span>Descuento ({{ checkout.appliedCoupon()?.code }})</span>
-                    <span class="font-mono tabular-nums">-\${{ checkout.discount() | number:'1.2-2' }} MXN</span>
-                  </div>
+                  @if (checkout.discount() > 0) {
+                    <div class="flex justify-between text-light-primary dark:text-dark-primary font-semibold">
+                      <span>Descuento ({{ checkout.appliedCoupon()?.code }})</span>
+                      <span class="font-mono tabular-nums">-\${{ checkout.discount() | number:'1.2-2' }} MXN</span>
+                    </div>
+                  }
                 </div>
-
                 <div class="pt-2.5 mt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between">
                   <span class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Total</span>
                   <span class="font-mono text-lg font-bold text-light-primary dark:text-dark-primary tabular-nums">
@@ -287,7 +290,6 @@ interface PayPalButtonsOptions {
                   </span>
                 </div>
               </div>
-
               <!-- Delivery Email Recap -->
               <div class="flex items-center gap-2 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant bg-light-surface dark:bg-dark-surface-container-low rounded-lg px-3.5 py-2.5 border border-light-outline-variant/40 dark:border-dark-outline-variant/40">
                 <i class="fa-regular fa-envelope text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true"></i>
@@ -296,7 +298,6 @@ interface PayPalButtonsOptions {
                 </span>
               </div>
             </div>
-
             <!-- QR Preview Card -->
             <div class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-5 flex items-center gap-4">
               <div class="w-12 h-12 rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container flex items-center justify-center shrink-0">
@@ -308,9 +309,9 @@ interface PayPalButtonsOptions {
             </div>
           </aside>
         </div>
-      </ng-container>
+      }
     </div>
-  `,
+    `,
 })
 export class PaymentComponent implements OnInit, OnDestroy {
   readonly checkout         = inject(CheckoutService);

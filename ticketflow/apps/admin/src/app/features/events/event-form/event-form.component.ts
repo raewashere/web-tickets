@@ -3,10 +3,10 @@ import {
   OnInit,
   inject,
   signal,
-  ViewChild,
   ElementRef,
+  viewChild
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { EventsService, UpsertEventDto } from '../events.service';
@@ -71,16 +71,16 @@ export interface VenueSelectOption {
   selector: 'app-event-form',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     RouterModule,
     SpinnerComponent,
     DateTimeInputComponent,
     EventAddressPickerComponent,
-  ],
+    NgClass
+],
   template: `
     <div class="flex flex-col gap-gutter-xl">
-
+    
       <!-- Page Header & Publish Controls -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
         <div class="flex flex-col gap-1">
@@ -91,7 +91,7 @@ export interface VenueSelectOption {
               [ngClass]="currentStatus() === 'published'
                 ? 'bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container'
                 : 'bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant'"
-            >
+              >
               <span>{{ currentStatus() === 'published' ? 'Publicado' : 'Borrador' }}</span>
             </span>
             <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -102,83 +102,91 @@ export interface VenueSelectOption {
             {{ isEditMode() ? 'Editar Evento y Boletos' : 'Configurar Evento y Boletos' }}
           </h1>
         </div>
-
+    
         <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
           <a
             [routerLink]="isEditMode() && eventId ? ['/events', eventId] : ['/events']"
             class="inline-flex items-center justify-center px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-          >
+            >
             Cancelar
           </a>
-
+    
           <button
             type="button"
             [disabled]="isSubmitting() || isLoading()"
             (click)="saveEvent('draft')"
             class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-lg hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/50 transition-colors disabled:opacity-50"
-          >
-            <tf-spinner *ngIf="isSubmitting() && savingTarget() === 'draft'" size="sm"></tf-spinner>
+            >
+            @if (isSubmitting() && savingTarget() === 'draft') {
+              <tf-spinner size="sm" />
+            }
             <span>Guardar Borrador</span>
           </button>
-
+    
           <button
             id="publish-event-btn"
             type="button"
             [disabled]="isSubmitting() || isLoading()"
             (click)="saveEvent('published')"
             class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity disabled:opacity-50"
-          >
-            <tf-spinner *ngIf="isSubmitting() && savingTarget() === 'published'" size="sm"></tf-spinner>
+            >
+            @if (isSubmitting() && savingTarget() === 'published') {
+              <tf-spinner size="sm" />
+            }
             <span>Publicar Evento</span>
           </button>
         </div>
       </div>
-
+    
       <!-- Missing Artist Profile Alert -->
-      <div
-        *ngIf="!isLoading() && !artistId"
-        class="p-5 rounded-xl bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
-        <div>
-          <p class="font-label text-label-lg flex items-center gap-2">
-            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-            <span>Completa tu perfil de artista para crear eventos</span>
-          </p>
-          <p class="font-body text-body-sm mt-0.5">
-            Necesitas un perfil de artista activo antes de poder guardar o publicar un evento.
-          </p>
+      @if (!isLoading() && !artistId) {
+        <div
+          class="p-5 rounded-xl bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+          <div>
+            <p class="font-label text-label-lg flex items-center gap-2">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>Completa tu perfil de artista para crear eventos</span>
+            </p>
+            <p class="font-body text-body-sm mt-0.5">
+              Necesitas un perfil de artista activo antes de poder guardar o publicar un evento.
+            </p>
+          </div>
+          <a
+            routerLink="/artist/profile"
+            class="shrink-0 inline-flex items-center justify-center px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm"
+            >
+            Ir a Mi Perfil
+          </a>
         </div>
-        <a
-          routerLink="/artist/profile"
-          class="shrink-0 inline-flex items-center justify-center px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm"
-        >
-          Ir a Mi Perfil
-        </a>
-      </div>
-
+      }
+    
       <!-- Error Banner -->
-      <div
-        *ngIf="errorMessage()"
-        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center justify-between gap-3"
-      >
-        <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
-          <span>{{ errorMessage() }}</span>
+      @if (errorMessage()) {
+        <div
+          class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center justify-between gap-3"
+          >
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+          <button type="button" (click)="errorMessage.set(null)" class="font-label text-label-sm underline">
+            Cerrar
+          </button>
         </div>
-        <button type="button" (click)="errorMessage.set(null)" class="font-label text-label-sm underline">
-          Cerrar
-        </button>
-      </div>
-
+      }
+    
       <!-- Loading State -->
-      <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Cargando configuración del evento...
-        </p>
-      </div>
-
-      <ng-container *ngIf="!isLoading()">
+      @if (isLoading()) {
+        <div class="py-20 flex flex-col items-center justify-center gap-3">
+          <tf-spinner size="lg" />
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Cargando configuración del evento...
+          </p>
+        </div>
+      }
+    
+      @if (!isLoading()) {
         <!-- 1. Event Details & Flyer -->
         <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -189,12 +197,11 @@ export interface VenueSelectOption {
               type="button"
               (click)="showAdvancedLocation.set(!showAdvancedLocation())"
               class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1.5"
-            >
+              >
               <i class="fa-solid fa-map-location-dot text-xs" aria-hidden="true"></i>
               <span>{{ showAdvancedLocation() ? 'Ocultar mapa y dirección' : 'Mapa y geolocalización' }}</span>
             </button>
           </div>
-
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
             <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <label class="sm:col-span-2 flex flex-col gap-1.5">
@@ -207,24 +214,21 @@ export interface VenueSelectOption {
                   maxlength="200"
                   placeholder="Ej. Concierto de lanzamiento o show en vivo"
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-body-sm"
-                />
+                  />
               </label>
-
               <div class="flex flex-col gap-1.5">
                 <label for="eventDateInput" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
                   Fecha y hora del show * <span class="font-normal text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">(dd/MM/aaaa · 24h)</span>
                 </label>
-                <tf-date-time-input
-                  inputId="eventDateInput"
+                <tf-date-time-input inputId="eventDateInput"
                   [(ngModel)]="eventDateInput"
                   name="eventDateInput"
                   [includeTime]="true"
                   [required]="true"
                   [showPreview]="true"
                   ariaLabel="Fecha del evento en formato dd/MM/aaaa"
-                ></tf-date-time-input>
+                 />
               </div>
-
               <label class="flex flex-col gap-1.5">
                 <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Apertura de puertas (opcional)</span>
                 <input
@@ -232,9 +236,8 @@ export interface VenueSelectOption {
                   [(ngModel)]="doorsOpenTime"
                   name="doorsOpenTime"
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-body-sm"
-                />
+                  />
               </label>
-
               <!-- Duration Minutes + Presets -->
               <div class="flex flex-col gap-1.5">
                 <label for="eventDurationMinutes" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Duración estimada (min)</label>
@@ -246,22 +249,22 @@ export interface VenueSelectOption {
                   min="15"
                   max="1440"
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-mono text-mono-md"
-                />
+                  />
                 <div class="flex flex-wrap gap-1.5">
-                  <button
-                    *ngFor="let preset of durationPresets"
-                    type="button"
-                    (click)="eventDurationMinutes = preset"
-                    class="px-2 py-0.5 rounded text-[11px] font-mono border transition-colors"
+                  @for (preset of durationPresets; track preset) {
+                    <button
+                      type="button"
+                      (click)="eventDurationMinutes = preset"
+                      class="px-2 py-0.5 rounded text-[11px] font-mono border transition-colors"
                     [ngClass]="eventDurationMinutes === preset
                       ? 'bg-light-primary text-light-on-primary border-light-primary dark:bg-dark-primary dark:text-dark-on-primary dark:border-dark-primary'
                       : 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant'"
-                  >
-                    {{ preset }}m
-                  </button>
+                      >
+                      {{ preset }}m
+                    </button>
+                  }
                 </div>
               </div>
-
               <!-- Category -->
               <label class="flex flex-col gap-1.5">
                 <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Categoría *</span>
@@ -269,14 +272,15 @@ export interface VenueSelectOption {
                   [(ngModel)]="selectedEventTypeId"
                   name="eventTypeId"
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-body-sm"
-                >
+                  >
                   <option value="">Selecciona una categoría</option>
-                  <option *ngFor="let t of eventTypes()" [value]="t.id">
-                    {{ t.name }}
-                  </option>
+                  @for (t of eventTypes(); track t) {
+                    <option [value]="t.id">
+                      {{ t.name }}
+                    </option>
+                  }
                 </select>
               </label>
-
               <!-- Venue & Configuration -->
               <div class="sm:col-span-2 flex flex-col gap-1.5">
                 <div class="flex items-center justify-between gap-2">
@@ -285,29 +289,32 @@ export interface VenueSelectOption {
                     + Registrar nuevo recinto
                   </a>
                 </div>
-                <select
-                  *ngIf="venueOptions().length > 0"
-                  [ngModel]="selectedVenueOptionKey()"
-                  (ngModelChange)="onVenueOptionChange($event)"
-                  name="venueOption"
-                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-body-sm"
-                >
-                  <option value="">Selecciona un recinto y configuración</option>
-                  <option *ngFor="let opt of venueOptions()" [value]="opt.key">
-                    {{ opt.label }}
-                  </option>
-                </select>
-                <div
-                  *ngIf="venueOptions().length === 0"
-                  class="p-3.5 rounded-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-between gap-3"
-                >
-                  <span>No hay recintos con configuraciones de aforo registrados aún.</span>
-                  <a routerLink="/venues/new" class="font-bold text-light-primary dark:text-dark-primary underline shrink-0">
-                    Crear recinto
-                  </a>
-                </div>
+                @if (venueOptions().length > 0) {
+                  <select
+                    [ngModel]="selectedVenueOptionKey()"
+                    (ngModelChange)="onVenueOptionChange($event)"
+                    name="venueOption"
+                    class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-body-sm"
+                    >
+                    <option value="">Selecciona un recinto y configuración</option>
+                    @for (opt of venueOptions(); track opt) {
+                      <option [value]="opt.key">
+                        {{ opt.label }}
+                      </option>
+                    }
+                  </select>
+                }
+                @if (venueOptions().length === 0) {
+                  <div
+                    class="p-3.5 rounded-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-between gap-3"
+                    >
+                    <span>No hay recintos con configuraciones de aforo registrados aún.</span>
+                    <a routerLink="/venues/new" class="font-bold text-light-primary dark:text-dark-primary underline shrink-0">
+                      Crear recinto
+                    </a>
+                  </div>
+                }
               </div>
-
               <!-- Description -->
               <label class="sm:col-span-2 flex flex-col gap-1.5">
                 <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
@@ -321,7 +328,6 @@ export interface VenueSelectOption {
                   class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-body-sm"
                 ></textarea>
               </label>
-
               <!-- Co-production checkbox -->
               <label class="sm:col-span-2 inline-flex items-center gap-2.5 cursor-pointer select-none">
                 <input
@@ -329,13 +335,12 @@ export interface VenueSelectOption {
                   [(ngModel)]="eventShared"
                   name="eventShared"
                   class="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary"
-                />
+                  />
                 <span class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
                   Evento en co-producción / compartido con otros artistas
                 </span>
               </label>
             </div>
-
             <!-- Flyer Upload & Preview -->
             <div class="lg:col-span-4 flex flex-col gap-2">
               <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Flyer del evento</span>
@@ -345,70 +350,69 @@ export interface VenueSelectOption {
                 accept="image/*"
                 class="hidden"
                 (change)="onFlyerFilePicked($event)"
-              />
-              <div
-                *ngIf="previewFlyerUrl()"
-                class="relative rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant"
-              >
-                <img
-                  [src]="previewFlyerUrl()!"
-                  alt="Vista previa del flyer"
-                  class="w-full h-48 object-cover"
                 />
-                <div class="absolute bottom-3 right-3 flex items-center gap-2">
-                  <button
-                    type="button"
-                    (click)="triggerFlyerPicker()"
-                    class="px-3 py-1.5 rounded-md bg-light-inverse-surface/85 text-light-inverse-on-surface font-label text-label-sm hover:bg-light-inverse-surface transition-colors"
+              @if (previewFlyerUrl()) {
+                <div
+                  class="relative rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant"
                   >
-                    <i class="fa-solid fa-camera mr-1" aria-hidden="true"></i>
-                    <span>Cambiar</span>
-                  </button>
-                  <button
-                    type="button"
-                    (click)="removeFlyer()"
-                    aria-label="Eliminar flyer"
-                    class="px-2.5 py-1.5 rounded-md bg-light-error/90 text-light-on-error font-label text-label-sm hover:opacity-90 transition-opacity"
-                  >
-                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
-                  </button>
+                  <img
+                    [src]="previewFlyerUrl()!"
+                    alt="Vista previa del flyer"
+                    class="w-full h-48 object-cover"
+                    />
+                  <div class="absolute bottom-3 right-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="triggerFlyerPicker()"
+                      class="px-3 py-1.5 rounded-md bg-light-inverse-surface/85 text-light-inverse-on-surface font-label text-label-sm hover:bg-light-inverse-surface transition-colors"
+                      >
+                      <i class="fa-solid fa-camera mr-1" aria-hidden="true"></i>
+                      <span>Cambiar</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="removeFlyer()"
+                      aria-label="Eliminar flyer"
+                      class="px-2.5 py-1.5 rounded-md bg-light-error/90 text-light-on-error font-label text-label-sm hover:opacity-90 transition-opacity"
+                      >
+                      <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                    </button>
+                  </div>
                 </div>
-              </div>
-
-              <button
-                *ngIf="!previewFlyerUrl()"
-                type="button"
-                (click)="triggerFlyerPicker()"
-                class="h-48 rounded-lg border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low flex flex-col items-center justify-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-light-primary dark:hover:border-dark-primary transition-colors p-4"
-              >
-                <i class="fa-solid fa-cloud-arrow-up text-2xl text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
-                <span class="font-label text-label-sm font-semibold">Subir imagen de flyer</span>
-                <span class="font-body text-xs opacity-75">JPG, PNG o WebP recomendado 16:9</span>
-              </button>
+              }
+              @if (!previewFlyerUrl()) {
+                <button
+                  type="button"
+                  (click)="triggerFlyerPicker()"
+                  class="h-48 rounded-lg border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-low flex flex-col items-center justify-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-light-primary dark:hover:border-dark-primary transition-colors p-4"
+                  >
+                  <i class="fa-solid fa-cloud-arrow-up text-2xl text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+                  <span class="font-label text-label-sm font-semibold">Subir imagen de flyer</span>
+                  <span class="font-body text-xs opacity-75">JPG, PNG o WebP recomendado 16:9</span>
+                </button>
+              }
             </div>
           </div>
-
           <!-- Optional Collapsible Drawer: Interactive Map & Address -->
-          <div
-            *ngIf="showAdvancedLocation()"
-            class="pt-4 mt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-gutter-md"
-          >
-            <div>
-              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface block mb-2">
-                Dirección física y geolocalización en mapa
-              </span>
-              <app-event-address-picker
-                [initialAddress]="eventAddress"
-                [initialLat]="eventLat"
-                [initialLng]="eventLng"
-                [selectedVenue]="selectedVenueData()"
-                (addressChange)="onAddressChanged($event)"
-                (coordinatesChange)="onCoordinatesChanged($event)"
-              ></app-event-address-picker>
+          @if (showAdvancedLocation()) {
+            <div
+              class="pt-4 mt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-gutter-md"
+              >
+              <div>
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface block mb-2">
+                  Dirección física y geolocalización en mapa
+                </span>
+                <app-event-address-picker [initialAddress]="eventAddress"
+                  [initialLat]="eventLat"
+                  [initialLng]="eventLng"
+                  [selectedVenue]="selectedVenueData()"
+                  (addressChange)="onAddressChanged($event)"
+                  (coordinatesChange)="onCoordinatesChanged($event)"
+                 />
+              </div>
             </div>
-          </div>
+          }
         </section>
-
         <!-- 2. Ticket Types (SKU, Stock, Price MXN, Commission & Net Payout) -->
         <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
@@ -420,105 +424,101 @@ export interface VenueSelectOption {
                 El comprador paga el precio exacto en MXN; la comisión del {{ Math.round(commissionRate() * 100) }}% se descuenta de tu liquidación neta.
               </p>
             </div>
-
             <button
               id="add-tier-btn"
               type="button"
               (click)="addSkuRow()"
               class="shrink-0 inline-flex items-center justify-center gap-2 bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary px-5 py-2.5 rounded-md font-label text-label-lg hover:opacity-90 transition-opacity"
-            >
+              >
               <i class="fa-solid fa-plus text-sm" aria-hidden="true"></i>
               <span>Agregar Localidad</span>
             </button>
           </div>
-
-          <div
-            *ngIf="skuRows().length === 0"
-            class="p-6 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-          >
-            Aún no has agregado localidades de boletos. Haz clic en <strong>"Agregar Localidad"</strong> para definir precios y stock.
-          </div>
-
-          <div *ngIf="skuRows().length > 0" id="sku-list" class="flex flex-col gap-gutter-md">
+          @if (skuRows().length === 0) {
             <div
-              *ngFor="let row of skuRows(); let idx = index"
-              class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end"
-            >
-              <label class="md:col-span-3 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Localidad *</span>
-                <input
-                  type="text"
-                  [(ngModel)]="row.name"
-                  [name]="'skuName_' + idx"
-                  (blur)="autoFillSkuIfEmpty(row, idx)"
-                  placeholder="Ej. Acceso General"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm"
-                />
-              </label>
-
-              <label class="md:col-span-2 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SKU *</span>
-                <input
-                  type="text"
-                  [(ngModel)]="row.sku"
-                  [name]="'skuCode_' + idx"
-                  placeholder="SKU-GEN-01"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md uppercase"
-                />
-              </label>
-
-              <label class="md:col-span-2 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Stock</span>
-                <input
-                  type="number"
-                  [(ngModel)]="row.stock"
-                  [name]="'skuStock_' + idx"
-                  min="1"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md tabular-nums"
-                />
-              </label>
-
-              <label class="md:col-span-2 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Precio (MXN)</span>
-                <input
-                  type="number"
-                  [(ngModel)]="row.price"
-                  [name]="'skuPrice_' + idx"
-                  min="0"
-                  step="1"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md tabular-nums"
-                />
-              </label>
-
-              <div class="md:col-span-3 flex items-center gap-2">
-                <div class="flex-1 bg-light-primary-container/60 dark:bg-dark-primary-container/50 rounded-md px-3.5 py-2 flex items-center justify-between gap-2">
-                  <div>
-                    <span class="font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container block">
-                      Neto artista ({{ Math.round((1 - commissionRate()) * 100) }}%)
-                    </span>
-                    <span class="font-mono text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Comisión: -\${{ calcCommission(row.price).toFixed(2) }}
-                    </span>
-                  </div>
-                  <span class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">
-                    \${{ calcNet(row.price).toFixed(2) }}
-                  </span>
-                </div>
-
-                <button
-                  *ngIf="!(row.sold && row.sold > 0)"
-                  type="button"
-                  (click)="removeSkuRow(idx, row)"
-                  aria-label="Eliminar localidad"
-                  class="w-9 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error hover:bg-light-error-container/50 dark:hover:bg-dark-error-container/50 transition-colors shrink-0"
-                >
-                  <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-                </button>
-              </div>
+              class="p-6 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+              Aún no has agregado localidades de boletos. Haz clic en <strong>"Agregar Localidad"</strong> para definir precios y stock.
             </div>
-          </div>
+          }
+          @if (skuRows().length > 0) {
+            <div id="sku-list" class="flex flex-col gap-gutter-md">
+              @for (row of skuRows(); track row; let idx = $index) {
+                <div
+                  class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end"
+                  >
+                  <label class="md:col-span-3 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Localidad *</span>
+                    <input
+                      type="text"
+                      [(ngModel)]="row.name"
+                      [name]="'skuName_' + idx"
+                      (blur)="autoFillSkuIfEmpty(row, idx)"
+                      placeholder="Ej. Acceso General"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm"
+                      />
+                  </label>
+                  <label class="md:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SKU *</span>
+                    <input
+                      type="text"
+                      [(ngModel)]="row.sku"
+                      [name]="'skuCode_' + idx"
+                      placeholder="SKU-GEN-01"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md uppercase"
+                      />
+                  </label>
+                  <label class="md:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Stock</span>
+                    <input
+                      type="number"
+                      [(ngModel)]="row.stock"
+                      [name]="'skuStock_' + idx"
+                      min="1"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md tabular-nums"
+                      />
+                  </label>
+                  <label class="md:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Precio (MXN)</span>
+                    <input
+                      type="number"
+                      [(ngModel)]="row.price"
+                      [name]="'skuPrice_' + idx"
+                      min="0"
+                      step="1"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md tabular-nums"
+                      />
+                  </label>
+                  <div class="md:col-span-3 flex items-center gap-2">
+                    <div class="flex-1 bg-light-primary-container/60 dark:bg-dark-primary-container/50 rounded-md px-3.5 py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <span class="font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container block">
+                          Neto artista ({{ Math.round((1 - commissionRate()) * 100) }}%)
+                        </span>
+                        <span class="font-mono text-label-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          Comisión: -\${{ calcCommission(row.price).toFixed(2) }}
+                        </span>
+                      </div>
+                      <span class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary tabular-nums">
+                        \${{ calcNet(row.price).toFixed(2) }}
+                      </span>
+                    </div>
+                    @if (!(row.sold && row.sold > 0)) {
+                      <button
+                        type="button"
+                        (click)="removeSkuRow(idx, row)"
+                        aria-label="Eliminar localidad"
+                        class="w-9 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error hover:bg-light-error-container/50 dark:hover:bg-dark-error-container/50 transition-colors shrink-0"
+                        >
+                        <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </section>
-
         <!-- 3. Discount Coupons -->
         <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
@@ -530,149 +530,146 @@ export interface VenueSelectOption {
                 Crea códigos de cortesía, porcentaje o monto fijo en MXN limitados por SKU y usos máximos.
               </p>
             </div>
-
             <button
               type="button"
               (click)="showNewCouponForm.set(!showNewCouponForm())"
               class="self-start sm:self-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/50 transition-colors"
-            >
+              >
               <i class="fa-solid text-xs" [ngClass]="showNewCouponForm() ? 'fa-xmark' : 'fa-plus'" aria-hidden="true"></i>
               <span>{{ showNewCouponForm() ? 'Cancelar' : 'Nuevo Cupón' }}</span>
             </button>
           </div>
-
           <!-- Inline New Coupon Creator -->
-          <div
-            *ngIf="showNewCouponForm()"
-            class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-gutter-md items-end"
-          >
-            <label class="lg:col-span-3 flex flex-col gap-1">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Código</span>
-              <input
-                type="text"
-                [(ngModel)]="newCoupon.code"
-                name="newCouponCode"
-                placeholder="Ej. PROMO15"
-                class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md uppercase"
-              />
-            </label>
-
-            <label class="lg:col-span-2 flex flex-col gap-1">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tipo</span>
-              <select
-                [(ngModel)]="newCoupon.type"
-                name="newCouponType"
-                class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm"
-              >
-                <option value="percentage">Porcentaje (%)</option>
-                <option value="courtesy">Cortesía (100%)</option>
-                <option value="fixed">Monto fijo (MXN)</option>
-                <option value="bogo">2x1 (BOGO)</option>
-              </select>
-            </label>
-
-            <label class="lg:col-span-2 flex flex-col gap-1">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Valor</span>
-              <input
-                type="number"
-                [(ngModel)]="newCoupon.value"
-                name="newCouponValue"
-                [disabled]="newCoupon.type === 'courtesy' || newCoupon.type === 'bogo'"
-                min="1"
-                placeholder="15"
-                class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md disabled:opacity-50"
-              />
-            </label>
-
-            <label class="lg:col-span-2 flex flex-col gap-1">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SKU (opcional)</span>
-              <select
-                [(ngModel)]="newCoupon.ticket_sku"
-                name="newCouponSku"
-                class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm"
-              >
-                <option [ngValue]="null">Todas las localidades</option>
-                <option *ngFor="let r of skuRows()" [ngValue]="r.sku">{{ r.sku }}</option>
-              </select>
-            </label>
-
-            <label class="lg:col-span-1 flex flex-col gap-1">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Usos</span>
-              <input
-                type="number"
-                [(ngModel)]="newCoupon.max_uses"
-                name="newCouponUses"
-                min="1"
-                placeholder="50"
-                class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md"
-              />
-            </label>
-
-            <div class="lg:col-span-2 flex items-center justify-end">
-              <button
-                type="button"
-                (click)="addCouponRow()"
-                class="w-full inline-flex items-center justify-center px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity"
-              >
-                Agregar
-              </button>
-            </div>
-          </div>
-
-          <div
-            *ngIf="couponRows().length === 0 && !showNewCouponForm()"
-            class="p-6 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-          >
-            Sin cupones configurados para este evento.
-          </div>
-
-          <div *ngIf="couponRows().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+          @if (showNewCouponForm()) {
             <div
-              *ngFor="let c of couponRows(); let cIdx = index"
-              class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 flex items-center justify-between gap-3"
-            >
-              <div class="flex flex-col gap-1">
-                <div class="flex items-center gap-2">
-                  <span class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary">
-                    {{ c.code }}
-                  </span>
-                  <span
-                    class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm"
+              class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-gutter-md items-end"
+              >
+              <label class="lg:col-span-3 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Código</span>
+                <input
+                  type="text"
+                  [(ngModel)]="newCoupon.code"
+                  name="newCouponCode"
+                  placeholder="Ej. PROMO15"
+                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md uppercase"
+                  />
+              </label>
+              <label class="lg:col-span-2 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tipo</span>
+                <select
+                  [(ngModel)]="newCoupon.type"
+                  name="newCouponType"
+                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm"
+                  >
+                  <option value="percentage">Porcentaje (%)</option>
+                  <option value="courtesy">Cortesía (100%)</option>
+                  <option value="fixed">Monto fijo (MXN)</option>
+                  <option value="bogo">2x1 (BOGO)</option>
+                </select>
+              </label>
+              <label class="lg:col-span-2 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Valor</span>
+                <input
+                  type="number"
+                  [(ngModel)]="newCoupon.value"
+                  name="newCouponValue"
+                  [disabled]="newCoupon.type === 'courtesy' || newCoupon.type === 'bogo'"
+                  min="1"
+                  placeholder="15"
+                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md disabled:opacity-50"
+                  />
+              </label>
+              <label class="lg:col-span-2 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SKU (opcional)</span>
+                <select
+                  [(ngModel)]="newCoupon.ticket_sku"
+                  name="newCouponSku"
+                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-body text-body-sm"
+                  >
+                  <option [ngValue]="null">Todas las localidades</option>
+                  @for (r of skuRows(); track r) {
+                    <option [ngValue]="r.sku">{{ r.sku }}</option>
+                  }
+                </select>
+              </label>
+              <label class="lg:col-span-1 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Usos</span>
+                <input
+                  type="number"
+                  [(ngModel)]="newCoupon.max_uses"
+                  name="newCouponUses"
+                  min="1"
+                  placeholder="50"
+                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant font-mono text-mono-md"
+                  />
+              </label>
+              <div class="lg:col-span-2 flex items-center justify-end">
+                <button
+                  type="button"
+                  (click)="addCouponRow()"
+                  class="w-full inline-flex items-center justify-center px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity"
+                  >
+                  Agregar
+                </button>
+              </div>
+            </div>
+          }
+          @if (couponRows().length === 0 && !showNewCouponForm()) {
+            <div
+              class="p-6 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              >
+              Sin cupones configurados para este evento.
+            </div>
+          }
+          @if (couponRows().length > 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              @for (c of couponRows(); track c; let cIdx = $index) {
+                <div
+                  class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-4 flex items-center justify-between gap-3"
+                  >
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-mono-md font-semibold text-light-primary dark:text-dark-primary">
+                        {{ c.code }}
+                      </span>
+                      <span
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm"
                     [ngClass]="c.type === 'courtesy'
                       ? 'bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container'
                       : 'bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container'"
-                  >
-                    <span>{{ formatCouponBadge(c) }}</span>
-                  </span>
-                </div>
-                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {{ c.ticket_sku ? ('Aplica a ' + c.ticket_sku) : 'Todas las localidades' }} · {{ c.uses_count }} / {{ c.max_uses ?? '∞' }} usos
-                </p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  (click)="toggleCouponActive(c)"
-                  class="px-2.5 py-1 rounded-full font-label text-xs font-semibold border transition-colors"
+                        >
+                        <span>{{ formatCouponBadge(c) }}</span>
+                      </span>
+                    </div>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {{ c.ticket_sku ? ('Aplica a ' + c.ticket_sku) : 'Todas las localidades' }} · {{ c.uses_count }} / {{ c.max_uses ?? '∞' }} usos
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="toggleCouponActive(c)"
+                      class="px-2.5 py-1 rounded-full font-label text-xs font-semibold border transition-colors"
                   [ngClass]="c.is_active
                     ? 'bg-light-primary-container text-light-on-primary-container border-light-primary/30 dark:bg-dark-primary-container dark:text-dark-on-primary-container'
                     : 'bg-light-surface-variant text-light-on-surface-variant border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant'"
-                >
-                  {{ c.is_active ? 'Activo' : 'Inactivo' }}
-                </button>
-                <button
-                  type="button"
-                  (click)="removeCouponRow(cIdx, c)"
-                  aria-label="Eliminar cupón"
-                  class="w-7 h-7 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error transition-colors"
-                >
-                  <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
-                </button>
-              </div>
+                      >
+                      {{ c.is_active ? 'Activo' : 'Inactivo' }}
+                    </button>
+                    <button
+                      type="button"
+                      (click)="removeCouponRow(cIdx, c)"
+                      aria-label="Eliminar cupón"
+                      class="w-7 h-7 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error transition-colors"
+                      >
+                      <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+              }
             </div>
-          </div>
+          }
         </section>
-
         <!-- 4. Multi-Artist Line-up & Set Times -->
         <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
@@ -684,242 +681,239 @@ export interface VenueSelectOption {
                 Configura co-headliners, artistas invitados, teloneros, escenario y horarios de presentación.
               </p>
             </div>
-
             <button
               id="add-lineup-btn"
               type="button"
               (click)="addLineupRow()"
               class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity"
-            >
+              >
               <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
               <span>Agregar Artista</span>
             </button>
           </div>
-
-          <div
-            *ngIf="lineupRows().length === 0"
-            class="p-6 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-          >
-            Sin artistas adicionales en el line-up. Haz clic en <strong>"Agregar Artista"</strong> para añadir el cartel y horarios.
-          </div>
-
-          <div *ngIf="lineupRows().length > 0" id="lineup-list" class="flex flex-col gap-gutter-sm">
+          @if (lineupRows().length === 0) {
             <div
-              *ngFor="let item of lineupRows(); let lIdx = index"
-              class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end"
-            >
-              <label class="md:col-span-3 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Artista *</span>
-                <input
-                  type="text"
-                  [(ngModel)]="item.artist_name"
-                  [name]="'lineupArtist_' + lIdx"
-                  maxlength="120"
-                  placeholder="Ej. Los Bunkers"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-                />
-              </label>
-
-              <label class="md:col-span-2 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Rol</span>
-                <select
-                  [(ngModel)]="item.role"
-                  [name]="'lineupRole_' + lIdx"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-                >
-                  <option value="headliner">Headliner</option>
-                  <option value="co-headliner">Co-Headliner</option>
-                  <option value="support">Invitado</option>
-                  <option value="opener">Telonero</option>
-                </select>
-              </label>
-
-              <label class="md:col-span-2 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Escenario</span>
-                <input
-                  type="text"
-                  [(ngModel)]="item.stage_name"
-                  [name]="'lineupStage_' + lIdx"
-                  maxlength="80"
-                  placeholder="Ej. Principal"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-                />
-              </label>
-
-              <label class="md:col-span-2 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hora inicio</span>
-                <input
-                  type="time"
-                  [(ngModel)]="item.starts_at"
-                  [name]="'lineupStarts_' + lIdx"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
-                />
-              </label>
-
-              <label class="md:col-span-2 flex flex-col gap-1">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hora fin</span>
-                <input
-                  type="time"
-                  [(ngModel)]="item.ends_at"
-                  [name]="'lineupEnds_' + lIdx"
-                  class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
-                />
-              </label>
-
-              <div class="md:col-span-1 flex items-center justify-end gap-1">
-                <button
-                  type="button"
-                  [disabled]="lIdx === 0"
-                  (click)="moveLineupRow(lIdx, -1)"
-                  aria-label="Subir artista"
-                  class="w-8 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-30"
-                >
-                  <i class="fa-solid fa-arrow-up text-xs" aria-hidden="true"></i>
-                </button>
-                <button
-                  type="button"
-                  [disabled]="lIdx === lineupRows().length - 1"
-                  (click)="moveLineupRow(lIdx, 1)"
-                  aria-label="Bajar artista"
-                  class="w-8 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-30"
-                >
-                  <i class="fa-solid fa-arrow-down text-xs" aria-hidden="true"></i>
-                </button>
-                <button
-                  type="button"
-                  (click)="removeLineupRow(lIdx)"
-                  aria-label="Eliminar artista del line-up"
-                  class="w-8 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error hover:bg-light-error-container/50 dark:hover:bg-dark-error-container/50 transition-colors shrink-0"
-                >
-                  <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5. Recurring Series / Additional Dates (Creation Mode Only) -->
-        <section
-          *ngIf="!isEditMode()"
-          class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md"
-        >
-          <button
-            id="toggle-recurring-btn"
-            type="button"
-            (click)="showRecurringSection.set(!showRecurringSection())"
-            class="w-full flex items-center justify-between gap-gutter-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus:ring-dark-primary rounded-md"
-          >
-            <div class="flex flex-col gap-0.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                  5. Serie / Fechas Recurrentes (Opcional)
-                </h2>
-                <span
-                  *ngIf="recurringDateRows().length > 0"
-                  class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
-                >
-                  +{{ recurringDateRows().length }} fecha{{ recurringDateRows().length === 1 ? '' : 's' }}
-                </span>
-              </div>
-              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Genera automáticamente varias fechas en serie clonando las localidades (MXN) y el line-up al guardar.
-              </p>
-            </div>
-            <span class="w-9 h-9 rounded-md border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
-              <i
-                class="fa-solid text-xs"
-                [ngClass]="showRecurringSection() ? 'fa-chevron-up' : 'fa-chevron-down'"
-                aria-hidden="true"
-              ></i>
-            </span>
-          </button>
-
-          <div
-            *ngIf="showRecurringSection()"
-            class="pt-4 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-gutter-md"
-          >
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
-              <label class="md:col-span-8 flex flex-col gap-1.5">
-                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                  Título de la serie (opcional)
-                </span>
-                <input
-                  type="text"
-                  [(ngModel)]="seriesTitle"
-                  name="seriesTitle"
-                  maxlength="200"
-                  placeholder="Ej. Temporada Acústica 2026 (si queda vacío usa el nombre del evento)"
-                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-                />
-              </label>
-
-              <div class="md:col-span-4 flex justify-end">
-                <button
-                  id="add-recurring-date-btn"
-                  type="button"
-                  (click)="addRecurringDateRow()"
-                  class="w-full md:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity"
-                >
-                  <i class="fa-solid fa-calendar-plus text-xs" aria-hidden="true"></i>
-                  <span>Agregar Fecha</span>
-                </button>
-              </div>
-            </div>
-
-            <div
-              *ngIf="recurringDateRows().length === 0"
-              class="p-5 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-            >
-              Aún no hay fechas adicionales. Haz clic en <strong>"Agregar Fecha"</strong> para crear funciones recurrentes en esta serie.
-            </div>
-
-            <div *ngIf="recurringDateRows().length > 0" id="recurring-dates-list" class="flex flex-col gap-gutter-sm">
-              <div
-                *ngFor="let dRow of recurringDateRows(); let dIdx = index"
-                class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm"
+              class="p-6 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
               >
-                <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm flex-1">
-                  <label [for]="'recurringDate_' + dIdx" class="font-label text-label-sm text-light-primary dark:text-dark-primary shrink-0">
-                    Fecha #{{ dIdx + 2 }}
-                  </label>
-                  <tf-date-time-input
-                    [inputId]="'recurringDate_' + dIdx"
-                    [(ngModel)]="dRow.dateInput"
-                    [name]="'recurringDate_' + dIdx"
-                    [includeTime]="true"
-                    [ariaLabel]="'Fecha adicional #' + (dIdx + 2) + ' en formato dd/MM/aaaa'"
-                    class="w-full sm:max-w-sm"
-                  ></tf-date-time-input>
-                  <span
-                    *ngIf="dRow.dateInput"
-                    class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
-                  >
-                    {{ formatRecurringDatePreview(dRow.dateInput) }}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  (click)="removeRecurringDateRow(dIdx)"
-                  aria-label="Eliminar fecha adicional"
-                  class="self-end sm:self-auto w-9 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error hover:bg-light-error-container/50 dark:hover:bg-dark-error-container/50 transition-colors shrink-0"
-                >
-                  <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
-                </button>
-              </div>
+              Sin artistas adicionales en el line-up. Haz clic en <strong>"Agregar Artista"</strong> para añadir el cartel y horarios.
             </div>
-
-            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center gap-2">
-              <i class="fa-solid fa-circle-info text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true"></i>
-              <span>Cada fecha adicional heredará el recinto, descripción, flyer, localidades y line-up configurados arriba.</span>
-            </p>
-          </div>
+          }
+          @if (lineupRows().length > 0) {
+            <div id="lineup-list" class="flex flex-col gap-gutter-sm">
+              @for (item of lineupRows(); track item; let lIdx = $index) {
+                <div
+                  class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end"
+                  >
+                  <label class="md:col-span-3 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Artista *</span>
+                    <input
+                      type="text"
+                      [(ngModel)]="item.artist_name"
+                      [name]="'lineupArtist_' + lIdx"
+                      maxlength="120"
+                      placeholder="Ej. Los Bunkers"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                      />
+                  </label>
+                  <label class="md:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Rol</span>
+                    <select
+                      [(ngModel)]="item.role"
+                      [name]="'lineupRole_' + lIdx"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                      >
+                      <option value="headliner">Headliner</option>
+                      <option value="co-headliner">Co-Headliner</option>
+                      <option value="support">Invitado</option>
+                      <option value="opener">Telonero</option>
+                    </select>
+                  </label>
+                  <label class="md:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Escenario</span>
+                    <input
+                      type="text"
+                      [(ngModel)]="item.stage_name"
+                      [name]="'lineupStage_' + lIdx"
+                      maxlength="80"
+                      placeholder="Ej. Principal"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                      />
+                  </label>
+                  <label class="md:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hora inicio</span>
+                    <input
+                      type="time"
+                      [(ngModel)]="item.starts_at"
+                      [name]="'lineupStarts_' + lIdx"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
+                      />
+                  </label>
+                  <label class="md:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hora fin</span>
+                    <input
+                      type="time"
+                      [(ngModel)]="item.ends_at"
+                      [name]="'lineupEnds_' + lIdx"
+                      class="w-full px-3 py-2 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
+                      />
+                  </label>
+                  <div class="md:col-span-1 flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      [disabled]="lIdx === 0"
+                      (click)="moveLineupRow(lIdx, -1)"
+                      aria-label="Subir artista"
+                      class="w-8 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-30"
+                      >
+                      <i class="fa-solid fa-arrow-up text-xs" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="lIdx === lineupRows().length - 1"
+                      (click)="moveLineupRow(lIdx, 1)"
+                      aria-label="Bajar artista"
+                      class="w-8 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors disabled:opacity-30"
+                      >
+                      <i class="fa-solid fa-arrow-down text-xs" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="removeLineupRow(lIdx)"
+                      aria-label="Eliminar artista del line-up"
+                      class="w-8 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error hover:bg-light-error-container/50 dark:hover:bg-dark-error-container/50 transition-colors shrink-0"
+                      >
+                      <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </section>
-      </ng-container>
+        <!-- 5. Recurring Series / Additional Dates (Creation Mode Only) -->
+        @if (!isEditMode()) {
+          <section
+            class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md"
+            >
+            <button
+              id="toggle-recurring-btn"
+              type="button"
+              (click)="showRecurringSection.set(!showRecurringSection())"
+              class="w-full flex items-center justify-between gap-gutter-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus:ring-dark-primary rounded-md"
+              >
+              <div class="flex flex-col gap-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                    5. Serie / Fechas Recurrentes (Opcional)
+                  </h2>
+                  @if (recurringDateRows().length > 0) {
+                    <span
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm"
+                      >
+                      +{{ recurringDateRows().length }} fecha{{ recurringDateRows().length === 1 ? '' : 's' }}
+                    </span>
+                  }
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Genera automáticamente varias fechas en serie clonando las localidades (MXN) y el line-up al guardar.
+                </p>
+              </div>
+              <span class="w-9 h-9 rounded-md border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                <i
+                  class="fa-solid text-xs"
+                  [ngClass]="showRecurringSection() ? 'fa-chevron-up' : 'fa-chevron-down'"
+                  aria-hidden="true"
+                ></i>
+              </span>
+            </button>
+            @if (showRecurringSection()) {
+              <div
+                class="pt-4 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-gutter-md"
+                >
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
+                  <label class="md:col-span-8 flex flex-col gap-1.5">
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                      Título de la serie (opcional)
+                    </span>
+                    <input
+                      type="text"
+                      [(ngModel)]="seriesTitle"
+                      name="seriesTitle"
+                      maxlength="200"
+                      placeholder="Ej. Temporada Acústica 2026 (si queda vacío usa el nombre del evento)"
+                      class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                      />
+                  </label>
+                  <div class="md:col-span-4 flex justify-end">
+                    <button
+                      id="add-recurring-date-btn"
+                      type="button"
+                      (click)="addRecurringDateRow()"
+                      class="w-full md:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity"
+                      >
+                      <i class="fa-solid fa-calendar-plus text-xs" aria-hidden="true"></i>
+                      <span>Agregar Fecha</span>
+                    </button>
+                  </div>
+                </div>
+                @if (recurringDateRows().length === 0) {
+                  <div
+                    class="p-5 text-center rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                    >
+                    Aún no hay fechas adicionales. Haz clic en <strong>"Agregar Fecha"</strong> para crear funciones recurrentes en esta serie.
+                  </div>
+                }
+                @if (recurringDateRows().length > 0) {
+                  <div id="recurring-dates-list" class="flex flex-col gap-gutter-sm">
+                    @for (dRow of recurringDateRows(); track dRow; let dIdx = $index) {
+                      <div
+                        class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm"
+                        >
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-gutter-sm flex-1">
+                          <label [for]="'recurringDate_' + dIdx" class="font-label text-label-sm text-light-primary dark:text-dark-primary shrink-0">
+                            Fecha #{{ dIdx + 2 }}
+                          </label>
+                          <tf-date-time-input [inputId]="'recurringDate_' + dIdx"
+                            [(ngModel)]="dRow.dateInput"
+                            [name]="'recurringDate_' + dIdx"
+                            [includeTime]="true"
+                            [ariaLabel]="'Fecha adicional #' + (dIdx + 2) + ' en formato dd/MM/aaaa'"
+                            class="w-full sm:max-w-sm"
+                           />
+                          @if (dRow.dateInput) {
+                            <span
+                              class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                              >
+                              {{ formatRecurringDatePreview(dRow.dateInput) }}
+                            </span>
+                          }
+                        </div>
+                        <button
+                          type="button"
+                          (click)="removeRecurringDateRow(dIdx)"
+                          aria-label="Eliminar fecha adicional"
+                          class="self-end sm:self-auto w-9 h-9 rounded-md flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error hover:bg-light-error-container/50 dark:hover:bg-dark-error-container/50 transition-colors shrink-0"
+                          >
+                          <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    }
+                  </div>
+                }
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center gap-2">
+                  <i class="fa-solid fa-circle-info text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true"></i>
+                  <span>Cada fecha adicional heredará el recinto, descripción, flyer, localidades y line-up configurados arriba.</span>
+                </p>
+              </div>
+            }
+          </section>
+        }
+      }
     </div>
-  `,
+    `,
 })
 export class EventFormComponent implements OnInit {
-  @ViewChild('flyerInput') flyerInput?: ElementRef<HTMLInputElement>;
+  readonly flyerInput = viewChild<ElementRef<HTMLInputElement>>('flyerInput');
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -1186,7 +1180,7 @@ export class EventFormComponent implements OnInit {
   }
 
   triggerFlyerPicker(): void {
-    this.flyerInput?.nativeElement.click();
+    this.flyerInput()?.nativeElement.click();
   }
 
   onFlyerFilePicked(event: globalThis.Event): void {
@@ -1206,8 +1200,9 @@ export class EventFormComponent implements OnInit {
     this.selectedFlyerFile = null;
     this.existingFlyerUrl = null;
     this.previewFlyerUrl.set(null);
-    if (this.flyerInput?.nativeElement) {
-      this.flyerInput.nativeElement.value = '';
+    const flyerInput = this.flyerInput();
+    if (flyerInput?.nativeElement) {
+      flyerInput.nativeElement.value = '';
     }
   }
 

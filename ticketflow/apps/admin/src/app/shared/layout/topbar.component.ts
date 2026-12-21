@@ -1,6 +1,6 @@
-import { Component, EventEmitter, Output, inject, signal, DestroyRef } from '@angular/core';
+import { Component, inject, signal, DestroyRef, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '@ticketflow/data-access';
@@ -8,7 +8,7 @@ import { AuthService } from '@ticketflow/data-access';
 @Component({
   selector: 'app-topbar',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RouterModule],
   template: `
     <header class="lg:hidden sticky top-0 z-40 bg-light-inverse-surface text-light-inverse-on-surface px-4 h-16 flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant/20">
       <div class="flex items-center gap-2.5">
@@ -18,43 +18,45 @@ import { AuthService } from '@ticketflow/data-access';
           aria-label="Abrir menú"
           (click)="toggleSidebar.emit()"
           class="w-10 h-10 rounded-md flex items-center justify-center hover:bg-light-inverse-on-surface/10 transition-colors"
-        >
+          >
           <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
         <a
           [routerLink]="auth.isDoormanOnly() ? '/access-control' : '/dashboard'"
           class="font-headline text-title-lg text-light-inverse-on-surface"
-        >
+          >
           Boleto<span class="text-light-tertiary">Coqueto</span>
         </a>
       </div>
-
-      <a
-        *ngIf="!auth.isDoormanOnly() && quickAction() === 'new-venue'"
-        routerLink="/venues/new"
-        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
-      >
-        <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-        <span>Recinto</span>
-      </a>
-
-      <a
-        *ngIf="!auth.isDoormanOnly() && quickAction() === 'new-event'"
-        routerLink="/events/new"
-        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
-      >
-        <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-        <span>Evento</span>
-      </a>
+    
+      @if (!auth.isDoormanOnly() && quickAction() === 'new-venue') {
+        <a
+          routerLink="/venues/new"
+          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
+          >
+          <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+          <span>Recinto</span>
+        </a>
+      }
+    
+      @if (!auth.isDoormanOnly() && quickAction() === 'new-event') {
+        <a
+          routerLink="/events/new"
+          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-sm font-bold hover:opacity-90 transition-opacity"
+          >
+          <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+          <span>Evento</span>
+        </a>
+      }
     </header>
-  `,
+    `,
 })
 export class TopbarComponent {
   private readonly router = inject(Router);
   readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
-  @Output() toggleSidebar = new EventEmitter<void>();
+  readonly toggleSidebar = output<void>();
 
   readonly quickAction = signal<'none' | 'new-event' | 'new-venue'>('none');
 

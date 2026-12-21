@@ -6,7 +6,7 @@ import {
   computed,
   PLATFORM_ID,
 } from '@angular/core';
-import { isPlatformBrowser, CommonModule } from '@angular/common';
+import { isPlatformBrowser, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { MyTicketsService } from './my-tickets.service';
@@ -48,15 +48,15 @@ interface MappedOrder {
   selector: 'store-my-tickets',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     RouterModule,
     SkeletonComponent,
     SpinnerComponent,
-  ],
+    NgClass
+],
   template: `
     <main id="mis-boletos" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6 sm:gap-8">
-
+    
       <!-- Page Header & Filter Tabs -->
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -67,7 +67,7 @@ interface MappedOrder {
             Presenta tu código QR en la puerta del recinto para validar tu acceso.
           </p>
         </div>
-
+    
         <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Estado de boletos">
           <button
             type="button"
@@ -77,7 +77,7 @@ interface MappedOrder {
             [class]="activeTab() === 'upcoming'
               ? 'px-4 py-2 rounded-full font-label text-sm font-semibold bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary shadow-sm transition-colors'
               : 'px-4 py-2 rounded-full font-label text-sm font-semibold bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container hover:opacity-90 transition-colors'"
-          >
+            >
             Próximos ({{ upcomingOrders().length }})
           </button>
           <button
@@ -88,7 +88,7 @@ interface MappedOrder {
             [class]="activeTab() === 'past'
               ? 'px-4 py-2 rounded-full font-label text-sm font-semibold bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary shadow-sm transition-colors'
               : 'px-4 py-2 rounded-full font-label text-sm font-semibold bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container hover:opacity-90 transition-colors'"
-          >
+            >
             Pasados ({{ pastOrders().length }})
           </button>
           <button
@@ -99,690 +99,708 @@ interface MappedOrder {
             [class]="activeTab() === 'waitlist'
               ? 'px-4 py-2 rounded-full font-label text-sm font-semibold bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary shadow-sm transition-colors'
               : 'px-4 py-2 rounded-full font-label text-sm font-semibold bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container hover:opacity-90 transition-colors'"
-          >
+            >
             Listas de Espera ({{ waitlistEntries().length }})
           </button>
         </div>
       </div>
-
+    
       <!-- Feedback Banner -->
-      <div
-        *ngIf="feedbackMessage()"
-        class="p-4 rounded-xl flex items-center justify-between transition-all"
-        [ngClass]="feedbackType() === 'success' ? 'bg-light-tertiary-container/80 text-light-on-tertiary-container border border-light-tertiary dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container dark:border-dark-tertiary' : 'bg-light-error-container text-light-on-error-container border border-light-error dark:bg-dark-error-container dark:text-dark-on-error-container dark:border-dark-error'"
-      >
-        <div class="flex items-center gap-3 text-sm font-semibold">
-          <i class="fa-solid" [ngClass]="feedbackType() === 'success' ? 'fa-circle-check text-base' : 'fa-triangle-exclamation text-base'"></i>
-          <span>{{ feedbackMessage() }}</span>
-        </div>
-        <button
-          type="button"
-          (click)="feedbackMessage.set(null)"
-          class="text-xs font-bold underline opacity-80 hover:opacity-100"
-        >
-          Cerrar
-        </button>
-      </div>
-
-      <!-- Loading State (Skeleton) -->
-      <div *ngIf="isLoading()" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Cargando tus boletos">
-        <tf-skeleton variant="event-card"></tf-skeleton>
-        <tf-skeleton variant="event-card"></tf-skeleton>
-        <tf-skeleton variant="event-card"></tf-skeleton>
-      </div>
-
-      <!-- UPCOMING TICKETS PANEL -->
-      <section *ngIf="!isLoading() && activeTab() === 'upcoming'">
-        <!-- Empty Upcoming State -->
+      @if (feedbackMessage()) {
         <div
-          *ngIf="upcomingOrders().length === 0"
-          class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
-        >
-          <div class="w-16 h-16 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center text-2xl">
-            <i class="fa-solid fa-ticket" aria-hidden="true"></i>
-          </div>
-          <div class="space-y-1 max-w-md">
-            <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-              Aún no tienes boletos próximos
-            </h2>
-            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Cuando compres boletos con tu cuenta, tus códigos QR aparecerán aquí listos para escanear en puerta.
-            </p>
-          </div>
-          <a
-            routerLink="/search"
-            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shadow-sm"
+          class="p-4 rounded-xl flex items-center justify-between transition-all"
+          [ngClass]="feedbackType() === 'success' ? 'bg-light-tertiary-container/80 text-light-on-tertiary-container border border-light-tertiary dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container dark:border-dark-tertiary' : 'bg-light-error-container text-light-on-error-container border border-light-error dark:bg-dark-error-container dark:text-dark-on-error-container dark:border-dark-error'"
           >
-            <i class="fa-solid fa-compass" aria-hidden="true"></i>
-            <span>Explorar Cartelera</span>
-          </a>
-        </div>
-
-        <!-- Active Upcoming Grid -->
-        <div
-          *ngIf="upcomingOrders().length > 0"
-          class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-        >
-          <!-- Left Column: Active QR Pass Spotlight -->
-          <div class="lg:col-span-5" *ngIf="selectedOrder() as pass">
-            <article class="bg-light-inverse-surface text-light-inverse-on-surface rounded-xl overflow-hidden shadow-xl border border-light-outline-variant/20 sticky top-24">
-              <!-- Event Hero Banner -->
-              <div class="relative h-40 overflow-hidden bg-gradient-to-br from-light-inverse-surface via-light-primary to-light-secondary/60">
-                <img
-                  *ngIf="pass.eventFlyer"
-                  [src]="pass.eventFlyer"
-                  [alt]="pass.eventTitle"
-                  class="w-full h-full object-cover opacity-60"
-                />
-                <div class="absolute inset-0 bg-light-inverse-surface/55"></div>
-                <div class="absolute inset-x-5 bottom-4 flex items-end justify-between gap-2">
-                  <div>
-                    <span class="inline-flex items-center gap-1.5 bg-light-tertiary text-light-on-tertiary px-2.5 py-0.5 rounded-full font-label text-xs font-bold mb-1.5 shadow-sm">
-                      <i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i>
-                      <span>{{ pass.statusLabel }}</span>
-                    </span>
-                    <h2 class="font-title text-xl font-bold text-light-inverse-on-surface line-clamp-1">
-                      {{ pass.eventTitle }}
-                    </h2>
-                  </div>
-                </div>
-              </div>
-
-              <div class="p-6 flex flex-col items-center gap-5">
-                <!-- Items Summary Banner -->
-                <div class="w-full text-center bg-light-inverse-on-surface/10 rounded-xl px-4 py-2.5">
-                  <span class="font-label text-sm font-bold text-light-inverse-on-surface">
-                    {{ pass.itemsSummary }}
-                  </span>
-                  <span class="block text-xs text-light-inverse-on-surface/70 mt-0.5">
-                    {{ pass.ticketCount }} {{ pass.ticketCount === 1 ? 'acceso incluido' : 'accesos incluidos en este QR' }}
-                  </span>
-                </div>
-
-                <!-- High-Contrast QR Code Surface (preserved pure white in dark mode for optical scanners) -->
-                <div class="bg-qr-surface p-4 rounded-xl shadow-md flex flex-col items-center gap-2">
-                  <img
-                    *ngIf="passQrUrl()"
-                    [src]="passQrUrl()!"
-                    [alt]="'Código QR ' + pass.orderNumber"
-                    class="w-48 h-48 object-contain rounded"
-                  />
-                  <div
-                    *ngIf="!passQrUrl()"
-                    class="w-48 h-48 flex items-center justify-center text-light-on-surface-variant"
-                  >
-                    <tf-spinner size="md"></tf-spinner>
-                  </div>
-                  <span class="font-mono text-xs font-semibold text-brand-aubergine tabular-nums tracking-wider">
-                    {{ pass.orderNumber }}
-                  </span>
-                </div>
-
-                <!-- Pass Metadata -->
-                <div class="w-full grid grid-cols-2 gap-4 pt-3 border-t border-light-inverse-on-surface/15">
-                  <div>
-                    <span class="font-label text-xs text-light-inverse-on-surface/70">Fecha</span>
-                    <p class="font-label text-sm font-bold text-light-inverse-on-surface">{{ pass.eventDate }}</p>
-                  </div>
-                  <div>
-                    <span class="font-label text-xs text-light-inverse-on-surface/70">Recinto</span>
-                    <p class="font-label text-sm font-bold text-light-inverse-on-surface">{{ pass.venueName }}</p>
-                  </div>
-                  <div>
-                    <span class="font-label text-xs text-light-inverse-on-surface/70">Titular</span>
-                    <p class="font-label text-sm font-bold text-light-inverse-on-surface truncate">{{ pass.attendeeName }}</p>
-                  </div>
-                  <div>
-                    <span class="font-label text-xs text-light-inverse-on-surface/70">Total</span>
-                    <p class="font-mono text-sm font-bold text-light-tertiary tabular-nums">{{ pass.totalAmountFormatted }}</p>
-                  </div>
-                </div>
-
-                <!-- Refund Status Banner if already requested -->
-                <div
-                  *ngIf="pass.refundRequest as rr"
-                  class="w-full p-3.5 rounded-xl bg-light-inverse-on-surface/10 border border-light-inverse-on-surface/20 text-xs space-y-1"
-                >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-light-tertiary">Solicitud de Reembolso</span>
-                    <span class="uppercase font-mono text-[11px] font-bold px-2 py-0.5 rounded-full bg-light-inverse-on-surface/15">
-                      {{ refundStatusLabel(rr.status) }}
-                    </span>
-                  </div>
-                  <p class="text-light-inverse-on-surface/80">{{ rr.reason }}</p>
-                  <p *ngIf="rr.admin_notes" class="text-light-inverse-on-surface/70 italic">
-                    Nota: {{ rr.admin_notes }}
-                  </p>
-                </div>
-
-                <!-- Pending Transfer Status Banner -->
-                <div
-                  *ngIf="pass.pendingTransfer as pt"
-                  class="w-full p-3.5 rounded-xl bg-light-inverse-on-surface/10 border border-light-tertiary/40 text-xs space-y-1.5"
-                >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-label text-label-sm font-bold text-light-tertiary">Transferencia Pendiente</span>
-                    <button
-                      type="button"
-                      (click)="copyTransferLink(pt.token)"
-                      class="font-label text-label-sm font-semibold underline text-light-inverse-on-surface hover:opacity-85"
-                    >
-                      {{ transferCopyFeedback() ? '¡Copiado!' : 'Copiar enlace' }}
-                    </button>
-                  </div>
-                  <p class="font-body text-xs text-light-inverse-on-surface/85 truncate">
-                    Para: {{ pt.recipient_name ? pt.recipient_name + ' (' + pt.recipient_email + ')' : pt.recipient_email }}
-                  </p>
-                </div>
-
-                <!-- Actions: Download QR, Public Link, Detail, Refund, Transfer -->
-                <div class="w-full grid grid-cols-2 gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    (click)="downloadQr(pass)"
-                    [disabled]="!passQrUrl()"
-                    class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-light-tertiary text-light-on-tertiary font-label text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
-                  >
-                    <i class="fa-solid fa-download text-xs" aria-hidden="true"></i>
-                    <span>Descargar QR</span>
-                  </button>
-
-                  <button
-                    *ngIf="pass.publicToken"
-                    type="button"
-                    (click)="copyPublicLink(pass)"
-                    class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-light-inverse-on-surface/15 text-light-inverse-on-surface font-label text-xs sm:text-sm font-semibold hover:bg-light-inverse-on-surface/25 transition-colors"
-                  >
-                    <i class="fa-solid fa-share-nodes text-xs" aria-hidden="true"></i>
-                    <span>{{ copyFeedback() ? '¡Copiado!' : 'Enlace Público' }}</span>
-                  </button>
-
-                  <a
-                    [routerLink]="['/my-tickets', pass.id]"
-                    class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-light-inverse-on-surface/30 text-light-inverse-on-surface font-label text-xs sm:text-sm font-semibold hover:bg-light-inverse-on-surface/10 transition-colors"
-                    [class.col-span-2]="!pass.canRefund"
-                  >
-                    <i class="fa-solid fa-receipt text-xs" aria-hidden="true"></i>
-                    <span>Ver Detalle</span>
-                  </a>
-
-                  <button
-                    *ngIf="pass.canRefund"
-                    type="button"
-                    (click)="toggleRefundPanel(pass.id)"
-                    class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-light-inverse-on-surface/30 text-light-inverse-on-surface font-label text-xs sm:text-sm font-semibold hover:bg-light-inverse-on-surface/10 transition-colors"
-                  >
-                    <span>Reembolso</span>
-                  </button>
-
-                  <button
-                    *ngIf="pass.canTransfer"
-                    type="button"
-                    (click)="toggleTransferPanel(pass.id)"
-                    class="col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-md border border-light-tertiary/60 bg-light-tertiary/15 text-light-tertiary font-label text-label-lg font-semibold hover:bg-light-tertiary/25 transition-colors"
-                  >
-                    <i class="fa-solid fa-right-left text-xs" aria-hidden="true"></i>
-                    <span>{{ pass.pendingTransfer ? 'Gestionar Transferencia' : 'Transferir Boleto' }}</span>
-                  </button>
-                </div>
-              </div>
-            </article>
+          <div class="flex items-center gap-3 text-sm font-semibold">
+            <i class="fa-solid" [ngClass]="feedbackType() === 'success' ? 'fa-circle-check text-base' : 'fa-triangle-exclamation text-base'"></i>
+            <span>{{ feedbackMessage() }}</span>
           </div>
-
-          <!-- Right Column: Purchase History & Refund Drawer -->
-          <div class="lg:col-span-7 flex flex-col gap-6">
-            <div class="flex items-center justify-between">
-              <h2 class="font-title text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
-                Órdenes Vigentes
-              </h2>
+          <button
+            type="button"
+            (click)="feedbackMessage.set(null)"
+            class="text-xs font-bold underline opacity-80 hover:opacity-100"
+            >
+            Cerrar
+          </button>
+        </div>
+      }
+    
+      <!-- Loading State (Skeleton) -->
+      @if (isLoading()) {
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Cargando tus boletos">
+          <tf-skeleton variant="event-card" />
+          <tf-skeleton variant="event-card" />
+          <tf-skeleton variant="event-card" />
+        </div>
+      }
+    
+      <!-- UPCOMING TICKETS PANEL -->
+      @if (!isLoading() && activeTab() === 'upcoming') {
+        <section>
+          <!-- Empty Upcoming State -->
+          @if (upcomingOrders().length === 0) {
+            <div
+              class="py-16 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-4"
+              >
+              <div class="w-16 h-16 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center text-2xl">
+                <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+              </div>
+              <div class="space-y-1 max-w-md">
+                <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  Aún no tienes boletos próximos
+                </h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Cuando compres boletos con tu cuenta, tus códigos QR aparecerán aquí listos para escanear en puerta.
+                </p>
+              </div>
               <a
                 routerLink="/search"
-                class="font-label text-xs sm:text-sm font-bold text-light-primary dark:text-dark-primary hover:underline"
-              >
-                + Explorar Más Shows
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shadow-sm"
+                >
+                <i class="fa-solid fa-compass" aria-hidden="true"></i>
+                <span>Explorar Cartelera</span>
               </a>
             </div>
-
-            <!-- Order Cards List -->
-            <div class="flex flex-col gap-4">
-              <article
-                *ngFor="let ord of upcomingOrders()"
-                class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
-                [ngClass]="selectedOrder()?.id === ord.id ? 'border-2 border-light-primary dark:border-dark-primary shadow-sm' : 'border border-light-outline-variant/50 dark:border-dark-outline-variant/40 hover:border-light-primary/40'"
+          }
+          <!-- Active Upcoming Grid -->
+          @if (upcomingOrders().length > 0) {
+            <div
+              class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
               >
-                <div class="flex items-center gap-4 min-w-0">
-                  <img
-                    *ngIf="ord.eventFlyer"
-                    [src]="ord.eventFlyer"
-                    [alt]="ord.eventTitle"
-                    class="w-20 h-20 rounded-xl object-cover shrink-0 shadow-sm"
-                  />
-                  <div
-                    *ngIf="!ord.eventFlyer"
-                    class="w-20 h-20 rounded-xl bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center shrink-0"
-                  >
-                    <i class="fa-solid fa-ticket text-2xl" aria-hidden="true"></i>
-                  </div>
-                  <div class="flex flex-col gap-1 min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="font-mono text-sm font-bold text-light-primary dark:text-dark-primary tabular-nums">
-                        {{ ord.orderNumber }}
-                      </span>
-                      <span class="inline-flex items-center gap-1 bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-xs font-semibold">
-                        {{ ord.statusLabel }}
-                      </span>
-                      <span
-                        *ngIf="ord.refundRequest as rr"
-                        class="inline-flex items-center gap-1 bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container px-2.5 py-0.5 rounded-full font-label text-xs font-semibold"
-                      >
-                        Reembolso: {{ refundStatusLabel(rr.status) }}
-                      </span>
-                      <span
-                        *ngIf="ord.pendingTransfer"
-                        class="inline-flex items-center gap-1 bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-2.5 py-0.5 rounded-full font-label text-label-sm font-semibold"
-                      >
-                        <i class="fa-solid fa-right-left text-[10px]" aria-hidden="true"></i>
-                        <span>Transferencia pendiente</span>
-                      </span>
+              <!-- Left Column: Active QR Pass Spotlight -->
+              @if (selectedOrder(); as pass) {
+                <div class="lg:col-span-5">
+                  <article class="bg-light-inverse-surface text-light-inverse-on-surface rounded-xl overflow-hidden shadow-xl border border-light-outline-variant/20 sticky top-24">
+                    <!-- Event Hero Banner -->
+                    <div class="relative h-40 overflow-hidden bg-gradient-to-br from-light-inverse-surface via-light-primary to-light-secondary/60">
+                      @if (pass.eventFlyer) {
+                        <img
+                          [src]="pass.eventFlyer"
+                          [alt]="pass.eventTitle"
+                          class="w-full h-full object-cover opacity-60"
+                          />
+                      }
+                      <div class="absolute inset-0 bg-light-inverse-surface/55"></div>
+                      <div class="absolute inset-x-5 bottom-4 flex items-end justify-between gap-2">
+                        <div>
+                          <span class="inline-flex items-center gap-1.5 bg-light-tertiary text-light-on-tertiary px-2.5 py-0.5 rounded-full font-label text-xs font-bold mb-1.5 shadow-sm">
+                            <i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i>
+                            <span>{{ pass.statusLabel }}</span>
+                          </span>
+                          <h2 class="font-title text-xl font-bold text-light-inverse-on-surface line-clamp-1">
+                            {{ pass.eventTitle }}
+                          </h2>
+                        </div>
+                      </div>
                     </div>
-                    <h3 class="font-title text-base sm:text-lg font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                      {{ ord.eventTitle }}
-                    </h3>
-                    <p class="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {{ ord.itemsSummary }} · {{ ord.eventDate }} · {{ ord.venueName }}
-                    </p>
-                  </div>
+                    <div class="p-6 flex flex-col items-center gap-5">
+                      <!-- Items Summary Banner -->
+                      <div class="w-full text-center bg-light-inverse-on-surface/10 rounded-xl px-4 py-2.5">
+                        <span class="font-label text-sm font-bold text-light-inverse-on-surface">
+                          {{ pass.itemsSummary }}
+                        </span>
+                        <span class="block text-xs text-light-inverse-on-surface/70 mt-0.5">
+                          {{ pass.ticketCount }} {{ pass.ticketCount === 1 ? 'acceso incluido' : 'accesos incluidos en este QR' }}
+                        </span>
+                      </div>
+                      <!-- High-Contrast QR Code Surface (preserved pure white in dark mode for optical scanners) -->
+                      <div class="bg-qr-surface p-4 rounded-xl shadow-md flex flex-col items-center gap-2">
+                        @if (passQrUrl()) {
+                          <img
+                            [src]="passQrUrl()!"
+                            [alt]="'Código QR ' + pass.orderNumber"
+                            class="w-48 h-48 object-contain rounded"
+                            />
+                        }
+                        @if (!passQrUrl()) {
+                          <div
+                            class="w-48 h-48 flex items-center justify-center text-light-on-surface-variant"
+                            >
+                            <tf-spinner size="md" />
+                          </div>
+                        }
+                        <span class="font-mono text-xs font-semibold text-brand-aubergine tabular-nums tracking-wider">
+                          {{ pass.orderNumber }}
+                        </span>
+                      </div>
+                      <!-- Pass Metadata -->
+                      <div class="w-full grid grid-cols-2 gap-4 pt-3 border-t border-light-inverse-on-surface/15">
+                        <div>
+                          <span class="font-label text-xs text-light-inverse-on-surface/70">Fecha</span>
+                          <p class="font-label text-sm font-bold text-light-inverse-on-surface">{{ pass.eventDate }}</p>
+                        </div>
+                        <div>
+                          <span class="font-label text-xs text-light-inverse-on-surface/70">Recinto</span>
+                          <p class="font-label text-sm font-bold text-light-inverse-on-surface">{{ pass.venueName }}</p>
+                        </div>
+                        <div>
+                          <span class="font-label text-xs text-light-inverse-on-surface/70">Titular</span>
+                          <p class="font-label text-sm font-bold text-light-inverse-on-surface truncate">{{ pass.attendeeName }}</p>
+                        </div>
+                        <div>
+                          <span class="font-label text-xs text-light-inverse-on-surface/70">Total</span>
+                          <p class="font-mono text-sm font-bold text-light-tertiary tabular-nums">{{ pass.totalAmountFormatted }}</p>
+                        </div>
+                      </div>
+                      <!-- Refund Status Banner if already requested -->
+                      @if (pass.refundRequest; as rr) {
+                        <div
+                          class="w-full p-3.5 rounded-xl bg-light-inverse-on-surface/10 border border-light-inverse-on-surface/20 text-xs space-y-1"
+                          >
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-light-tertiary">Solicitud de Reembolso</span>
+                            <span class="uppercase font-mono text-[11px] font-bold px-2 py-0.5 rounded-full bg-light-inverse-on-surface/15">
+                              {{ refundStatusLabel(rr.status) }}
+                            </span>
+                          </div>
+                          <p class="text-light-inverse-on-surface/80">{{ rr.reason }}</p>
+                          @if (rr.admin_notes) {
+                            <p class="text-light-inverse-on-surface/70 italic">
+                              Nota: {{ rr.admin_notes }}
+                            </p>
+                          }
+                        </div>
+                      }
+                      <!-- Pending Transfer Status Banner -->
+                      @if (pass.pendingTransfer; as pt) {
+                        <div
+                          class="w-full p-3.5 rounded-xl bg-light-inverse-on-surface/10 border border-light-tertiary/40 text-xs space-y-1.5"
+                          >
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="font-label text-label-sm font-bold text-light-tertiary">Transferencia Pendiente</span>
+                            <button
+                              type="button"
+                              (click)="copyTransferLink(pt.token)"
+                              class="font-label text-label-sm font-semibold underline text-light-inverse-on-surface hover:opacity-85"
+                              >
+                              {{ transferCopyFeedback() ? '¡Copiado!' : 'Copiar enlace' }}
+                            </button>
+                          </div>
+                          <p class="font-body text-xs text-light-inverse-on-surface/85 truncate">
+                            Para: {{ pt.recipient_name ? pt.recipient_name + ' (' + pt.recipient_email + ')' : pt.recipient_email }}
+                          </p>
+                        </div>
+                      }
+                      <!-- Actions: Download QR, Public Link, Detail, Refund, Transfer -->
+                      <div class="w-full grid grid-cols-2 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          (click)="downloadQr(pass)"
+                          [disabled]="!passQrUrl()"
+                          class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-light-tertiary text-light-on-tertiary font-label text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50"
+                          >
+                          <i class="fa-solid fa-download text-xs" aria-hidden="true"></i>
+                          <span>Descargar QR</span>
+                        </button>
+                        @if (pass.publicToken) {
+                          <button
+                            type="button"
+                            (click)="copyPublicLink(pass)"
+                            class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-light-inverse-on-surface/15 text-light-inverse-on-surface font-label text-xs sm:text-sm font-semibold hover:bg-light-inverse-on-surface/25 transition-colors"
+                            >
+                            <i class="fa-solid fa-share-nodes text-xs" aria-hidden="true"></i>
+                            <span>{{ copyFeedback() ? '¡Copiado!' : 'Enlace Público' }}</span>
+                          </button>
+                        }
+                        <a
+                          [routerLink]="['/my-tickets', pass.id]"
+                          class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-light-inverse-on-surface/30 text-light-inverse-on-surface font-label text-xs sm:text-sm font-semibold hover:bg-light-inverse-on-surface/10 transition-colors"
+                          [class.col-span-2]="!pass.canRefund"
+                          >
+                          <i class="fa-solid fa-receipt text-xs" aria-hidden="true"></i>
+                          <span>Ver Detalle</span>
+                        </a>
+                        @if (pass.canRefund) {
+                          <button
+                            type="button"
+                            (click)="toggleRefundPanel(pass.id)"
+                            class="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-light-inverse-on-surface/30 text-light-inverse-on-surface font-label text-xs sm:text-sm font-semibold hover:bg-light-inverse-on-surface/10 transition-colors"
+                            >
+                            <span>Reembolso</span>
+                          </button>
+                        }
+                        @if (pass.canTransfer) {
+                          <button
+                            type="button"
+                            (click)="toggleTransferPanel(pass.id)"
+                            class="col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-md border border-light-tertiary/60 bg-light-tertiary/15 text-light-tertiary font-label text-label-lg font-semibold hover:bg-light-tertiary/25 transition-colors"
+                            >
+                            <i class="fa-solid fa-right-left text-xs" aria-hidden="true"></i>
+                            <span>{{ pass.pendingTransfer ? 'Gestionar Transferencia' : 'Transferir Boleto' }}</span>
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  </article>
                 </div>
-
-                <div class="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 shrink-0">
-                  <span class="font-mono text-sm sm:text-base font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    {{ ord.totalAmountFormatted }}
-                  </span>
-                  <button
-                    type="button"
-                    (click)="selectOrder(ord)"
-                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all"
+              }
+              <!-- Right Column: Purchase History & Refund Drawer -->
+              <div class="lg:col-span-7 flex flex-col gap-6">
+                <div class="flex items-center justify-between">
+                  <h2 class="font-title text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
+                    Órdenes Vigentes
+                  </h2>
+                  <a
+                    routerLink="/search"
+                    class="font-label text-xs sm:text-sm font-bold text-light-primary dark:text-dark-primary hover:underline"
+                    >
+                    + Explorar Más Shows
+                  </a>
+                </div>
+                <!-- Order Cards List -->
+                <div class="flex flex-col gap-4">
+                  @for (ord of upcomingOrders(); track ord) {
+                    <article
+                      class="bg-light-surface-container dark:bg-dark-surface-container rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
+                      [ngClass]="selectedOrder()?.id === ord.id ? 'border-2 border-light-primary dark:border-dark-primary shadow-sm' : 'border border-light-outline-variant/50 dark:border-dark-outline-variant/40 hover:border-light-primary/40'"
+                      >
+                      <div class="flex items-center gap-4 min-w-0">
+                        @if (ord.eventFlyer) {
+                          <img
+                            [src]="ord.eventFlyer"
+                            [alt]="ord.eventTitle"
+                            class="w-20 h-20 rounded-xl object-cover shrink-0 shadow-sm"
+                            />
+                        }
+                        @if (!ord.eventFlyer) {
+                          <div
+                            class="w-20 h-20 rounded-xl bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center shrink-0"
+                            >
+                            <i class="fa-solid fa-ticket text-2xl" aria-hidden="true"></i>
+                          </div>
+                        }
+                        <div class="flex flex-col gap-1 min-w-0">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-mono text-sm font-bold text-light-primary dark:text-dark-primary tabular-nums">
+                              {{ ord.orderNumber }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-xs font-semibold">
+                              {{ ord.statusLabel }}
+                            </span>
+                            @if (ord.refundRequest; as rr) {
+                              <span
+                                class="inline-flex items-center gap-1 bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container px-2.5 py-0.5 rounded-full font-label text-xs font-semibold"
+                                >
+                                Reembolso: {{ refundStatusLabel(rr.status) }}
+                              </span>
+                            }
+                            @if (ord.pendingTransfer) {
+                              <span
+                                class="inline-flex items-center gap-1 bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container px-2.5 py-0.5 rounded-full font-label text-label-sm font-semibold"
+                                >
+                                <i class="fa-solid fa-right-left text-[10px]" aria-hidden="true"></i>
+                                <span>Transferencia pendiente</span>
+                              </span>
+                            }
+                          </div>
+                          <h3 class="font-title text-base sm:text-lg font-bold text-light-on-surface dark:text-dark-on-surface truncate">
+                            {{ ord.eventTitle }}
+                          </h3>
+                          <p class="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            {{ ord.itemsSummary }} · {{ ord.eventDate }} · {{ ord.venueName }}
+                          </p>
+                        </div>
+                      </div>
+                      <div class="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 shrink-0">
+                        <span class="font-mono text-sm sm:text-base font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                          {{ ord.totalAmountFormatted }}
+                        </span>
+                        <button
+                          type="button"
+                          (click)="selectOrder(ord)"
+                          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all"
                     [ngClass]="selectedOrder()?.id === ord.id
                       ? 'text-light-primary dark:text-dark-primary bg-light-primary-container/50 dark:bg-dark-primary-container/40'
                       : 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary hover:opacity-90'"
-                  >
-                    {{ selectedOrder()?.id === ord.id ? 'Mostrando QR' : 'Ver QR' }}
-                  </button>
+                          >
+                          {{ selectedOrder()?.id === ord.id ? 'Mostrando QR' : 'Ver QR' }}
+                        </button>
+                      </div>
+                    </article>
+                  }
                 </div>
-              </article>
-            </div>
-
-            <!-- Inline Transfer Ticket Panel -->
-            <div
-              *ngIf="transferOrder() as tOrder"
-              class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                  <span class="w-8 h-8 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center">
-                    <i class="fa-solid fa-right-left text-sm" aria-hidden="true"></i>
-                  </span>
-                  <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                    Transferir Boleto — <span class="font-mono text-mono-md tabular-nums">{{ tOrder.orderNumber }}</span>
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  (click)="closeTransferPanel()"
-                  aria-label="Cerrar panel de transferencia"
-                  class="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-                >
-                  <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
-                </button>
-              </div>
-
-              <!-- Pending Transfer Active View -->
-              <ng-container *ngIf="tOrder.pendingTransfer as pending; else createTransferForm">
-                <div class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col gap-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm font-semibold">
-                      <i class="fa-regular fa-clock text-xs" aria-hidden="true"></i>
-                      <span>Transferencia pendiente</span>
-                    </span>
-                    <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Válido hasta {{ formatEventDate(pending.expires_at) }}
-                    </span>
-                  </div>
-
-                  <div class="flex flex-col gap-0.5">
-                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Destinatario
-                    </span>
-                    <p class="font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">
-                      {{ pending.recipient_name ? pending.recipient_name + ' · ' + pending.recipient_email : pending.recipient_email }}
-                    </p>
-                  </div>
-
-                  <div class="flex flex-col gap-1.5">
-                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      Enlace seguro de transferencia
-                    </span>
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      <input
-                        type="text"
-                        readonly
-                        [value]="getTransferUrl(pending.token)"
-                        aria-label="Enlace de transferencia de boleto"
-                        class="flex-1 px-3.5 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
-                      />
+                <!-- Inline Transfer Ticket Panel -->
+                @if (transferOrder(); as tOrder) {
+                  <div
+                    class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4"
+                    >
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-primary dark:text-dark-primary flex items-center justify-center">
+                          <i class="fa-solid fa-right-left text-sm" aria-hidden="true"></i>
+                        </span>
+                        <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                          Transferir Boleto — <span class="font-mono text-mono-md tabular-nums">{{ tOrder.orderNumber }}</span>
+                        </h3>
+                      </div>
                       <button
                         type="button"
-                        (click)="copyTransferLink(pending.token)"
-                        class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shrink-0"
-                      >
-                        <i class="fa-solid" [ngClass]="transferCopyFeedback() ? 'fa-check' : 'fa-copy'" aria-hidden="true"></i>
-                        <span>{{ transferCopyFeedback() ? '¡Copiado!' : 'Copiar Enlace' }}</span>
+                        (click)="closeTransferPanel()"
+                        aria-label="Cerrar panel de transferencia"
+                        class="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+                        >
+                        <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
                       </button>
                     </div>
+                    <!-- Pending Transfer Active View -->
+                    @if (tOrder.pendingTransfer; as pending) {
+                      <div class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col gap-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm font-semibold">
+                            <i class="fa-regular fa-clock text-xs" aria-hidden="true"></i>
+                            <span>Transferencia pendiente</span>
+                          </span>
+                          <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            Válido hasta {{ formatEventDate(pending.expires_at) }}
+                          </span>
+                        </div>
+                        <div class="flex flex-col gap-0.5">
+                          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            Destinatario
+                          </span>
+                          <p class="font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">
+                            {{ pending.recipient_name ? pending.recipient_name + ' · ' + pending.recipient_email : pending.recipient_email }}
+                          </p>
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            Enlace seguro de transferencia
+                          </span>
+                          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                              type="text"
+                              readonly
+                              [value]="getTransferUrl(pending.token)"
+                              aria-label="Enlace de transferencia de boleto"
+                              class="flex-1 px-3.5 py-2 rounded-md bg-light-surface-variant text-light-on-surface border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-mono text-mono-md tabular-nums"
+                              />
+                            <button
+                              type="button"
+                              (click)="copyTransferLink(pending.token)"
+                              class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity shrink-0"
+                              >
+                              <i class="fa-solid" [ngClass]="transferCopyFeedback() ? 'fa-check' : 'fa-copy'" aria-hidden="true"></i>
+                              <span>{{ transferCopyFeedback() ? '¡Copiado!' : 'Copiar Enlace' }}</span>
+                            </button>
+                          </div>
+                        </div>
+                        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          Comparte este enlace solo con el destinatario. Al aceptarlo, el boleto pasará a su cuenta y tu enlace público anterior quedará invalidado.
+                        </p>
+                      </div>
+                      @if (transferError()) {
+                        <p class="font-body text-body-sm font-semibold text-light-error dark:text-dark-error">
+                          {{ transferError() }}
+                        </p>
+                      }
+                      <div class="flex items-center justify-end gap-3 pt-1">
+                        <button
+                          type="button"
+                          (click)="closeTransferPanel()"
+                          [disabled]="isCancellingTransfer()"
+                          class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+                          >
+                          Cerrar
+                        </button>
+                        <button
+                          type="button"
+                          (click)="cancelPendingTransfer(pending.id)"
+                          [disabled]="isCancellingTransfer()"
+                          class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30 font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-60"
+                          >
+                          @if (isCancellingTransfer()) {
+                            <tf-spinner size="sm" />
+                          }
+                          @if (!isCancellingTransfer()) {
+                            <i class="fa-solid fa-ban text-xs" aria-hidden="true"></i>
+                          }
+                          <span>{{ isCancellingTransfer() ? 'Cancelando...' : 'Cancelar Transferencia' }}</span>
+                        </button>
+                      </div>
+                    } @else {
+                      <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        Genera un enlace seguro válido por 48 horas. Cuando el destinatario acepte el boleto con su cuenta, pasará a ser el nuevo titular y el enlace público anterior quedará invalidado.
+                      </p>
+                      <form (ngSubmit)="submitTransfer()" class="flex flex-col gap-3">
+                        <label class="flex flex-col gap-1.5">
+                          <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                            Correo electrónico del destinatario
+                          </span>
+                          <input
+                            type="email"
+                            name="transferRecipientEmail"
+                            [(ngModel)]="transferRecipientEmail"
+                            placeholder="destinatario@correo.com"
+                            required
+                            class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                            />
+                        </label>
+                        <label class="flex flex-col gap-1.5">
+                          <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                            Nombre del destinatario <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">(opcional)</span>
+                          </span>
+                          <input
+                            type="text"
+                            name="transferRecipientName"
+                            [(ngModel)]="transferRecipientName"
+                            placeholder="Ej. Carlos Mendoza"
+                            class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                            />
+                        </label>
+                        @if (transferError()) {
+                          <p class="font-body text-body-sm font-semibold text-light-error dark:text-dark-error">
+                            {{ transferError() }}
+                          </p>
+                        }
+                        <div class="flex items-center justify-end gap-3 pt-2">
+                          <button
+                            type="button"
+                            (click)="closeTransferPanel()"
+                            [disabled]="isSubmittingTransfer()"
+                            class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+                            >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            [disabled]="isSubmittingTransfer()"
+                            class="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-60"
+                            >
+                            @if (isSubmittingTransfer()) {
+                              <tf-spinner size="sm" />
+                            }
+                            <span>{{ isSubmittingTransfer() ? 'Generando...' : 'Generar Enlace de Transferencia' }}</span>
+                          </button>
+                        </div>
+                      </form>
+                    }
+                    <!-- Create New Transfer Form -->
                   </div>
-
-                  <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Comparte este enlace solo con el destinatario. Al aceptarlo, el boleto pasará a su cuenta y tu enlace público anterior quedará invalidado.
-                  </p>
-                </div>
-
-                <p *ngIf="transferError()" class="font-body text-body-sm font-semibold text-light-error dark:text-dark-error">
-                  {{ transferError() }}
-                </p>
-
-                <div class="flex items-center justify-end gap-3 pt-1">
-                  <button
-                    type="button"
-                    (click)="closeTransferPanel()"
-                    [disabled]="isCancellingTransfer()"
-                    class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-                  >
-                    Cerrar
-                  </button>
-                  <button
-                    type="button"
-                    (click)="cancelPendingTransfer(pending.id)"
-                    [disabled]="isCancellingTransfer()"
-                    class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 dark:border-dark-error/30 font-label text-label-lg hover:opacity-90 transition-opacity disabled:opacity-60"
-                  >
-                    <tf-spinner *ngIf="isCancellingTransfer()" size="sm"></tf-spinner>
-                    <i *ngIf="!isCancellingTransfer()" class="fa-solid fa-ban text-xs" aria-hidden="true"></i>
-                    <span>{{ isCancellingTransfer() ? 'Cancelando...' : 'Cancelar Transferencia' }}</span>
-                  </button>
-                </div>
-              </ng-container>
-
-              <!-- Create New Transfer Form -->
-              <ng-template #createTransferForm>
-                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Genera un enlace seguro válido por 48 horas. Cuando el destinatario acepte el boleto con su cuenta, pasará a ser el nuevo titular y el enlace público anterior quedará invalidado.
-                </p>
-
-                <form (ngSubmit)="submitTransfer()" class="flex flex-col gap-3">
-                  <label class="flex flex-col gap-1.5">
-                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                      Correo electrónico del destinatario
-                    </span>
-                    <input
-                      type="email"
-                      name="transferRecipientEmail"
-                      [(ngModel)]="transferRecipientEmail"
-                      placeholder="destinatario@correo.com"
-                      required
-                      class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-                    />
-                  </label>
-
-                  <label class="flex flex-col gap-1.5">
-                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                      Nombre del destinatario <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">(opcional)</span>
-                    </span>
-                    <input
-                      type="text"
-                      name="transferRecipientName"
-                      [(ngModel)]="transferRecipientName"
-                      placeholder="Ej. Carlos Mendoza"
-                      class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-                    />
-                  </label>
-
-                  <p *ngIf="transferError()" class="font-body text-body-sm font-semibold text-light-error dark:text-dark-error">
-                    {{ transferError() }}
-                  </p>
-
-                  <div class="flex items-center justify-end gap-3 pt-2">
-                    <button
-                      type="button"
-                      (click)="closeTransferPanel()"
-                      [disabled]="isSubmittingTransfer()"
-                      class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+                }
+                <!-- Inline Refund Request Panel -->
+                @if (refundOrderId()) {
+                  <div
+                    class="bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4"
                     >
-                      Cancelar
-                    </button>
-                    <button
-                      type="submit"
-                      [disabled]="isSubmittingTransfer()"
-                      class="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-60"
-                    >
-                      <tf-spinner *ngIf="isSubmittingTransfer()" size="sm"></tf-spinner>
-                      <span>{{ isSubmittingTransfer() ? 'Generando...' : 'Generar Enlace de Transferencia' }}</span>
-                    </button>
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="font-title text-lg font-bold text-light-on-surface dark:text-dark-on-surface">
+                        Solicitar Reembolso — {{ selectedOrder()?.orderNumber }}
+                      </h3>
+                      <button
+                        type="button"
+                        (click)="refundOrderId.set(null)"
+                        aria-label="Cerrar formulario de reembolso"
+                        class="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+                        >
+                        <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Las solicitudes de reembolso son revisadas por el organizador y el equipo de BoletoCoqueto antes de la fecha del evento.
+                    </p>
+                    <div class="flex flex-col gap-3">
+                      <label class="flex flex-col gap-1.5">
+                        <span class="font-label text-xs sm:text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                          Motivo de la solicitud
+                        </span>
+                        <textarea
+                          rows="3"
+                          [(ngModel)]="refundReason"
+                          placeholder="Cuéntanos brevemente por qué solicitas el reembolso..."
+                          class="w-full px-3.5 py-2.5 rounded-xl bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-sm"
+                        ></textarea>
+                      </label>
+                      @if (refundError()) {
+                        <p class="text-xs font-bold text-light-error dark:text-dark-error">
+                          {{ refundError() }}
+                        </p>
+                      }
+                      <div class="flex items-center justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          (click)="refundOrderId.set(null)"
+                          [disabled]="isSubmittingRefund()"
+                          class="px-4 py-2 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-sm font-semibold hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+                          >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          (click)="submitRefund()"
+                          [disabled]="isSubmittingRefund()"
+                          class="px-5 py-2 rounded-xl bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-sm font-bold hover:opacity-90 transition-opacity flex items-center gap-2"
+                          >
+                          @if (isSubmittingRefund()) {
+                            <tf-spinner size="sm" color="white" />
+                          }
+                          <span>{{ isSubmittingRefund() ? 'Enviando...' : 'Enviar Solicitud' }}</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </form>
-              </ng-template>
-            </div>
-
-            <!-- Inline Refund Request Panel -->
-            <div
-              *ngIf="refundOrderId()"
-              class="bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-4"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="font-title text-lg font-bold text-light-on-surface dark:text-dark-on-surface">
-                  Solicitar Reembolso — {{ selectedOrder()?.orderNumber }}
-                </h3>
-                <button
-                  type="button"
-                  (click)="refundOrderId.set(null)"
-                  aria-label="Cerrar formulario de reembolso"
-                  class="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-                >
-                  <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
-                </button>
-              </div>
-
-              <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Las solicitudes de reembolso son revisadas por el organizador y el equipo de BoletoCoqueto antes de la fecha del evento.
-              </p>
-
-              <div class="flex flex-col gap-3">
-                <label class="flex flex-col gap-1.5">
-                  <span class="font-label text-xs sm:text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
-                    Motivo de la solicitud
-                  </span>
-                  <textarea
-                    rows="3"
-                    [(ngModel)]="refundReason"
-                    placeholder="Cuéntanos brevemente por qué solicitas el reembolso..."
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary font-body text-sm"
-                  ></textarea>
-                </label>
-
-                <p *ngIf="refundError()" class="text-xs font-bold text-light-error dark:text-dark-error">
-                  {{ refundError() }}
-                </p>
-
-                <div class="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    (click)="refundOrderId.set(null)"
-                    [disabled]="isSubmittingRefund()"
-                    class="px-4 py-2 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-sm font-semibold hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    (click)="submitRefund()"
-                    [disabled]="isSubmittingRefund()"
-                    class="px-5 py-2 rounded-xl bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-sm font-bold hover:opacity-90 transition-opacity flex items-center gap-2"
-                  >
-                    <tf-spinner *ngIf="isSubmittingRefund()" size="sm" color="white"></tf-spinner>
-                    <span>{{ isSubmittingRefund() ? 'Enviando...' : 'Enviar Solicitud' }}</span>
-                  </button>
-                </div>
+                }
               </div>
             </div>
-          </div>
-        </div>
-      </section>
-
+          }
+        </section>
+      }
+    
       <!-- PAST / REFUNDED TICKETS PANEL -->
-      <section *ngIf="!isLoading() && activeTab() === 'past'" class="flex flex-col gap-4">
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="font-title text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
-            Historial Pasado y Reembolsado
-          </h2>
-          <span class="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {{ pastOrders().length }} {{ pastOrders().length === 1 ? 'registro' : 'registros' }}
-          </span>
-        </div>
-
-        <div
-          *ngIf="pastOrders().length === 0"
-          class="py-14 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container"
-        >
-          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            No tienes boletos pasados ni cancelados en tu historial.
-          </p>
-        </div>
-
-        <article
-          *ngFor="let ord of pastOrders()"
-          class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-        >
-          <div class="flex items-center gap-4 min-w-0">
-            <img
-              *ngIf="ord.eventFlyer"
-              [src]="ord.eventFlyer"
-              [alt]="ord.eventTitle"
-              class="w-20 h-20 rounded-xl object-cover shrink-0 grayscale opacity-80"
-            />
+      @if (!isLoading() && activeTab() === 'past') {
+        <section class="flex flex-col gap-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-title text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
+              Historial Pasado y Reembolsado
+            </h2>
+            <span class="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {{ pastOrders().length }} {{ pastOrders().length === 1 ? 'registro' : 'registros' }}
+            </span>
+          </div>
+          @if (pastOrders().length === 0) {
             <div
-              *ngIf="!ord.eventFlyer"
-              class="w-20 h-20 rounded-xl bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center shrink-0"
-            >
-              <i class="fa-solid fa-ticket text-2xl opacity-60" aria-hidden="true"></i>
+              class="py-14 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container"
+              >
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                No tienes boletos pasados ni cancelados en tu historial.
+              </p>
             </div>
-            <div class="flex flex-col gap-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-sm font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  {{ ord.orderNumber }}
-                </span>
-                <span
-                  class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-xs font-semibold"
+          }
+          @for (ord of pastOrders(); track ord) {
+            <article
+              class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+              >
+              <div class="flex items-center gap-4 min-w-0">
+                @if (ord.eventFlyer) {
+                  <img
+                    [src]="ord.eventFlyer"
+                    [alt]="ord.eventTitle"
+                    class="w-20 h-20 rounded-xl object-cover shrink-0 grayscale opacity-80"
+                    />
+                }
+                @if (!ord.eventFlyer) {
+                  <div
+                    class="w-20 h-20 rounded-xl bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center shrink-0"
+                    >
+                    <i class="fa-solid fa-ticket text-2xl opacity-60" aria-hidden="true"></i>
+                  </div>
+                }
+                <div class="flex flex-col gap-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-sm font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      {{ ord.orderNumber }}
+                    </span>
+                    <span
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-xs font-semibold"
                   [ngClass]="ord.statusVariant === 'error'
                     ? 'bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container'
                     : 'bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant'"
-                >
-                  {{ ord.statusLabel }}
-                </span>
+                      >
+                      {{ ord.statusLabel }}
+                    </span>
+                  </div>
+                  <h3 class="font-title text-base sm:text-lg font-bold text-light-on-surface dark:text-dark-on-surface truncate">
+                    {{ ord.eventTitle }}
+                  </h3>
+                  <p class="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {{ ord.itemsSummary }} · {{ ord.eventDate }} · {{ ord.venueName }}
+                  </p>
+                </div>
               </div>
-              <h3 class="font-title text-base sm:text-lg font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                {{ ord.eventTitle }}
-              </h3>
-              <p class="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {{ ord.itemsSummary }} · {{ ord.eventDate }} · {{ ord.venueName }}
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="font-mono text-sm sm:text-base font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {{ ord.totalAmountFormatted }}
+                </span>
+                <a
+                  [routerLink]="['/my-tickets', ord.id]"
+                  class="px-3.5 py-2 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant text-xs font-label font-semibold text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+                  >
+                  Ver Detalle
+                </a>
+              </div>
+            </article>
+          }
+        </section>
+      }
+    
+      <!-- WAITLIST PANEL -->
+      @if (!isLoading() && activeTab() === 'waitlist') {
+        <section class="flex flex-col gap-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-title text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
+              Mis Listas de Espera
+            </h2>
+            <span class="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {{ waitlistEntries().length }} {{ waitlistEntries().length === 1 ? 'registro' : 'registros' }}
+            </span>
+          </div>
+          @if (waitlistEntries().length === 0) {
+            <div
+              class="py-14 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-3"
+              >
+              <i class="fa-solid fa-bell-slash text-3xl text-light-outline dark:text-dark-outline" aria-hidden="true"></i>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                No estás registrado en ninguna lista de espera actualmente.
               </p>
             </div>
-          </div>
-
-          <div class="flex items-center gap-3 shrink-0">
-            <span class="font-mono text-sm sm:text-base font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {{ ord.totalAmountFormatted }}
-            </span>
-            <a
-              [routerLink]="['/my-tickets', ord.id]"
-              class="px-3.5 py-2 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant text-xs font-label font-semibold text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-            >
-              Ver Detalle
-            </a>
-          </div>
-        </article>
-      </section>
-
-      <!-- WAITLIST PANEL -->
-      <section *ngIf="!isLoading() && activeTab() === 'waitlist'" class="flex flex-col gap-4">
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="font-title text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
-            Mis Listas de Espera
-          </h2>
-          <span class="text-xs font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {{ waitlistEntries().length }} {{ waitlistEntries().length === 1 ? 'registro' : 'registros' }}
-          </span>
-        </div>
-
-        <div
-          *ngIf="waitlistEntries().length === 0"
-          class="py-14 px-6 text-center rounded-xl border border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex flex-col items-center gap-3"
-        >
-          <i class="fa-solid fa-bell-slash text-3xl text-light-outline dark:text-dark-outline" aria-hidden="true"></i>
-          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            No estás registrado en ninguna lista de espera actualmente.
-          </p>
-        </div>
-
-        <article
-          *ngFor="let entry of waitlistEntries()"
-          class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-        >
-          <div class="flex items-center gap-4 min-w-0">
-            <img
-              *ngIf="entry.flyer_url"
-              [src]="entry.flyer_url"
-              [alt]="entry.event_name"
-              class="w-20 h-20 rounded-xl object-cover shrink-0"
-            />
-            <div
-              *ngIf="!entry.flyer_url"
-              class="w-20 h-20 rounded-xl bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center shrink-0"
-            >
-              <i class="fa-solid fa-bell text-2xl" aria-hidden="true"></i>
-            </div>
-            <div class="flex flex-col gap-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span
-                  class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-label text-xs font-semibold"
+          }
+          @for (entry of waitlistEntries(); track entry) {
+            <article
+              class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/50 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+              >
+              <div class="flex items-center gap-4 min-w-0">
+                @if (entry.flyer_url) {
+                  <img
+                    [src]="entry.flyer_url"
+                    [alt]="entry.event_name"
+                    class="w-20 h-20 rounded-xl object-cover shrink-0"
+                    />
+                }
+                @if (!entry.flyer_url) {
+                  <div
+                    class="w-20 h-20 rounded-xl bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center shrink-0"
+                    >
+                    <i class="fa-solid fa-bell text-2xl" aria-hidden="true"></i>
+                  </div>
+                }
+                <div class="flex flex-col gap-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span
+                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-label text-xs font-semibold"
                   [ngClass]="entry.status === 'notified'
                     ? 'bg-light-tertiary-container text-light-on-tertiary-container dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container'
                     : 'bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container'"
-                >
-                  <i class="fa-solid fa-bell text-[10px]" aria-hidden="true"></i>
-                  <span>{{ entry.status === 'notified' ? 'Boletos liberados · Notificado' : 'En espera' }}</span>
-                </span>
+                      >
+                      <i class="fa-solid fa-bell text-[10px]" aria-hidden="true"></i>
+                      <span>{{ entry.status === 'notified' ? 'Boletos liberados · Notificado' : 'En espera' }}</span>
+                    </span>
+                  </div>
+                  <h3 class="font-title text-base sm:text-lg font-bold text-light-on-surface dark:text-dark-on-surface truncate">
+                    {{ entry.event_name }}
+                  </h3>
+                  <p class="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {{ entry.ticket_type_name || 'Cualquier localidad' }}
+                    @if (entry.venue_name) {
+                      <span> · {{ entry.venue_name }}</span>
+                    }
+                    @if (entry.event_date) {
+                      <span> · {{ formatEventDate(entry.event_date) }}</span>
+                    }
+                  </p>
+                </div>
               </div>
-              <h3 class="font-title text-base sm:text-lg font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                {{ entry.event_name }}
-              </h3>
-              <p class="font-body text-xs sm:text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {{ entry.ticket_type_name || 'Cualquier localidad' }}
-                <span *ngIf="entry.venue_name"> · {{ entry.venue_name }}</span>
-                <span *ngIf="entry.event_date"> · {{ formatEventDate(entry.event_date) }}</span>
-              </p>
-            </div>
-          </div>
-
-          <a
-            [routerLink]="['/events', entry.event_id]"
-            class="shrink-0 px-4 py-2 rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity"
-          >
-            Ver Evento
-          </a>
-        </article>
-      </section>
-
+              <a
+                [routerLink]="['/events', entry.event_id]"
+                class="shrink-0 px-4 py-2 rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity"
+                >
+                Ver Evento
+              </a>
+            </article>
+          }
+        </section>
+      }
+    
     </main>
-  `,
+    `,
 })
 export class MyTicketsComponent implements OnInit {
   private readonly myTicketsService = inject(MyTicketsService);

@@ -6,20 +6,19 @@
 
 import {
   Component,
-  Input,
-  Output,
-  EventEmitter,
   OnInit,
   OnDestroy,
   OnChanges,
   SimpleChanges,
   ElementRef,
-  ViewChild,
   AfterViewInit,
   PLATFORM_ID,
   inject,
+  input,
+  output,
+  viewChild
 } from '@angular/core';
-import { isPlatformBrowser, CommonModule } from '@angular/common';
+import { isPlatformBrowser, DecimalPipe } from '@angular/common';
 
 export interface MapCoordinates {
   lat: number;
@@ -56,55 +55,59 @@ declare global {
 @Component({
   selector: 'admin-map-picker',
   standalone: true,
-  imports: [CommonModule],
+  imports: [DecimalPipe],
   template: `
     <div class="space-y-3">
       <!-- Instructions -->
       <p class="text-xs text-dark/60">
         Haz clic en el mapa para colocar el marcador, o arrástralo para ajustar la posición.
       </p>
-
+    
       <!-- Map container -->
       <div
         #mapContainer
         class="w-full h-72 rounded-2xl overflow-hidden border border-dark/20 shadow-inner bg-dark/5"
         [class.opacity-50]="!mapReady()"
       ></div>
-
+    
       <!-- Coordinates display -->
-      <div *ngIf="currentLat !== null && currentLng !== null"
-        class="flex items-center gap-3 p-3 rounded-xl bg-accent/10 border border-accent/30 text-xs text-dark"
-      >
-        <i class="fa-solid fa-location-dot text-primary text-sm"></i>
-        <span>
-          Lat: <strong class="font-mono">{{ currentLat | number:'1.5-6' }}</strong>
-          &nbsp;·&nbsp;
-          Lng: <strong class="font-mono">{{ currentLng | number:'1.5-6' }}</strong>
-        </span>
-        <a
-          [href]="'https://www.google.com/maps?q=' + currentLat + ',' + currentLng"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="ml-auto font-bold text-dark hover:underline"
-        >
-          Ver en Google Maps ↗
-        </a>
-      </div>
-
+      @if (currentLat !== null && currentLng !== null) {
+        <div
+          class="flex items-center gap-3 p-3 rounded-xl bg-accent/10 border border-accent/30 text-xs text-dark"
+          >
+          <i class="fa-solid fa-location-dot text-primary text-sm"></i>
+          <span>
+            Lat: <strong class="font-mono">{{ currentLat | number:'1.5-6' }}</strong>
+            &nbsp;·&nbsp;
+            Lng: <strong class="font-mono">{{ currentLng | number:'1.5-6' }}</strong>
+          </span>
+          <a
+            [href]="'https://www.google.com/maps?q=' + currentLat + ',' + currentLng"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="ml-auto font-bold text-dark hover:underline"
+            >
+            Ver en Google Maps ↗
+          </a>
+        </div>
+      }
+    
       <!-- Loading state -->
-      <p *ngIf="!mapReady()" class="text-xs text-dark/50 text-center">Cargando mapa...</p>
+      @if (!mapReady()) {
+        <p class="text-xs text-dark/50 text-center">Cargando mapa...</p>
+      }
     </div>
-  `,
+    `,
 })
 export class MapPickerComponent implements OnInit, AfterViewInit, OnChanges, OnDestroy {
-  @ViewChild('mapContainer') mapContainer!: ElementRef<HTMLElement>;
+  readonly mapContainer = viewChild.required<ElementRef<HTMLElement>>('mapContainer');
 
   /** Initial coordinates (e.g. from existing venue) */
-  @Input() lat: number | null = null;
-  @Input() lng: number | null = null;
+  readonly lat = input<number | null>(null);
+  readonly lng = input<number | null>(null);
 
   /** Emits whenever the user changes the marker position */
-  @Output() coordinatesChanged = new EventEmitter<MapCoordinates>();
+  readonly coordinatesChanged = output<MapCoordinates>();
 
   private readonly platformId = inject(PLATFORM_ID);
 
@@ -124,8 +127,8 @@ export class MapPickerComponent implements OnInit, AfterViewInit, OnChanges, OnD
   private readonly DEFAULT_ZOOM = 10;
 
   ngOnInit(): void {
-    this.currentLat = this.lat;
-    this.currentLng = this.lng;
+    this.currentLat = this.lat();
+    this.currentLng = this.lng();
   }
 
   ngAfterViewInit(): void {
@@ -136,8 +139,8 @@ export class MapPickerComponent implements OnInit, AfterViewInit, OnChanges, OnD
 
   ngOnChanges(changes: SimpleChanges): void {
     if ((changes['lat'] || changes['lng']) && this.map && this.marker) {
-      const newLat = this.lat ?? this.DEFAULT_LAT;
-      const newLng = this.lng ?? this.DEFAULT_LNG;
+      const newLat = this.lat() ?? this.DEFAULT_LAT;
+      const newLng = this.lng() ?? this.DEFAULT_LNG;
       this.marker.setLatLng([newLat, newLng]);
       this.currentLat = newLat;
       this.currentLng = newLng;
@@ -231,15 +234,16 @@ export class MapPickerComponent implements OnInit, AfterViewInit, OnChanges, OnD
   }
 
   private initMap(): void {
-    if (!window.L || !this.mapContainer?.nativeElement) return;
+    const mapContainer = this.mapContainer();
+    if (!window.L || !mapContainer?.nativeElement) return;
     const L = window.L;
 
-    const centerLat = this.lat ?? this.DEFAULT_LAT;
-    const centerLng = this.lng ?? this.DEFAULT_LNG;
-    const zoom      = this.lat ? 15 : this.DEFAULT_ZOOM;
+    const centerLat = this.lat() ?? this.DEFAULT_LAT;
+    const centerLng = this.lng() ?? this.DEFAULT_LNG;
+    const zoom      = this.lat() ? 15 : this.DEFAULT_ZOOM;
 
     // Create map
-    this.map = L.map(this.mapContainer.nativeElement, {
+    this.map = L.map(mapContainer.nativeElement, {
       center: [centerLat, centerLng] as unknown as undefined,
       zoom: zoom as unknown as undefined,
     });
@@ -317,8 +321,10 @@ export class MapPickerComponent implements OnInit, AfterViewInit, OnChanges, OnD
     });
 
     // Emit initial coords if provided
-    if (this.lat && this.lng) {
-      this.emitChange(this.lat, this.lng);
+    const latValue = this.lat();
+    const lngValue = this.lng();
+    if (latValue && lngValue) {
+      this.emitChange(latValue, lngValue);
     }
 
     this._mapReady = true;

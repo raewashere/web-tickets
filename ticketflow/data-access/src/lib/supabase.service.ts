@@ -1,4 +1,4 @@
-import { Injectable, Optional, Inject, InjectionToken } from '@angular/core';
+import { Injectable, InjectionToken, inject } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 export interface SupabaseConfig {
@@ -16,9 +16,9 @@ export class SupabaseService {
   readonly url: string;
   readonly anonKey: string;
 
-  constructor(
-    @Optional() @Inject(SUPABASE_CONFIG) customConfig?: SupabaseConfig
-  ) {
+  constructor() {
+    const customConfig = inject<SupabaseConfig>(SUPABASE_CONFIG, { optional: true });
+
     let metaEnv: Record<string, string> | undefined;
     try {
       metaEnv = (Function('return typeof import.meta !== "undefined" ? import.meta.env : undefined')()) as Record<string, string> | undefined;

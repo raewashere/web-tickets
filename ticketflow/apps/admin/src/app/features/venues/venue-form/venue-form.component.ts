@@ -4,7 +4,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import {
   ReactiveFormsModule,
   FormBuilder,
@@ -30,13 +30,12 @@ interface CityPreset {
   selector: 'app-venue-form',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     RouterModule,
     MapPickerComponent,
     FileUploadComponent,
-    SpinnerComponent,
-  ],
+    SpinnerComponent
+],
   template: `
     <div class="max-w-4xl mx-auto flex flex-col gap-gutter-xl">
       <!-- Breadcrumb & Header -->
@@ -53,7 +52,7 @@ interface CityPreset {
             {{ isEditMode() ? 'Editar Sede' : 'Nueva Sede' }}
           </span>
         </nav>
-
+    
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
           <div>
             <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
@@ -61,194 +60,199 @@ interface CityPreset {
             </h1>
             <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
               {{ isEditMode()
-                ? 'Actualiza los datos del recinto y mapa de distribución.'
-                : 'Registra un recinto para programar tus eventos y aforos.' }}
+              ? 'Actualiza los datos del recinto y mapa de distribución.'
+              : 'Registra un recinto para programar tus eventos y aforos.' }}
             </p>
           </div>
-
-          <a
-            *ngIf="isEditMode() && venueId"
-            [routerLink]="['/venues', venueId]"
-            class="inline-flex items-center justify-center px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm font-semibold hover:bg-light-primary-container/50 transition-colors self-start sm:self-auto"
-          >
-            Ver Detalle
-          </a>
+    
+          @if (isEditMode() && venueId) {
+            <a
+              [routerLink]="['/venues', venueId]"
+              class="inline-flex items-center justify-center px-4 py-2 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-sm font-semibold hover:bg-light-primary-container/50 transition-colors self-start sm:self-auto"
+              >
+              Ver Detalle
+            </a>
+          }
         </div>
       </div>
-
+    
       <!-- Loading State -->
-      <div *ngIf="isLoading()" class="py-20 flex flex-col items-center justify-center gap-3">
-        <tf-spinner size="lg"></tf-spinner>
-        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando datos de la sede...</p>
-      </div>
-
-      <!-- Error alert -->
-      <div
-        *ngIf="errorMessage()"
-        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-3"
-      >
-        <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
-        <span>{{ errorMessage() }}</span>
-      </div>
-
-      <!-- Form -->
-      <form *ngIf="!isLoading()" [formGroup]="venueForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-gutter-xl">
-        <!-- Basic Info Card -->
-        <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
-          <div>
-            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Información Principal
-            </h2>
-            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Nombre y datos de identificación del recinto
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-gutter-md">
-            <!-- Name -->
-            <div>
-              <label class="block font-label text-label-lg text-light-on-surface dark:text-dark-on-surface mb-1.5">
-                Nombre de la Sede o Recinto *
-              </label>
-              <input
-                type="text"
-                formControlName="name"
-                placeholder="Ej. Pepsi Center WTC, Foro Sol, Auditorio Telmex..."
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-              />
-              <p
-                *ngIf="venueForm.get('name')?.touched && venueForm.get('name')?.invalid"
-                class="font-body text-xs text-light-error dark:text-dark-error mt-1"
-              >
-                El nombre de la sede es obligatorio.
-              </p>
-            </div>
-
-            <!-- Address -->
-            <div>
-              <label class="block font-label text-label-lg text-light-on-surface dark:text-dark-on-surface mb-1.5">
-                Dirección de la Sede o Recinto
-              </label>
-              <input
-                type="text"
-                formControlName="address"
-                placeholder="Ej. Dakota s/n, Nápoles, Benito Juárez, 03810 Ciudad de México, CDMX"
-                class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
-              />
-              <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-                Dirección física para ubicar el recinto y que los asistentes puedan encontrarlo fácilmente.
-              </p>
-            </div>
-
-            <!-- Verified Toggle (Only shown for privileged users or when editing) -->
-            <div *ngIf="canManageVerification()" class="flex items-center gap-3 p-3.5 rounded-lg bg-light-primary-container/60 dark:bg-dark-primary-container/50 border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
-              <input
-                type="checkbox"
-                id="verified"
-                formControlName="verified"
-                class="w-4 h-4 rounded text-light-primary focus:ring-light-primary border-light-outline-variant cursor-pointer"
-              />
-              <label for="verified" class="font-label text-label-sm font-semibold text-light-on-primary-container dark:text-dark-on-primary-container cursor-pointer select-none">
-                Sede Verificada (Oficial)
-              </label>
-            </div>
-          </div>
-        </section>
-
-        <!-- Location Card -->
-        <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
-          <div>
-            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Ubicación Geográfica
-            </h2>
-            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Haz clic en el mapa para seleccionar la ubicación del recinto
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-gutter-md">
-            <!-- Quick City Presets -->
-            <div>
-              <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mb-2">Accesos directos por ciudad:</p>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  *ngFor="let city of cityPresets"
-                  (click)="applyPreset(city)"
-                  class="px-3 py-1 rounded-md font-label text-label-sm bg-light-surface dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-primary-container/60 dark:hover:bg-dark-primary-container/50 transition-colors"
-                >
-                  <i class="fa-solid fa-location-dot text-light-primary dark:text-dark-primary mr-1 text-[10px]" aria-hidden="true"></i> {{ city.name }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Interactive Map Picker (Leaflet + OpenStreetMap) -->
-            <admin-map-picker
-              [lat]="venueForm.get('latitude')?.value"
-              [lng]="venueForm.get('longitude')?.value"
-              (coordinatesChanged)="onMapCoordinatesChanged($event)"
-            ></admin-map-picker>
-          </div>
-        </section>
-
-        <!-- Floor Plan / Map Upload Card -->
-        <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
-          <div>
-            <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Croquis / Plano del Recinto
-            </h2>
-            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Sube una imagen con la distribución de zonas o asientos
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-3">
-            <tf-file-upload
-              label="Subir croquis de la sede"
-              hint="Formatos recomendados: PNG, JPG, WEBP o PDF (Máx. 10MB)"
-              accept="image/*,application/pdf"
-              [maxSizeMb]="10"
-              [previewUrl]="previewMapUrl()"
-              (fileSelected)="onMapFileSelected($event)"
-            ></tf-file-upload>
-
-            <div *ngIf="previewMapUrl()" class="flex items-center justify-between font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant px-1">
-              <span>Croquis listo para guardar</span>
-              <button
-                type="button"
-                (click)="removeMap()"
-                class="font-label text-label-sm text-light-error dark:text-dark-error hover:underline font-semibold"
-              >
-                Eliminar croquis
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Action Buttons -->
-        <div class="flex items-center justify-between pt-4 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
-          <a
-            routerLink="/venues"
-            class="inline-flex items-center justify-center px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
-          >
-            Cancelar
-          </a>
-
-          <button
-            type="submit"
-            [disabled]="venueForm.invalid || isSubmitting()"
-            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
-          >
-            <span *ngIf="!isSubmitting()">{{ isEditMode() ? 'Guardar Cambios' : 'Registrar Sede' }}</span>
-            <span *ngIf="isSubmitting()" class="inline-flex items-center gap-2">
-              <tf-spinner size="sm"></tf-spinner>
-              <span>Guardando...</span>
-            </span>
-          </button>
+      @if (isLoading()) {
+        <div class="py-20 flex flex-col items-center justify-center gap-3">
+          <tf-spinner size="lg" />
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cargando datos de la sede...</p>
         </div>
-      </form>
+      }
+    
+      <!-- Error alert -->
+      @if (errorMessage()) {
+        <div
+          class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container border border-light-error/30 font-body text-body-sm flex items-center gap-3"
+          >
+          <i class="fa-solid fa-circle-exclamation shrink-0" aria-hidden="true"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+    
+      <!-- Form -->
+      @if (!isLoading()) {
+        <form [formGroup]="venueForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-gutter-xl">
+          <!-- Basic Info Card -->
+          <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                Información Principal
+              </h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                Nombre y datos de identificación del recinto
+              </p>
+            </div>
+            <div class="flex flex-col gap-gutter-md">
+              <!-- Name -->
+              <div>
+                <label for="venueNameInput" class="block font-label text-label-lg text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                  Nombre de la Sede o Recinto *
+                </label>
+                <input
+                  id="venueNameInput"
+                  type="text"
+                  formControlName="name"
+                  placeholder="Ej. Pepsi Center WTC, Foro Sol, Auditorio Telmex..."
+                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                  />
+                @if (venueForm.get('name')?.touched && venueForm.get('name')?.invalid) {
+                  <p
+                    class="font-body text-xs text-light-error dark:text-dark-error mt-1"
+                    >
+                    El nombre de la sede es obligatorio.
+                  </p>
+                }
+              </div>
+              <!-- Address -->
+              <div>
+                <label for="venueAddressInput" class="block font-label text-label-lg text-light-on-surface dark:text-dark-on-surface mb-1.5">
+                  Dirección de la Sede o Recinto
+                </label>
+                <input
+                  id="venueAddressInput"
+                  type="text"
+                  formControlName="address"
+                  placeholder="Ej. Dakota s/n, Nápoles, Benito Juárez, 03810 Ciudad de México, CDMX"
+                  class="w-full px-3.5 py-2.5 rounded-md bg-light-surface-variant text-light-on-surface placeholder:text-light-outline border border-light-outline-variant dark:bg-dark-surface-variant dark:text-dark-on-surface dark:placeholder:text-dark-outline dark:border-dark-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary font-body text-body-sm"
+                  />
+                <p class="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+                  Dirección física para ubicar el recinto y que los asistentes puedan encontrarlo fácilmente.
+                </p>
+              </div>
+              <!-- Verified Toggle (Only shown for privileged users or when editing) -->
+              @if (canManageVerification()) {
+                <div class="flex items-center gap-3 p-3.5 rounded-lg bg-light-primary-container/60 dark:bg-dark-primary-container/50 border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
+                  <input
+                    type="checkbox"
+                    id="verified"
+                    formControlName="verified"
+                    class="w-4 h-4 rounded text-light-primary focus:ring-light-primary border-light-outline-variant cursor-pointer"
+                    />
+                  <label for="verified" class="font-label text-label-sm font-semibold text-light-on-primary-container dark:text-dark-on-primary-container cursor-pointer select-none">
+                    Sede Verificada (Oficial)
+                  </label>
+                </div>
+              }
+            </div>
+          </section>
+          <!-- Location Card -->
+          <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                Ubicación Geográfica
+              </h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                Haz clic en el mapa para seleccionar la ubicación del recinto
+              </p>
+            </div>
+            <div class="flex flex-col gap-gutter-md">
+              <!-- Quick City Presets -->
+              <div>
+                <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mb-2">Accesos directos por ciudad:</p>
+                <div class="flex flex-wrap gap-2">
+                  @for (city of cityPresets; track city) {
+                    <button
+                      type="button"
+                      (click)="applyPreset(city)"
+                      class="px-3 py-1 rounded-md font-label text-label-sm bg-light-surface dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-primary-container/60 dark:hover:bg-dark-primary-container/50 transition-colors"
+                      >
+                      <i class="fa-solid fa-location-dot text-light-primary dark:text-dark-primary mr-1 text-[10px]" aria-hidden="true"></i> {{ city.name }}
+                    </button>
+                  }
+                </div>
+              </div>
+              <!-- Interactive Map Picker (Leaflet + OpenStreetMap) -->
+              <admin-map-picker [lat]="venueForm.get('latitude')?.value"
+                [lng]="venueForm.get('longitude')?.value"
+                (coordinatesChanged)="onMapCoordinatesChanged($event)"
+               />
+            </div>
+          </section>
+          <!-- Floor Plan / Map Upload Card -->
+          <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
+            <div>
+              <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+                Croquis / Plano del Recinto
+              </h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                Sube una imagen con la distribución de zonas o asientos
+              </p>
+            </div>
+            <div class="flex flex-col gap-3">
+              <tf-file-upload label="Subir croquis de la sede"
+                hint="Formatos recomendados: PNG, JPG, WEBP o PDF (Máx. 10MB)"
+                accept="image/*,application/pdf"
+                [maxSizeMb]="10"
+                [previewUrl]="previewMapUrl()"
+                (fileSelected)="onMapFileSelected($event)"
+               />
+              @if (previewMapUrl()) {
+                <div class="flex items-center justify-between font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant px-1">
+                  <span>Croquis listo para guardar</span>
+                  <button
+                    type="button"
+                    (click)="removeMap()"
+                    class="font-label text-label-sm text-light-error dark:text-dark-error hover:underline font-semibold"
+                    >
+                    Eliminar croquis
+                  </button>
+                </div>
+              }
+            </div>
+          </section>
+          <!-- Action Buttons -->
+          <div class="flex items-center justify-between pt-4 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+            <a
+              routerLink="/venues"
+              class="inline-flex items-center justify-center px-4 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm hover:bg-light-surface-variant dark:hover:bg-dark-surface-variant transition-colors"
+              >
+              Cancelar
+            </a>
+            <button
+              type="submit"
+              [disabled]="venueForm.invalid || isSubmitting()"
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+              @if (!isSubmitting()) {
+                <span>{{ isEditMode() ? 'Guardar Cambios' : 'Registrar Sede' }}</span>
+              }
+              @if (isSubmitting()) {
+                <span class="inline-flex items-center gap-2">
+                  <tf-spinner size="sm" />
+                  <span>Guardando...</span>
+                </span>
+              }
+            </button>
+          </div>
+        </form>
+      }
     </div>
-  `,
+    `,
 })
 export class VenueFormComponent implements OnInit {
   private readonly fb = inject(FormBuilder);

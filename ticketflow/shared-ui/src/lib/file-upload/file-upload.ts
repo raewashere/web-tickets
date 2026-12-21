@@ -1,57 +1,66 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, input, linkedSignal, output } from '@angular/core';
+
 
 @Component({
   selector: 'tf-file-upload',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <div
-      class="relative border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer"
-      [class.border-primary]="isDragging"
-      [class.border-dark\/20]="!isDragging"
+      role="button"
+      tabindex="0"
+      [class]="
+        isDragging
+          ? 'relative border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer border-primary'
+          : 'relative border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer border-dark/20'
+      "
       (dragover)="onDragOver($event)"
       (dragleave)="isDragging = false"
       (drop)="onDrop($event)"
       (click)="fileInput.click()"
-    >
+      (keydown.enter)="fileInput.click()"
+      (keydown.space)="$event.preventDefault(); fileInput.click()"
+      >
       <input
         #fileInput
         type="file"
         class="sr-only"
-        [accept]="accept"
+        [accept]="accept()"
         (change)="onFileChange($event)"
-      />
-
-      <ng-container *ngIf="!previewUrl">
+        />
+    
+      @if (!previewUrl()) {
         <div class="text-3xl text-dark/40 mb-2">
           <i class="fa-solid fa-cloud-arrow-up"></i>
         </div>
-        <p class="text-dark font-medium">{{ label }}</p>
-        <p class="text-dark/50 text-sm mt-1">{{ hint }}</p>
-      </ng-container>
-
-      <ng-container *ngIf="previewUrl">
+        <p class="text-dark font-medium">{{ label() }}</p>
+        <p class="text-dark/50 text-sm mt-1">{{ hint() }}</p>
+      }
+    
+      @if (previewUrl(); as preview) {
         <img
-          [src]="previewUrl"
-          [alt]="label"
+          [src]="preview"
+          [alt]="label()"
           class="max-h-32 mx-auto rounded-lg object-cover mb-2"
-        />
+          />
         <p class="text-sm text-dark/60">Click to change</p>
-      </ng-container>
+      }
     </div>
-
-    <p *ngIf="error" class="text-xs text-error mt-1">{{ error }}</p>
-  `,
+    
+    @if (activeError(); as err) {
+      <p class="text-xs text-error mt-1">{{ err }}</p>
+    }
+    `,
 })
 export class FileUploadComponent {
-  @Input() label = 'Upload file';
-  @Input() hint = 'Drag & drop or click to browse';
-  @Input() accept = 'image/*';
-  @Input() maxSizeMb = 5;
-  @Input() previewUrl?: string | null;
-  @Input() error?: string;
-  @Output() fileSelected = new EventEmitter<File>();
+  readonly label = input('Upload file');
+  readonly hint = input('Drag & drop or click to browse');
+  readonly accept = input('image/*');
+  readonly maxSizeMb = input(5);
+  readonly previewUrl = input<string | null>();
+  readonly error = input<string>();
+  readonly activeError = linkedSignal(() => this.error());
+  readonly fileSelected = output<File>();
 
   isDragging = false;
 
@@ -74,10 +83,11 @@ export class FileUploadComponent {
   }
 
   private handleFile(file: File): void {
-    if (file.size > this.maxSizeMb * 1024 * 1024) {
-      this.error = `File too large. Max size is ${this.maxSizeMb}MB.`;
+    if (file.size > this.maxSizeMb() * 1024 * 1024) {
+      this.activeError.set(`File too large. Max size is ${this.maxSizeMb()}MB.`);
       return;
     }
+    this.activeError.set(undefined);
     this.fileSelected.emit(file);
   }
 }

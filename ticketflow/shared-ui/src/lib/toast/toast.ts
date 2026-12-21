@@ -1,5 +1,5 @@
 import { Component, Injectable, signal, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -49,52 +49,51 @@ export class ToastService {
 @Component({
   selector: 'tf-toast-container',
   standalone: true,
-  imports: [CommonModule],
   template: `
-    <div
-      *ngIf="toastService.toasts().length > 0"
-      class="fixed top-5 right-5 z-[9999] flex flex-col gap-3 max-w-sm w-full px-4 pointer-events-none"
-    >
+    @if (toastService.toasts().length > 0) {
       <div
-        *ngFor="let t of toastService.toasts()"
-        class="pointer-events-auto flex items-start gap-3 p-4 rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-300 transform translate-y-0"
-        [ngClass]="{
-          'bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100 border-emerald-300 dark:border-emerald-800 shadow-emerald-500/10': t.type === 'success',
-          'bg-error-container text-on-error-container border-error/40 shadow-error/10': t.type === 'error',
-          'bg-primary-container text-on-primary-container border-primary/40 shadow-primary/10': t.type === 'info',
-          'bg-secondary-container text-on-secondary-container border-secondary/40 shadow-secondary/10': t.type === 'warning'
-        }"
-      >
-        <!-- Icon -->
-        <div class="text-xl flex-shrink-0 mt-0.5" [ngClass]="{
-          'text-emerald-700 dark:text-emerald-300': t.type === 'success',
-          'text-error': t.type === 'error',
-          'text-primary': t.type === 'info',
-          'text-secondary': t.type === 'warning'
-        }">
-          <i *ngIf="t.type === 'success'" class="fa-solid fa-circle-check"></i>
-          <i *ngIf="t.type === 'error'" class="fa-solid fa-circle-exclamation"></i>
-          <i *ngIf="t.type === 'info'" class="fa-solid fa-circle-info"></i>
-          <i *ngIf="t.type === 'warning'" class="fa-solid fa-triangle-exclamation"></i>
-        </div>
-
-        <!-- Content -->
-        <div class="flex-1 min-w-0 space-y-0.5">
-          <h4 class="text-sm font-extrabold leading-snug">{{ t.title }}</h4>
-          <p *ngIf="t.message" class="text-xs opacity-90 leading-relaxed">{{ t.message }}</p>
-        </div>
-
-        <!-- Close button -->
-        <button
-          type="button"
-          (click)="toastService.remove(t.id)"
-          class="opacity-60 hover:opacity-100 p-1 transition-opacity"
+        class="fixed top-5 right-5 z-[9999] flex flex-col gap-3 max-w-sm w-full px-4 pointer-events-none"
         >
-          <i class="fa-solid fa-xmark text-xs"></i>
-        </button>
+        @for (t of toastService.toasts(); track t) {
+          <div
+            class="pointer-events-auto flex items-start gap-3 p-4 rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-300 transform translate-y-0"
+        [class.bg-emerald-100]="t.type === 'success'" [class.text-emerald-950]="t.type === 'success'" [class.dark:bg-emerald-950]="t.type === 'success'" [class.dark:text-emerald-100]="t.type === 'success'" [class.border-emerald-300]="t.type === 'success'" [class.dark:border-emerald-800]="t.type === 'success'" [class.shadow-emerald-500/10]="t.type === 'success'" [class.bg-error-container]="t.type === 'error'" [class.text-on-error-container]="t.type === 'error'" [class.border-error/40]="t.type === 'error'" [class.shadow-error/10]="t.type === 'error'" [class.bg-primary-container]="t.type === 'info'" [class.text-on-primary-container]="t.type === 'info'" [class.border-primary/40]="t.type === 'info'" [class.shadow-primary/10]="t.type === 'info'" [class.bg-secondary-container]="t.type === 'warning'" [class.text-on-secondary-container]="t.type === 'warning'" [class.border-secondary/40]="t.type === 'warning'" [class.shadow-secondary/10]="t.type === 'warning'"
+            >
+            <!-- Icon -->
+        <div class="text-xl flex-shrink-0 mt-0.5" [class.text-emerald-700]="t.type === 'success'" [class.dark:text-emerald-300]="t.type === 'success'" [class.text-error]="t.type === 'error'" [class.text-primary]="t.type === 'info'" [class.text-secondary]="t.type === 'warning'">
+              @if (t.type === 'success') {
+                <i class="fa-solid fa-circle-check"></i>
+              }
+              @if (t.type === 'error') {
+                <i class="fa-solid fa-circle-exclamation"></i>
+              }
+              @if (t.type === 'info') {
+                <i class="fa-solid fa-circle-info"></i>
+              }
+              @if (t.type === 'warning') {
+                <i class="fa-solid fa-triangle-exclamation"></i>
+              }
+            </div>
+            <!-- Content -->
+            <div class="flex-1 min-w-0 space-y-0.5">
+              <h4 class="text-sm font-extrabold leading-snug">{{ t.title }}</h4>
+              @if (t.message) {
+                <p class="text-xs opacity-90 leading-relaxed">{{ t.message }}</p>
+              }
+            </div>
+            <!-- Close button -->
+            <button
+              type="button"
+              (click)="toastService.remove(t.id)"
+              class="opacity-60 hover:opacity-100 p-1 transition-opacity"
+              >
+              <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+          </div>
+        }
       </div>
-    </div>
-  `,
+    }
+    `,
 })
 export class ToastContainerComponent {
   readonly toastService = inject(ToastService);

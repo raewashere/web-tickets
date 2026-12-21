@@ -1,5 +1,5 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+
 import { RouterModule } from '@angular/router';
 
 export type EmptyStateIllustration = 'search' | 'tickets' | 'events' | 'wallet' | 'default';
@@ -7,7 +7,7 @@ export type EmptyStateIllustration = 'search' | 'tickets' | 'events' | 'wallet' 
 @Component({
   selector: 'tf-empty-state',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RouterModule],
   template: `
     <div class="py-16 sm:py-20 px-4 text-center space-y-6 max-w-md mx-auto">
       <!-- Vector / Illustration Backdrop -->
@@ -17,58 +17,61 @@ export type EmptyStateIllustration = 'search' | 'tickets' | 'events' | 'wallet' 
           <i [class]="iconClass"></i>
         </div>
       </div>
-
+    
       <!-- Content -->
       <div class="space-y-2">
         <h3 class="text-lg sm:text-xl font-bold text-on-surface tracking-tight">
-          {{ title }}
+          {{ title() }}
         </h3>
-        <p *ngIf="description" class="text-xs sm:text-sm text-on-surface-variant leading-relaxed max-w-sm mx-auto">
-          {{ description }}
-        </p>
+        @if (description(); as desc) {
+          <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed max-w-sm mx-auto">
+            {{ desc }}
+          </p>
+        }
       </div>
-
+    
       <!-- Actions -->
-      <div *ngIf="actionLabel" class="pt-2">
-        <ng-container *ngIf="actionRoute; else buttonAction">
-          <a [routerLink]="actionRoute">
+      @if (actionLabel(); as label) {
+        <div class="pt-2">
+          @if (actionRoute(); as route) {
+            <a [routerLink]="route">
+              <button
+                type="button"
+                class="px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary/90 text-on-primary font-bold text-xs sm:text-sm shadow-md transition-all transform hover:-translate-y-0.5"
+                >
+                {{ label }}
+              </button>
+            </a>
+          } @else {
             <button
               type="button"
+              (click)="actionClicked.emit()"
               class="px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary/90 text-on-primary font-bold text-xs sm:text-sm shadow-md transition-all transform hover:-translate-y-0.5"
-            >
-              {{ actionLabel }}
+              >
+              {{ label }}
             </button>
-          </a>
-        </ng-container>
-
-        <ng-template #buttonAction>
-          <button
-            type="button"
-            (click)="actionClicked.emit()"
-            class="px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary/90 text-on-primary font-bold text-xs sm:text-sm shadow-md transition-all transform hover:-translate-y-0.5"
-          >
-            {{ actionLabel }}
-          </button>
-        </ng-template>
-      </div>
+          }
+        </div>
+      }
     </div>
-  `,
+    `,
 })
 export class EmptyStateComponent {
-  @Input() title = 'No hay información disponible';
-  @Input() description?: string;
-  @Input() icon = 'fa-solid fa-folder-open';
-  @Input() illustration: EmptyStateIllustration = 'default';
-  @Input() actionLabel?: string;
-  @Input() actionRoute?: string | string[];
+  readonly title = input('No hay información disponible');
+  readonly description = input<string>();
+  readonly icon = input('fa-solid fa-folder-open');
+  readonly illustration = input<EmptyStateIllustration>('default');
+  readonly actionLabel = input<string>();
+  readonly actionRoute = input<string | string[]>();
 
-  @Output() actionClicked = new EventEmitter<void>();
+  readonly actionClicked = output<void>();
 
   get iconClass(): string {
-    if (this.illustration === 'search') return 'fa-solid fa-magnifying-glass-chart text-primary';
-    if (this.illustration === 'tickets') return 'fa-solid fa-ticket-simple text-primary';
-    if (this.illustration === 'events') return 'fa-solid fa-calendar-xmark text-secondary';
-    if (this.illustration === 'wallet') return 'fa-solid fa-wallet text-secondary';
-    return this.icon;
+    const illustration = this.illustration();
+    if (illustration === 'search') return 'fa-solid fa-magnifying-glass-chart text-primary';
+    if (illustration === 'tickets') return 'fa-solid fa-ticket-simple text-primary';
+    if (illustration === 'events') return 'fa-solid fa-calendar-xmark text-secondary';
+    if (illustration === 'wallet') return 'fa-solid fa-wallet text-secondary';
+    return this.icon();
   }
 }

@@ -29,7 +29,7 @@ export class EventWaitlistService {
   async notifyWaitlist(
     eventId: string,
     ticketTypeId: string | null = null,
-    limit: number = 10
+    limit = 10
   ): Promise<{
     notified: { id: string; email: string; ticket_type_name: string; created_at: string; notified_at: string }[];
     emailsSent: number;

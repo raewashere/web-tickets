@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import {
   DashboardService,
@@ -25,7 +25,7 @@ export interface ChartPoint {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, SkeletonComponent],
+  imports: [RouterModule, SkeletonComponent, NgClass],
   template: `
     <div class="flex flex-col gap-gutter-xl">
       <!-- Top Header -->
@@ -38,66 +38,70 @@ export interface ChartPoint {
             Resumen de ventas en MXN, aforo disponible y eventos en tiempo real.
           </p>
         </div>
-
+    
         <a
           routerLink="/events/new"
           class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity self-start sm:self-auto"
-        >
+          >
           <i class="fa-solid fa-plus text-sm" aria-hidden="true"></i>
           <span>Crear Evento</span>
         </a>
       </div>
-
+    
       <!-- Error Alert -->
-      <div
-        *ngIf="errorMessage()"
-        class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center justify-between gap-3"
-      >
-        <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
-          <span>{{ errorMessage() }}</span>
+      @if (errorMessage()) {
+        <div
+          class="p-4 rounded-xl bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm flex items-center justify-between gap-3"
+          >
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-triangle-exclamation shrink-0" aria-hidden="true"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+          <button type="button" (click)="loadDashboard()" class="text-xs font-bold underline shrink-0">
+            Reintentar
+          </button>
         </div>
-        <button type="button" (click)="loadDashboard()" class="text-xs font-bold underline shrink-0">
-          Reintentar
-        </button>
-      </div>
-
+      }
+    
       <!-- If no artist profile configured yet -->
-      <div
-        *ngIf="!isLoading() && !artist() && !errorMessage()"
-        class="p-6 rounded-xl bg-light-inverse-surface text-light-inverse-on-surface border border-light-outline-variant/20 flex flex-col md:flex-row items-center justify-between gap-6"
-      >
-        <div class="space-y-1 text-center md:text-left">
-          <h3 class="font-title text-title-lg text-light-inverse-on-surface flex items-center justify-center md:justify-start gap-2">
-            <i class="fa-solid fa-wand-magic-sparkles text-light-tertiary" aria-hidden="true"></i>
-            <span>Completa tu Perfil de Artista</span>
-          </h3>
-          <p class="text-light-inverse-on-surface/75 font-body text-body-sm">
-            Para poder publicar eventos y recibir pagos necesitas registrar tu información artística y fiscal.
-          </p>
+      @if (!isLoading() && !artist() && !errorMessage()) {
+        <div
+          class="p-6 rounded-xl bg-light-inverse-surface text-light-inverse-on-surface border border-light-outline-variant/20 flex flex-col md:flex-row items-center justify-between gap-6"
+          >
+          <div class="space-y-1 text-center md:text-left">
+            <h3 class="font-title text-title-lg text-light-inverse-on-surface flex items-center justify-center md:justify-start gap-2">
+              <i class="fa-solid fa-wand-magic-sparkles text-light-tertiary" aria-hidden="true"></i>
+              <span>Completa tu Perfil de Artista</span>
+            </h3>
+            <p class="text-light-inverse-on-surface/75 font-body text-body-sm">
+              Para poder publicar eventos y recibir pagos necesitas registrar tu información artística y fiscal.
+            </p>
+          </div>
+          <a
+            routerLink="/artist/profile"
+            class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity"
+            >
+            <span>Configurar Ahora</span>
+            <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
+          </a>
         </div>
-        <a
-          routerLink="/artist/profile"
-          class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-tertiary text-light-on-tertiary font-label text-label-lg font-bold hover:opacity-90 transition-opacity"
-        >
-          <span>Configurar Ahora</span>
-          <i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i>
-        </a>
-      </div>
-
+      }
+    
       <!-- Loading State -->
-      <div *ngIf="isLoading()" class="space-y-8">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-          <tf-skeleton variant="card"></tf-skeleton>
-          <tf-skeleton variant="card"></tf-skeleton>
-          <tf-skeleton variant="card"></tf-skeleton>
-          <tf-skeleton variant="card"></tf-skeleton>
+      @if (isLoading()) {
+        <div class="space-y-8">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+            <tf-skeleton variant="card" />
+            <tf-skeleton variant="card" />
+            <tf-skeleton variant="card" />
+            <tf-skeleton variant="card" />
+          </div>
+          <tf-skeleton variant="card" />
+          <tf-skeleton variant="card" />
         </div>
-        <tf-skeleton variant="card"></tf-skeleton>
-        <tf-skeleton variant="card"></tf-skeleton>
-      </div>
-
-      <ng-container *ngIf="!isLoading()">
+      }
+    
+      @if (!isLoading()) {
         <!-- 4-Column KPI Grid -->
         <section aria-label="Métricas principales" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-2">
@@ -112,7 +116,6 @@ export interface ChartPoint {
               {{ stats()?.totalEvents ?? 0 }} en total · {{ stats()?.draftEvents ?? 0 }} borrador
             </span>
           </article>
-
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-2">
             <div class="flex items-center justify-between">
               <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Boletos vendidos</span>
@@ -125,7 +128,6 @@ export interface ChartPoint {
               {{ soldCapacityPercent() }}% del aforo total
             </span>
           </article>
-
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-2">
             <div class="flex items-center justify-between">
               <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Disponibles</span>
@@ -138,7 +140,6 @@ export interface ChartPoint {
               En localidades activas
             </span>
           </article>
-
           <article class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-5 flex flex-col gap-2">
             <div class="flex items-center justify-between">
               <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ingresos netos</span>
@@ -152,7 +153,6 @@ export interface ChartPoint {
             </span>
           </article>
         </section>
-
         <!-- SVG Sales Chart -->
         <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -162,11 +162,10 @@ export interface ChartPoint {
               </h2>
               <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {{ chartMetric() === 'tickets'
-                  ? ('Total 7 días: ' + totalWeekTickets() + ' boletos')
-                  : ('Total 7 días: ' + formatCurrency(totalWeekRevenue()) + ' MXN') }}
+                ? ('Total 7 días: ' + totalWeekTickets() + ' boletos')
+                : ('Total 7 días: ' + formatCurrency(totalWeekRevenue()) + ' MXN') }}
               </p>
             </div>
-
             <div class="flex flex-wrap items-center gap-2">
               <div class="inline-flex rounded-full bg-light-surface-variant dark:bg-dark-surface-variant p-0.5 text-xs font-label">
                 <button
@@ -175,7 +174,7 @@ export interface ChartPoint {
                   [class]="chartMetric() === 'tickets'
                     ? 'px-3 py-1 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-bold'
                     : 'px-3 py-1 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant'"
-                >
+                  >
                   Boletos
                 </button>
                 <button
@@ -184,11 +183,10 @@ export interface ChartPoint {
                   [class]="chartMetric() === 'revenue'
                     ? 'px-3 py-1 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-bold'
                     : 'px-3 py-1 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant'"
-                >
+                  >
                   Ingresos (MXN)
                 </button>
               </div>
-
               <span class="inline-flex items-center gap-1.5 bg-light-tertiary-container text-light-on-tertiary-container px-3 py-1 rounded-full font-label text-label-sm">
                 <i
                   class="text-xs"
@@ -199,87 +197,88 @@ export interface ChartPoint {
               </span>
             </div>
           </div>
-
-          <p
-            *ngIf="!hasAnyWeekSales()"
-            class="text-xs font-body text-light-on-surface-variant dark:text-dark-on-surface-variant bg-light-surface dark:bg-dark-surface-container-low rounded-md px-3.5 py-2 border border-light-outline-variant/50 dark:border-dark-outline-variant/50"
-          >
-            Sin ventas registradas en los últimos 7 días. La gráfica se actualizará automáticamente conforme se confirmen órdenes.
-          </p>
-
+          @if (!hasAnyWeekSales()) {
+            <p
+              class="text-xs font-body text-light-on-surface-variant dark:text-dark-on-surface-variant bg-light-surface dark:bg-dark-surface-container-low rounded-md px-3.5 py-2 border border-light-outline-variant/50 dark:border-dark-outline-variant/50"
+              >
+              Sin ventas registradas en los últimos 7 días. La gráfica se actualizará automáticamente conforme se confirmen órdenes.
+            </p>
+          }
           <div class="w-full overflow-x-auto">
             <svg
               viewBox="0 0 720 200"
               class="w-full h-48 text-light-primary dark:text-dark-primary"
               role="img"
               aria-label="Gráfica SVG de ventas diarias"
-            >
+              >
               <line x1="40" y1="30" x2="700" y2="30" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="4 4"></line>
               <line x1="40" y1="80" x2="700" y2="80" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="4 4"></line>
               <line x1="40" y1="130" x2="700" y2="130" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="4 4"></line>
               <line x1="40" y1="170" x2="700" y2="170" stroke="currentColor" stroke-opacity="0.25"></line>
-
               <!-- Area Fill -->
-              <path
-                *ngIf="areaPath()"
-                [attr.d]="areaPath()"
-                fill="currentColor"
-                fill-opacity="0.12"
-              ></path>
-
-              <!-- Line -->
-              <path
-                *ngIf="linePath()"
-                [attr.d]="linePath()"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              ></path>
-
-              <!-- Data Points -->
-              <ng-container *ngFor="let pt of chartPoints(); let last = last">
-                <circle
-                  *ngIf="!last"
-                  [attr.cx]="pt.cx"
-                  [attr.cy]="pt.cy"
-                  r="5"
+              @if (areaPath()) {
+                <path
+                  [attr.d]="areaPath()"
                   fill="currentColor"
-                >
-                  <title>{{ pt.fullDate }}: {{ pt.tickets }} boletos ({{ formatCurrency(pt.revenue) }})</title>
-                </circle>
-                <circle
-                  *ngIf="last"
-                  [attr.cx]="pt.cx"
-                  [attr.cy]="pt.cy"
-                  r="6"
-                  class="fill-brand-amber"
+                  fill-opacity="0.12"
+                ></path>
+              }
+              <!-- Line -->
+              @if (linePath()) {
+                <path
+                  [attr.d]="linePath()"
+                  fill="none"
                   stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <title>Hoy ({{ pt.fullDate }}): {{ pt.tickets }} boletos ({{ formatCurrency(pt.revenue) }})</title>
-                </circle>
-              </ng-container>
-
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              }
+              <!-- Data Points -->
+              @for (pt of chartPoints(); track pt; let last = $last) {
+                <ng-container>
+                  @if (!last) {
+                    <circle
+                      [attr.cx]="pt.cx"
+                      [attr.cy]="pt.cy"
+                      r="5"
+                      fill="currentColor"
+                      >
+                      <title>{{ pt.fullDate }}: {{ pt.tickets }} boletos ({{ formatCurrency(pt.revenue) }})</title>
+                    </circle>
+                  }
+                  @if (last) {
+                    <circle
+                      [attr.cx]="pt.cx"
+                      [attr.cy]="pt.cy"
+                      r="6"
+                      class="fill-brand-amber"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      >
+                      <title>Hoy ({{ pt.fullDate }}): {{ pt.tickets }} boletos ({{ formatCurrency(pt.revenue) }})</title>
+                    </circle>
+                  }
+                </ng-container>
+              }
               <!-- Day Labels -->
-              <text
-                *ngFor="let pt of chartPoints(); let last = last"
-                [attr.x]="pt.cx"
-                y="190"
-                text-anchor="middle"
-                fill="currentColor"
-                [attr.fill-opacity]="last ? '0.9' : '0.7'"
-                font-size="12"
-                [attr.font-weight]="last ? '600' : '400'"
-                font-family="Quicksand, sans-serif"
-              >
-                {{ last ? 'Hoy' : pt.dayLabel }}
-              </text>
+              @for (pt of chartPoints(); track pt; let last = $last) {
+                <text
+                  [attr.x]="pt.cx"
+                  y="190"
+                  text-anchor="middle"
+                  fill="currentColor"
+                  [attr.fill-opacity]="last ? '0.9' : '0.7'"
+                  font-size="12"
+                  [attr.font-weight]="last ? '600' : '400'"
+                  font-family="Quicksand, sans-serif"
+                  >
+                  {{ last ? 'Hoy' : pt.dayLabel }}
+                </text>
+              }
             </svg>
           </div>
         </section>
-
         <!-- Events Management List -->
         <section class="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6 flex flex-col gap-gutter-md">
           <div class="flex items-center justify-between gap-2">
@@ -288,81 +287,86 @@ export interface ChartPoint {
               <span>Ver todos</span>
             </a>
           </div>
-
-          <div *ngIf="upcomingEvents().length === 0" class="py-10 text-center">
-            <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-              No tienes eventos registrados todavía
-            </p>
-            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-              Crea tu primer evento para comenzar a vender boletos en BoletoCoqueto.
-            </p>
-            <div class="mt-4">
-              <a
-                routerLink="/events/new"
-                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
-              >
-                <i class="fa-solid fa-plus text-sm" aria-hidden="true"></i>
-                <span>Crear Evento</span>
-              </a>
-            </div>
-          </div>
-
-          <div *ngIf="upcomingEvents().length > 0" class="flex flex-col gap-gutter-sm">
-            <div
-              *ngFor="let event of upcomingEvents()"
-              class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
-            >
-              <div class="flex flex-col gap-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <a
-                    [routerLink]="['/events', event.id]"
-                    class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-primary dark:hover:text-dark-primary transition-colors"
+          @if (upcomingEvents().length === 0) {
+            <div class="py-10 text-center">
+              <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                No tienes eventos registrados todavía
+              </p>
+              <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+                Crea tu primer evento para comenzar a vender boletos en BoletoCoqueto.
+              </p>
+              <div class="mt-4">
+                <a
+                  routerLink="/events/new"
+                  class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
                   >
-                    {{ event.name }}
-                  </a>
-                  <span
-                    *ngIf="event.status === 'published'"
-                    class="inline-flex items-center gap-1 bg-light-tertiary-container text-light-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-label-sm"
-                  >
-                    <span>Publicado</span>
-                  </span>
-                  <span
-                    *ngIf="event.status !== 'published'"
-                    class="inline-flex items-center bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant px-2.5 py-0.5 rounded-full font-label text-label-sm"
-                  >
-                    <span>{{ event.status === 'draft' ? 'Borrador' : event.status }}</span>
-                  </span>
-                </div>
-                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {{ formatDate(event.event_date) }} · {{ event.venueName }} · {{ event.soldCount }} / {{ event.stockCount }} vendidos
-                </p>
+                  <i class="fa-solid fa-plus text-sm" aria-hidden="true"></i>
+                  <span>Crear Evento</span>
+                </a>
               </div>
-
-              <!-- Action Button: Escanear QR if published, Publicar Evento if draft -->
-              <a
-                *ngIf="event.status === 'published'"
-                [routerLink]="['/events', event.id, 'access-control']"
-                class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
-              >
-                <i class="fa-solid fa-qrcode text-sm" aria-hidden="true"></i>
-                <span>Escanear QR</span>
-              </a>
-
-              <button
-                *ngIf="event.status === 'draft'"
-                type="button"
-                [disabled]="publishingId() === event.id"
-                (click)="publishDraftEvent(event)"
-                class="shrink-0 inline-flex items-center justify-center px-5 py-2.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-lg hover:bg-light-primary-container/50 transition-colors disabled:opacity-50"
-              >
-                <span>{{ publishingId() === event.id ? 'Publicando...' : 'Publicar Evento' }}</span>
-              </button>
             </div>
-          </div>
+          }
+          @if (upcomingEvents().length > 0) {
+            <div class="flex flex-col gap-gutter-sm">
+              @for (event of upcomingEvents(); track event) {
+                <div
+                  class="bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
+                  >
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <a
+                        [routerLink]="['/events', event.id]"
+                        class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:text-light-primary dark:hover:text-dark-primary transition-colors"
+                        >
+                        {{ event.name }}
+                      </a>
+                      @if (event.status === 'published') {
+                        <span
+                          class="inline-flex items-center gap-1 bg-light-tertiary-container text-light-on-tertiary-container px-2.5 py-0.5 rounded-full font-label text-label-sm"
+                          >
+                          <span>Publicado</span>
+                        </span>
+                      }
+                      @if (event.status !== 'published') {
+                        <span
+                          class="inline-flex items-center bg-light-surface-variant text-light-on-surface-variant dark:bg-dark-surface-variant dark:text-dark-on-surface-variant px-2.5 py-0.5 rounded-full font-label text-label-sm"
+                          >
+                          <span>{{ event.status === 'draft' ? 'Borrador' : event.status }}</span>
+                        </span>
+                      }
+                    </div>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {{ formatDate(event.event_date) }} · {{ event.venueName }} · {{ event.soldCount }} / {{ event.stockCount }} vendidos
+                    </p>
+                  </div>
+                  <!-- Action Button: Escanear QR if published, Publicar Evento if draft -->
+                  @if (event.status === 'published') {
+                    <a
+                      [routerLink]="['/events', event.id, 'access-control']"
+                      class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
+                      >
+                      <i class="fa-solid fa-qrcode text-sm" aria-hidden="true"></i>
+                      <span>Escanear QR</span>
+                    </a>
+                  }
+                  @if (event.status === 'draft') {
+                    <button
+                      type="button"
+                      [disabled]="publishingId() === event.id"
+                      (click)="publishDraftEvent(event)"
+                      class="shrink-0 inline-flex items-center justify-center px-5 py-2.5 rounded-md border border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary font-label text-label-lg hover:bg-light-primary-container/50 transition-colors disabled:opacity-50"
+                      >
+                      <span>{{ publishingId() === event.id ? 'Publicando...' : 'Publicar Evento' }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
         </section>
-      </ng-container>
+      }
     </div>
-  `,
+    `,
 })
 export class DashboardComponent implements OnInit {
   readonly auth = inject(AuthService);

@@ -1,7 +1,7 @@
 ---
 title: "Agents Guide — BoletoCoqueto (TicketFlow)"
 description: "Guía de contexto, convenciones y flujos para agentes de IA que trabajan en el repositorio."
-updated: 2026-11-30
+updated: 2026-12-20
 ---
 
 # Agents Guide — BoletoCoqueto (TicketFlow)
@@ -13,9 +13,10 @@ updated: 2026-11-30
 ## 1. Qué es BoletoCoqueto (TicketFlow)
 
 BoletoCoqueto (`boletocoqueto.com`, repositorio *TicketFlow*) es una **plataforma de venta de boletos online** para artistas independientes en Latinoamérica. Es un **monorepo Nx** con:
-- **2 apps Angular 22** (`apps/admin` y `apps/store`)
+- **3 apps Angular 22** (`apps/admin`, `apps/backoffice` y `store/`)
 - **1 proyecto Supabase** (PostgreSQL + Auth + Storage + Edge Functions Deno)
 - **3 librerías compartidas** (`@ticketflow/data-access`, `@ticketflow/models`, `@ticketflow/shared-ui`)
+- **Skills y MCP oficiales de Angular** instalados en `.agents/skills/` (`angular-developer`, `angular-new-app`) y `.agents/plugins/angular-cli/` (`ng mcp`)
 
 ---
 
@@ -68,47 +69,78 @@ features/mi-feature/
 
 **Regla clave:** NUNCA crear carpetas globales de componentes. Todo va en su feature.
 
-### Patrón de Componente
+### Patrón de Componente (Angular 22 + Official Angular Skills)
+
+> Antes de generar o refactorizar componentes, formularios, rutas o tests, consulta el skill oficial instalado en **`.agents/skills/angular-developer/SKILL.md`** y sus referencias en `.agents/skills/angular-developer/references/`.
+
+Reglas obligatorias en componentes:
+- **Standalone sin `CommonModule`**: Importar únicamente los pipes/directivas usados (`DatePipe`, `CurrencyPipe`, `RouterLink`, etc.). **Nunca** importar `CommonModule`.
+- **Control Flow nativo**: Usar exclusivamente `@if`, `@for` (siempre con `track`), `@switch` y `@defer`. **Prohibido** usar `*ngIf`, `*ngFor` o `*ngSwitch`.
+- **Self-closing tags**: Usar siempre etiquetas auto-cerradas cuando un componente no proyecta contenido (`<tf-spinner />`, `<router-outlet />`).
+- **Signals API completa**:
+  - Estado y derivados: `signal()`, `computed()`, `linkedSignal()`.
+  - Entradas/salidas/queries: `input()`, `input.required()`, `model()`, `output()` (sin prefijo `on`), `viewChild()`, `contentChild()`. **No** usar `@Input()`, `@Output()` ni `@ViewChild()` en código nuevo.
+  - Carga asíncrona reactiva: Preferir `resource()` cuando la consulta depende de signals reactivos.
+- **Host bindings**: Usar `host: { ... }` en `@Component` en lugar de `@HostBinding` / `@HostListener`.
+- **Inyección de dependencias**: Siempre `inject()` como inicializador de campo; **cero** DI por constructor.
 
 ```typescript
-// Siempre standalone: true
-// Siempre inject() en lugar de constructor DI
-// Siempre Angular Signals para estado (NO Subject/BehaviorSubject)
+import { Component, inject, input, output, resource } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'admin-event-list',
-  standalone: true,
-  imports: [CommonModule, RouterLink, /* componentes necesarios */],
-  template: `...`,
+  imports: [DatePipe, RouterLink],
+  template: `
+    @if (eventsResource.isLoading()) {
+      <tf-spinner />
+    } @else if (eventsResource.error()) {
+      <p class="text-light-error dark:text-dark-error">Error cargando eventos</p>
+    } @else if (eventsResource.hasValue()) {
+      @for (ev of eventsResource.value(); track ev.id) {
+        <article>
+          <h3>{{ ev.title }}</h3>
+          <span>{{ ev.event_date | date: 'dd/MM/yyyy HH:mm' }}</span>
+          <button type="button" (click)="eventSelected.emit(ev.id)">Ver</button>
+        </article>
+      } @empty {
+        <tf-empty-state title="Sin eventos registrados" />
+      }
+    }
+  `,
 })
 export class EventListComponent {
-  private eventsService = inject(EventsService);
-  private router = inject(Router);
+  private readonly eventsService = inject(EventsService);
 
-  events = signal<Event[]>([]);
-  isLoading = signal(false);
-  error = signal<string | null>(null);
+  readonly artistId = input.required<string>();
+  readonly eventSelected = output<string>();
 
-  async ngOnInit() {
-    this.isLoading.set(true);
-    try {
-      const data = await this.eventsService.getMyEvents(artistId);
-      this.events.set(data);
-    } catch (e) {
-      this.error.set('Error cargando eventos');
-    } finally {
-      this.isLoading.set(false);
-    }
-  }
+  protected readonly eventsResource = resource({
+    params: () => ({ artistId: this.artistId() }),
+    loader: ({ params }) => this.eventsService.getMyEvents(params.artistId),
+  });
 }
 ```
 
+### Patrón de Formularios (Signal Forms en Angular 22)
+
+- **Formularios nuevos**: Usar **Signal Forms** (`form`, `FormField`, `submit` desde `@angular/forms/signals`). Definir el modelo en un `signal({...})` con valores iniciales tipados (**nunca** `null` ni `undefined`). Ver `.agents/skills/angular-developer/references/signal-forms.md`.
+- **Formularios existentes**: Mantener la estrategia actual del archivo (`FormsModule` o `ReactiveFormsModule`) salvo que se esté migrando el feature completo.
+
 ### Patrón de Servicio
 
+En servicios nuevos en Angular 22 se puede usar `@Service()` (o mantener `@Injectable({ providedIn: 'root' })` por consistencia en servicios existentes), exponiendo estado mutable solo mediante `.asReadonly()`:
+
 ```typescript
-@Injectable({ providedIn: 'root' })
+import { Service, inject, signal } from '@angular/core';
+import { SupabaseService } from '@ticketflow/data-access';
+
+@Service()
 export class EventsService {
-  private supabase = inject(SupabaseService).client;
+  private readonly supabase = inject(SupabaseService).client;
+  private readonly selectedIdSignal = signal<string | null>(null);
+  readonly selectedId = this.selectedIdSignal.asReadonly();
 
   async getMyEvents(artistId: string): Promise<Event[]> {
     const { data, error } = await this.supabase
@@ -401,14 +433,18 @@ supabase functions deploy nombre-de-la-funcion
 ## 11. Reglas de Calidad del Código
 
 1. **TypeScript strict** — no usar `any`, no silenciar errores con `!` a menos que sea inevitable
-2. **Sin NgModules** — todo es `standalone: true`
-3. **Signals sobre Observables** — para estado local y derivado usar `signal`/`computed`
-4. **inject() sobre constructor DI** — preferir `inject(MyService)` en el cuerpo de la clase
-5. **async/await sobre `.then()`** — en servicios y handlers async
-6. **Manejo de errores** — siempre capturar `error` de Supabase y hacer `throw error` para que el componente lo maneje
-7. **Sin comentarios en el código** — el código debe ser autoexplicativo; solo comentar SQL complejo
-8. **Lazy loading** — todas las rutas deben usar `loadComponent` o `loadChildren`
-9. **No imports circulares** — admin no importa de store y viceversa; solo de `libs/`
+2. **Sin NgModules ni `CommonModule`** — todo es standalone e importa únicamente los pipes/directivas puntuales que usa
+3. **Control Flow moderno y `<tag />`** — usar siempre `@if`, `@for` (`track`), `@switch`, `@defer` y etiquetas auto-cerradas (`<comp />`, `<router-outlet />`); prohibido `*ngIf` / `*ngFor`
+4. **Signals de punta a punta** — `signal()`, `computed()`, `linkedSignal()`, `resource()`, `input()`, `output()`, `viewChild()` (no introducir `@Input()`, `@Output()` ni `@ViewChild()` nuevos)
+5. **Signal Forms en formularios nuevos** — preferir `@angular/forms/signals` en vistas nuevas de Angular 22
+6. **`inject()` sobre constructor DI** — usar `inject(MyService)` en inicializadores de propiedades (0 constructores con DI)
+7. **`host: { ... }` sobre decoradores legacy** — no usar `@HostBinding` ni `@HostListener`
+8. **`async/await` sobre `.then()`** — en servicios y handlers async
+9. **Manejo de errores** — siempre capturar `error` de Supabase y hacer `throw error` (o clasificar con `reportError` de `@ticketflow/data-access`)
+10. **Sin comentarios innecesarios** — el código debe ser autoexplicativo; solo comentar SQL o invariantes complejos
+11. **Lazy loading** — todas las rutas deben usar `loadComponent` o `loadChildren`
+12. **No imports circulares** — `admin`, `backoffice` y `store` no se importan entre sí; solo consumen `@ticketflow/*`
+13. **Verificación obligatoria de build** — después de generar o modificar código Angular, verificar compilación con `nx run-many -t build --configuration=development` en `ticketflow/`
 
 ---
 
@@ -416,16 +452,20 @@ supabase functions deploy nombre-de-la-funcion
 
 | Archivo | Por qué es importante |
 |---------|----------------------|
-| `ticketflow/apps/admin/src/app/app.routes.ts` | Todas las rutas del admin con sus guards |
-| `ticketflow/apps/store/src/app/app.routes.ts` | Todas las rutas de la tienda |
-| `ticketflow/libs/data-access/src/lib/data-access/auth.service.ts` | AuthService con todos los signals |
-| `ticketflow/libs/data-access/src/lib/data-access/supabase.service.ts` | Cliente Supabase singleton |
-| `ticketflow/libs/models/src/lib/models.ts` | Interfaces TypeScript compartidas |
-| `ticketflow/libs/models/src/database.types.ts` | Tipos generados por Supabase CLI |
+| `.agents/skills/angular-developer/SKILL.md` | Skill oficial de Angular 22 (patrones, referencias y migraciones) |
+| `.agents/plugins/angular-cli/mcp_config.json` | Configuración del servidor MCP oficial de Angular CLI (`ng mcp`) |
+| `graphify-out/GRAPH_REPORT.md` | Grafo arquitectónico del sistema (God Nodes y 8 comunidades) |
+| `ticketflow/apps/admin/src/app/app.routes.ts` | Todas las rutas del portal de artistas/doorman con sus guards |
+| `ticketflow/apps/backoffice/src/app/app.routes.ts` | Rutas del portal Super-Admin |
+| `ticketflow/store/src/app/app.routes.ts` | Todas las rutas de la tienda pública |
+| `ticketflow/data-access/src/lib/auth.service.ts` | `AuthService` con todos los signals de sesión y roles |
+| `ticketflow/data-access/src/lib/supabase.service.ts` | Cliente Supabase singleton |
+| `ticketflow/models/src/lib/models.ts` | Interfaces TypeScript compartidas |
+| `ticketflow/models/src/database.types.ts` | Tipos generados por Supabase CLI |
 | `ticketflow/supabase/migrations/` | Historial completo del schema de BD |
 | `ticketflow/supabase/functions/` | Edge Functions Deno |
-| `tailwind.config.js` | Tokens de diseño (colores, fuentes) |
-| `tsconfig.base.json` | Path aliases de TypeScript |
+| `ticketflow/tailwind.config.js` | Tokens de diseño Material Design 3 (colores, fuentes) |
+| `ticketflow/tsconfig.base.json` | Path aliases de TypeScript (`@ticketflow/*`) |
 
 ---
 

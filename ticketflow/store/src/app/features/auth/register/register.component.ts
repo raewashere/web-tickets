@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, OnInit, inject, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { LoginComponent } from '../login/login.component';
 
@@ -6,18 +6,18 @@ import { LoginComponent } from '../login/login.component';
   selector: 'store-register',
   standalone: true,
   imports: [LoginComponent],
-  template: `<store-login></store-login>`,
+  template: `<store-login />`,
 })
 export class RegisterComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
-  @ViewChild(LoginComponent, { static: true })
-  private loginComponent?: LoginComponent;
+  private readonly loginComponent = viewChild(LoginComponent);
 
   ngOnInit(): void {
     const email = this.route.snapshot.queryParamMap.get('email')?.trim();
-    if (email && this.loginComponent && !this.loginComponent.email) {
-      this.loginComponent.email = email;
+    const loginComponent = this.loginComponent();
+    if (email && loginComponent && !loginComponent.email) {
+      loginComponent.email = email;
     }
   }
 }

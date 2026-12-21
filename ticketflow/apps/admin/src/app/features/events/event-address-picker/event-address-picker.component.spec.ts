@@ -38,7 +38,7 @@ describe('EventAddressPickerComponent', () => {
     jest.spyOn(component.addressChange, 'emit');
     jest.spyOn(component.coordinatesChange, 'emit');
 
-    component.selectedVenue = {
+    fixture.componentRef.setInput('selectedVenue', {
       id: 'v-1',
       name: 'Auditorio Nacional',
       address: 'Paseo de la Reforma 50',
@@ -51,7 +51,7 @@ describe('EventAddressPickerComponent', () => {
       updated_at: '',
       updated_by: null,
       venue_configurations: [],
-    };
+    });
 
     component.useVenueLocation();
 

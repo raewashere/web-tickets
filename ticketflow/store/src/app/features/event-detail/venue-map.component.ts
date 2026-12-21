@@ -5,16 +5,15 @@
 
 import {
   Component,
-  Input,
-  OnInit,
   OnDestroy,
   AfterViewInit,
-  ViewChild,
   ElementRef,
   PLATFORM_ID,
   inject,
+  input,
+  viewChild
 } from '@angular/core';
-import { isPlatformBrowser, CommonModule } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { reportWarn } from '@ticketflow/data-access';
 
 // Minimal Leaflet typings
@@ -34,52 +33,53 @@ declare global { interface Window { L?: LeafletStatic; } }
 @Component({
   selector: 'store-venue-map',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <div class="flex flex-col gap-gutter-sm">
       <div class="flex items-center justify-between gap-2">
         <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
           <i class="fa-solid fa-map-location-dot text-light-primary dark:text-dark-primary" aria-hidden="true"></i> Ubicación del Recinto
         </h3>
-        <a
-          *ngIf="lat && lng"
-          [href]="'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="font-label text-label-sm font-semibold text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1.5"
-        >
-          Cómo llegar <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
-        </a>
+        @if (lat() && lng()) {
+          <a
+            [href]="'https://www.google.com/maps/dir/?api=1&destination=' + lat() + ',' + lng()"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-label text-label-sm font-semibold text-light-primary dark:text-dark-primary hover:underline inline-flex items-center gap-1.5"
+            >
+            Cómo llegar <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+          </a>
+        }
       </div>
-
+    
       <!-- Map -->
       <div
         #mapEl
         class="w-full h-56 rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant shadow-sm bg-light-surface dark:bg-dark-surface-container-low"
       ></div>
-
+    
       <!-- Venue name -->
-      <p *ngIf="venueName" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center gap-1.5">
-        <i class="fa-solid fa-location-dot text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
-        <span>{{ venueName }}</span>
-      </p>
+      @if (venueName(); as name) {
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center gap-1.5">
+          <i class="fa-solid fa-location-dot text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+          <span>{{ name }}</span>
+        </p>
+      }
     </div>
-  `,
+    `,
 })
-export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
-  @ViewChild('mapEl') mapEl!: ElementRef<HTMLElement>;
+export class VenueMapComponent implements AfterViewInit, OnDestroy {
+  readonly mapEl = viewChild.required<ElementRef<HTMLElement>>('mapEl');
 
-  @Input() lat!: number;
-  @Input() lng!: number;
-  @Input() venueName?: string;
+  readonly lat = input.required<number>();
+  readonly lng = input.required<number>();
+  readonly venueName = input<string>();
 
   private readonly platformId = inject(PLATFORM_ID);
   private map: LeafletMap | null = null;
 
-  ngOnInit(): void {}
-
   ngAfterViewInit(): void {
-    if (isPlatformBrowser(this.platformId) && this.lat && this.lng) {
+    if (isPlatformBrowser(this.platformId) && this.lat() && this.lng()) {
       this.loadAndInit();
     }
   }
@@ -177,9 +177,12 @@ export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private initMap(): void {
     const L = window.L;
-    if (!L || !this.mapEl?.nativeElement) return;
+    const mapEl = this.mapEl();
+    if (!L || !mapEl?.nativeElement) return;
 
-    this.map = L.map(this.mapEl.nativeElement).setView([this.lat, this.lng], 15);
+    const lat = this.lat();
+    const lng = this.lng();
+    this.map = L.map(mapEl.nativeElement).setView([lat, lng], 15);
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:
@@ -237,9 +240,9 @@ export class VenueMapComponent implements OnInit, AfterViewInit, OnDestroy {
       }, err);
     }
 
-    L.marker([this.lat, this.lng], markerOptions)
+    L.marker([lat, lng], markerOptions)
       .addTo(this.map)
-      .bindPopup(`<strong>${this.venueName ?? 'Recinto'}</strong>`)
+      .bindPopup(`<strong>${this.venueName() ?? 'Recinto'}</strong>`)
       .openPopup();
   }
 }

@@ -50,7 +50,7 @@ import { RouterModule } from '@angular/router';
       </div>
 
       <!-- Tab Content Area -->
-      <router-outlet></router-outlet>
+      <router-outlet />
     </div>
   `,
 })

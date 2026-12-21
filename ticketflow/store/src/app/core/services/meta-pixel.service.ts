@@ -152,7 +152,7 @@ export class MetaPixelService {
       const fbqStub: MetaFbqFunction = Object.assign(
         (...args: unknown[]) => {
           if (fbqStub.callMethod) {
-            fbqStub.callMethod.apply(fbqStub, args);
+            fbqStub.callMethod(...args);
           } else {
             fbqStub.queue.push(args);
           }

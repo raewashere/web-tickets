@@ -1,5 +1,5 @@
-import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, input } from '@angular/core';
+
 
 export type BadgeVariant =
   | 'default'
@@ -12,15 +12,15 @@ export type BadgeVariant =
 @Component({
   selector: 'tf-badge',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <span [class]="badgeClasses">
-      <ng-content></ng-content>
+      <ng-content />
     </span>
   `,
 })
 export class BadgeComponent {
-  @Input() variant: BadgeVariant = 'default';
+  readonly variant = input<BadgeVariant>('default');
 
   get badgeClasses(): string {
     const base =
@@ -33,6 +33,6 @@ export class BadgeComponent {
       success: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800',
       warning: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200',
     };
-    return `${base} ${variants[this.variant]}`;
+    return `${base} ${variants[this.variant()]}`;
   }
 }
