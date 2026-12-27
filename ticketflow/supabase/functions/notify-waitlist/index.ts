@@ -270,7 +270,11 @@ serve(async (req: Request) => {
       ? `${venueObj.name}${venueObj.city ? `, ${venueObj.city}` : ''}`
       : 'Recinto Confirmado';
     const eventDateFormatted = event?.event_date
-      ? new Date(event.event_date).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' })
+      ? `${new Date(event.event_date).toLocaleString('es-MX', {
+          timeZone: 'America/Mexico_City',
+          dateStyle: 'full',
+          timeStyle: 'short',
+        })} hrs (CDMX)`
       : 'Fecha programada';
 
     const storeBaseUrl =

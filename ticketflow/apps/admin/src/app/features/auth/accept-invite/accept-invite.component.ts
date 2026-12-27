@@ -74,7 +74,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
               </h2>
               @if (invitation()!.events?.event_date) {
                 <p class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  <i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i> {{ invitation()!.events?.event_date | date:'EEEE d MMMM y, HH:mm' }} hrs
+                  <i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i> {{ invitation()!.events?.event_date | date:'EEEE d MMMM y, HH:mm':'America/Mexico_City' }} hrs (CDMX)
                 </p>
               }
             </div>

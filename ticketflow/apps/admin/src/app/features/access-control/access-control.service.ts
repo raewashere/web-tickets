@@ -246,6 +246,7 @@ export class AccessControlService {
         .select('event_id')
         .eq('user_id', userId)
         .eq('status', 'accepted')
+        .limit(1)
         .maybeSingle();
       if (staffErr) {
         reportError(staffErr, { operation: 'accessControl.getDoormanEventId', userId });

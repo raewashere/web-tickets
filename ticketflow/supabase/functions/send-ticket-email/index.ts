@@ -318,7 +318,11 @@ serve(async (req: Request) => {
     const eventName = order.events?.name || 'Espectáculo';
     const venueName = order.events?.venues?.name || 'Recinto Confirmado';
     const eventDate = order.events?.event_date
-      ? new Date(order.events.event_date).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' })
+      ? `${new Date(order.events.event_date).toLocaleString('es-MX', {
+          timeZone: 'America/Mexico_City',
+          dateStyle: 'full',
+          timeStyle: 'short',
+        })} hrs (CDMX)`
       : 'Fecha por confirmar';
     const storeBaseUrl =
       Deno.env.get('STORE_BASE_URL') ||

@@ -158,7 +158,11 @@ serve(async (req: Request) => {
     const eventName = event.name || 'Concierto';
     const venueName = (event.venues as unknown as { name?: string })?.name || 'Recinto Oficial';
     const eventDate = event.event_date
-      ? new Date(event.event_date).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short' })
+      ? `${new Date(event.event_date).toLocaleString('es-MX', {
+          timeZone: 'America/Mexico_City',
+          dateStyle: 'full',
+          timeStyle: 'short',
+        })} hrs (CDMX)`
       : 'Fecha programada';
 
     const adminAppUrl = Deno.env.get('ADMIN_APP_URL') || 'https://admin.boletocoqueto.com';
