@@ -1,12 +1,12 @@
 ---
 title: "Backlog & TODO List"
 description: "Backlog maestro con tareas pendientes por prioridad (P0–P4)."
-updated: 2026-12-06
+updated: 2026-12-26
 ---
 
 # Backlog & TODO List
 
-> **Última actualización:** 6 de diciembre de 2026
+> **Última actualización:** 26 de diciembre de 2026
 > **Estado MVP:** Ciclo completo funcional y endurecido en Producción ✅ — En fase de validación final y mejoras post-MVP
 >
 > Este documento es el **backlog maestro** del proyecto. Contiene todas las tareas pendientes organizadas por prioridad.
@@ -49,6 +49,13 @@ updated: 2026-12-06
   - **Migración 032 (`20250132000000_fix_anon_rls_artists_column_grants.sql`):** alcance `TO authenticated` en políticas de propietario/admin preservando el bloqueo PII de `artists` para `anon`.
   - **Edge Functions & Alertas:** endurecimiento CORS, HTML escape, QR local y fail-closed en `paypal-webhook`; nueva Edge Function `security-alert` (`verify_jwt = false` + `x-webhook-secret`) conectada vía trigger `pg_net` en `security_audit_logs` con correos de alerta vía Resend verificados en vivo.
   - **Headers HTTP & Mapas (`vercel.json`):** `HSTS`, `CSP`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` global (y `no-referrer` en `/ticket/*`, `/transfer/*`, `/accept-invite/*`).
+
+- [x] **🔐 Auditoría Defensiva de Seguridad Post-Hardening (Migraciones `034`–`037`) — desplegada y verificada en producción**
+  - **Migración `034`:** aislamiento PII fiscal/contacto de `artists` frente a `authenticated`, eliminación de política cross-tenant en `ticket_validations`, `orders.legacy_qr_allowed` (QR `BC2` obligatorio en órdenes nuevas), serialización `reserve_tickets` por sesión y `SET search_path` en `get_doorman_event_id` y `search_published_events`.
+  - **Migración `035`:** endurecimiento de `is_admin(UUID)`, `REVOKE EXECUTE` en RPCs no públicas, `email_confirmed_at` en `accept_ticket_transfer`, `REVOKE ALL FROM anon` en 8 tablas privadas, `order.status = 'confirmed'` en `process_refund_request` y topes/validaciones en `coupons` y `calculate_checkout_quote`.
+  - **Migración `036`:** doorman multi-evento bloqueando únicamente empalmes de horario (`America/Mexico_City`).
+  - **Migración `037`:** job `pg_cron` (`ticketflow_check_security_anomalies`) cada 5 minutos para `check_security_anomalies()`.
+  - **Frontend, Edge & Vercel:** aislamiento de `MetaPixelService` en rutas con token (`disablePushState`, `NavigationStart`, strip `?token=`), `Referrer-Policy: no-referrer` en `/ticket`, `/transfer`, `/staff-invite`, `/thank-you`, `/gracias` y `/checkout/confirmation`, CSP acotada a `unpkg.com/leaflet@1.9.4/`, eliminación de `Function()` eval en `SupabaseService`, validación `MXN` en `paypal-webhook`, fechas CDMX en correos y desambiguación FK `event_staff` (`PGRST201`).
 
 - [ ] **PayPal: cambiar de Sandbox a producción** *(después de correr la prueba E2E en Sandbox)*
   - En Supabase → Edge Functions → Secrets: cambiar `PAYPAL_MODE` a `live`.
@@ -205,7 +212,7 @@ updated: 2026-12-06
 - [x] **5. Panel de Auditoría de Seguridad en Backoffice (`/security`)**
   - **Completado (2026-12-06):** Nueva vista `SecurityAuditComponent` en `apps/backoffice` con KPIs por severidad, filtros por severidad/búsqueda/rango de fechas `dd/MM/yyyy`, ejecución manual de `check_security_anomalies()`, auto-refresh 30s, inspector JSON expandible, exportación CSV segura y suite Jest (`backoffice:test`).
 
-- [ ] **Programar job `pg_cron` para `check_security_anomalies()` cada 5 minutos** *(opcional — actualmente ejecutable bajo demanda desde Backoffice `/security`)*
+- [x] **Programar job `pg_cron` para `check_security_anomalies()` cada 5 minutos** *(migración `20250137000000_schedule_security_anomalies_cron.sql` lista para aplicar en Supabase)*
 
 ---
 
@@ -213,7 +220,7 @@ updated: 2026-12-06
 
 > Ideas y mejoras para versiones posteriores. Cuatro features clave ya fueron implementadas en código durante la sesión del 6 de diciembre de 2026.
 
-> **✅ Estado de migraciones SQL (Supabase):** Las migraciones **027** a **032** (`ticket_transfers`, `event_lineup`/`series`, `offline_access`, `create_order_atomic` fix, `security_hardening_and_audit_logs` y `fix_anon_rls_artists_column_grants`) ya están aplicadas en producción junto con las 9 Edge Functions.
+> **✅ Estado de migraciones SQL (Supabase):** Las migraciones **027** a **036** ya están aplicadas en producción junto con las 9 Edge Functions; la **037** (`pg_cron` de anomalías) está lista para aplicar.
 
 - [ ] Integración automatizada con PayPal Payouts API para dispersión masiva de pagos a artistas
 - [ ] PWA / Capacitor para app móvil nativa para iOS y Android

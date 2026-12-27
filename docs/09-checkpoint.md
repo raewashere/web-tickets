@@ -1,13 +1,13 @@
 ---
 title: "Checkpoint — Estado del Proyecto"
 description: "Resumen ejecutivo de lo completado: infraestructura, migraciones, Edge Functions, mejoras y rediseño."
-updated: 2026-12-06
+updated: 2026-12-26
 ---
 
 # 📋 Checkpoint — Estado del Proyecto BoletoCoqueto (TicketFlow)
 
-> **Fecha:** 6 de diciembre de 2026  
-> **Sesión:** Unificación Material Design 3 (Store, Admin, Backoffice), suite de tests Jest, features P4 (transferencias, modo offline, line-up, series), Endurecimiento de Seguridad Bloques 1 y 2 (`SEC-01`–`SEC-15` + alertas en tiempo real), SEO & Marketing Sprints 1 y 2 (OG proxy, sitemap dinámico, landing `/vender`), Panel de Auditoría de Seguridad (`/security`), inputs `dd/MM/yyyy` y fix de mapas OSM.
+> **Fecha:** 26 de diciembre de 2026  
+> **Sesión:** Auditoría defensiva de seguridad completa (migraciones `034`–`037`, aislamiento PII de artistas para `authenticated`, QR `BC2` estricto en órdenes nuevas, serialización de reservas, aislamiento de Meta Pixel y `Referrer-Policy` en rutas con token, doorman multi-evento sin empalme, fechas CDMX UTC-06, limpieza de `Function()` eval, `robots.txt` y `pg_cron` de anomalías).
 
 ---
 
@@ -153,6 +153,8 @@ updated: 2026-12-06
 | **BO-SEC** | Backoffice | Panel de Auditoría de Seguridad (`/security`) con KPIs, filtros por severidad/búsqueda/fechas `dd/MM/yyyy`, escaneo `check_security_anomalies()`, auto-refresh 30s, inspector JSON, exportación CSV segura y suite Jest | `security-audit.component.ts`, `backoffice.service.ts`, `backoffice/jest.config.cts` |
 | **UX-13** | Shared UI + Admin + Store | Componente compartido `<tf-date-time-input>` con formato estricto **`dd/MM/yyyy`** y **24h (`HH:mm`)** independiente del idioma del navegador | `date-time-input.ts`, `event-form.*`, `coupon-form.*`, `filter-panel.*` |
 | **FIX-3** | Store + Admin + Vercel | Fix bloqueo 403 en tiles de OpenStreetMap: `Referrer-Policy: strict-origin-when-cross-origin` global (manteniendo `no-referrer` en `/ticket/*`, `/transfer/*` y `/accept-invite/*`) + URL oficial `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `vercel.json`, `venue-map.component.ts`, `map-picker.component.ts` |
+| **SEC-AUDIT** | DB + Edge + Apps + Vercel | Auditoría defensiva integral (migraciones `034`–`037`): aislamiento PII de `artists` para `authenticated` (`get_my_artist_profile`, `is_artist_owner`), revocación de `INSERT` directo en `ticket_validations`, `orders.legacy_qr_allowed = false` en órdenes nuevas/transferidas, `pg_advisory_xact_lock` en `reserve_tickets`, `SET search_path` en `get_doorman_event_id`/`search_published_events`, endurecimiento de `is_admin(UUID)`, `REVOKE` en 5 RPCs y 8 tablas privadas, `order.status = 'confirmed'` en reembolsos, `currency_code = 'MXN'` en `paypal-webhook`, `MetaPixelService` con `disablePushState` + guard de rutas con token, `Referrer-Policy: no-referrer` completo, CSP acotada a `unpkg.com/leaflet@1.9.4/`, eliminación de `Function()` eval y `superAdminGuard` muerto, `robots.txt` con `/transfer/` y `pg_cron` para `check_security_anomalies()` | `034`, `035`, `036`, `037`, `meta-pixel.service.ts`, `supabase.service.ts`, `artists.service.ts`, `event-staff.service.ts`, `vercel.json`, `api/event-og.js`, `api/sitemap.js`, `robots.txt`, Edge Functions |
+| **FIX-4** | DB + Edge + Admin | Doorman multi-evento sin empalme de horario (`036`), fechas en hora de México (`America/Mexico_City` UTC-06) en correos e invitaciones, y desambiguación FK `profiles!event_staff_user_id_fkey` (`PGRST201`) | `036`, `send-staff-invite`, `send-ticket-email`, `notify-waitlist`, `accept-invite.component.ts`, `event-staff.service.ts`, `access-control.service.ts` |
 
 ---
 

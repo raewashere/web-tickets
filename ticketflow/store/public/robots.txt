@@ -3,7 +3,12 @@ Allow: /
 Disallow: /checkout/
 Disallow: /my-tickets/
 Disallow: /ticket/
+Disallow: /transfer/
 Disallow: /thank-you
 Disallow: /gracias
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
 
 Sitemap: https://boletocoqueto.com/sitemap.xml

@@ -6,9 +6,6 @@ const { applyVersionAndRateLimit } = require('./_api-utils');
 const SITE_URL = 'https://boletocoqueto.com';
 const PAGE_SIZE = 500;
 const MAX_PAGES = 10; // Safety ceiling: up to 5,000 events per sitemap request
-const DEFAULT_SUPABASE_URL = 'https://kevgwhiosnyemaftbjqs.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtldmd3aGlvc255ZW1hZnRianFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg3NDIwODYsImV4cCI6MjEwNDMxODA4Nn0.Zw1oMWKyhqJ9AUm6k14-KVX0O1O96loBIskGbxfdnG0';
 
 function escapeXml(value) {
   return String(value ?? '')
@@ -86,55 +83,56 @@ module.exports = async function handler(req, res) {
   const eventEntries = [];
 
   try {
-    const supabaseUrl =
-      process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
     const supabaseAnonKey =
-      process.env.SUPABASE_ANON_KEY ||
-      process.env.VITE_SUPABASE_ANON_KEY ||
-      DEFAULT_SUPABASE_ANON_KEY;
+      process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
-    const baseRestUrl = `${supabaseUrl.replace(/\/$/, '')}/rest/v1/events?status=eq.published&select=id,updated_at,created_at,event_date&order=event_date.asc`;
+    if (!supabaseUrl || !supabaseAnonKey) {
+      console.warn('[sitemap] Missing SUPABASE_URL or SUPABASE_ANON_KEY env vars; serving static sitemap');
+    } else {
+      const baseRestUrl = `${supabaseUrl.replace(/\/$/, '')}/rest/v1/events?status=eq.published&select=id,updated_at,created_at,event_date&order=event_date.asc`;
 
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const offset = page * PAGE_SIZE;
-      const endpoint = `${baseRestUrl}&limit=${PAGE_SIZE}&offset=${offset}`;
-      const response = await fetchWithTimeoutAndRetry(
-        endpoint,
-        {
-          headers: {
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`,
-            Accept: 'application/json',
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const offset = page * PAGE_SIZE;
+        const endpoint = `${baseRestUrl}&limit=${PAGE_SIZE}&offset=${offset}`;
+        const response = await fetchWithTimeoutAndRetry(
+          endpoint,
+          {
+            headers: {
+              apikey: supabaseAnonKey,
+              Authorization: `Bearer ${supabaseAnonKey}`,
+              Accept: 'application/json',
+            },
           },
-        },
-        { timeoutMs: 6000, maxRetries: 2 },
-      );
+          { timeoutMs: 6000, maxRetries: 2 },
+        );
 
-      if (!response.ok) {
-        console.warn('[sitemap] Supabase returned non-OK response; stopping pagination', {
-          status: response.status,
-          page: page + 1,
-        });
-        break;
-      }
+        if (!response.ok) {
+          console.warn('[sitemap] Supabase returned non-OK response; stopping pagination', {
+            status: response.status,
+            page: page + 1,
+          });
+          break;
+        }
 
-      const rows = await response.json();
-      if (!Array.isArray(rows) || rows.length === 0) {
-        break;
-      }
+        const rows = await response.json();
+        if (!Array.isArray(rows) || rows.length === 0) {
+          break;
+        }
 
-      for (const ev of rows) {
-        if (!ev?.id) continue;
-        eventEntries.push({
-          loc: `${SITE_URL}/events/${encodeURIComponent(ev.id)}`,
-          lastmod: toIsoDate(ev.updated_at || ev.created_at, today),
-          changefreq: 'daily',
-          priority: '0.8',
-        });
-      }
+        for (const ev of rows) {
+          if (!ev?.id) continue;
+          eventEntries.push({
+            loc: `${SITE_URL}/events/${encodeURIComponent(ev.id)}`,
+            lastmod: toIsoDate(ev.updated_at || ev.created_at, today),
+            changefreq: 'daily',
+            priority: '0.8',
+          });
+        }
 
-      if (rows.length < PAGE_SIZE) {
-        break;
+        if (rows.length < PAGE_SIZE) {
+          break;
+        }
       }
     }
   } catch (err) {
