@@ -155,6 +155,7 @@ updated: 2026-12-26
 | **FIX-3** | Store + Admin + Vercel | Fix bloqueo 403 en tiles de OpenStreetMap: `Referrer-Policy: strict-origin-when-cross-origin` global (manteniendo `no-referrer` en `/ticket/*`, `/transfer/*` y `/accept-invite/*`) + URL oficial `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `vercel.json`, `venue-map.component.ts`, `map-picker.component.ts` |
 | **SEC-AUDIT** | DB + Edge + Apps + Vercel | Auditoría defensiva integral (migraciones `034`–`037`): aislamiento PII de `artists` para `authenticated` (`get_my_artist_profile`, `is_artist_owner`), revocación de `INSERT` directo en `ticket_validations`, `orders.legacy_qr_allowed = false` en órdenes nuevas/transferidas, `pg_advisory_xact_lock` en `reserve_tickets`, `SET search_path` en `get_doorman_event_id`/`search_published_events`, endurecimiento de `is_admin(UUID)`, `REVOKE` en 5 RPCs y 8 tablas privadas, `order.status = 'confirmed'` en reembolsos, `currency_code = 'MXN'` en `paypal-webhook`, `MetaPixelService` con `disablePushState` + guard de rutas con token, `Referrer-Policy: no-referrer` completo, CSP acotada a `unpkg.com/leaflet@1.9.4/`, eliminación de `Function()` eval y `superAdminGuard` muerto, `robots.txt` con `/transfer/` y `pg_cron` para `check_security_anomalies()` | `034`, `035`, `036`, `037`, `meta-pixel.service.ts`, `supabase.service.ts`, `artists.service.ts`, `event-staff.service.ts`, `vercel.json`, `api/event-og.js`, `api/sitemap.js`, `robots.txt`, Edge Functions |
 | **FIX-4** | DB + Edge + Admin | Doorman multi-evento sin empalme de horario (`036`), fechas en hora de México (`America/Mexico_City` UTC-06) en correos e invitaciones, y desambiguación FK `profiles!event_staff_user_id_fkey` (`PGRST201`) | `036`, `send-staff-invite`, `send-ticket-email`, `notify-waitlist`, `accept-invite.component.ts`, `event-staff.service.ts`, `access-control.service.ts` |
+| **DEPS-22.3** | Monorepo | Actualización de runtime Angular a `^22.3.4` (`@angular/compiler-cli@^22.3.4`) + `npm audit fix`, realineación de `nx@23.1.1`, `@angular-devkit/architect@~0.2200.9` y `jest@~30.3.0`; **6/6 builds y 23 suites / 111 tests en verde** | `ticketflow/package.json`, `ticketflow/package-lock.json` |
 
 ---
 
@@ -169,19 +170,20 @@ updated: 2026-12-26
 
 ---
 
-## 🏗️ Pendientes de Infraestructura & Producción
+## 🏗️ Pendientes de Infraestructura & Producción (Próxima Sesión)
 
-1. **PayPal Webhook & Live Credentials en PayPal Dashboard:**
-   * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard (eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.*`) y guardar `PAYPAL_WEBHOOK_ID` en Supabase Secrets.
-   * Completar la prueba E2E de compra, correo QR y reembolso en PayPal Sandbox.
+1. **PayPal Webhook & Live Credentials en PayPal Dashboard (P0):**
+   * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard (eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.*`) y guardar `PAYPAL_WEBHOOK_ID` en Supabase Secrets (obligatorio: fail-closed).
+   * Completar la prueba E2E de compra, correo QR `BC2`, validación en puerta y reembolso en PayPal Sandbox.
    * Al salir a cobro real, cambiar `PAYPAL_MODE=live` y actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Edge Functions Secrets y Store.
 2. **Google Search Console & Validación SEO Post-Despliegue:**
+   * Confirmar env vars `SUPABASE_URL` y `SUPABASE_ANON_KEY` (o `VITE_*`) en Vercel para `/sitemap.xml` y `/api/event-og`.
    * Enviar `https://boletocoqueto.com/sitemap.xml` en Google Search Console y verificar indexación de `/vender` y eventos publicados.
-   * Validar vista previa de WhatsApp / Facebook Debugger en un evento publicado (`/events/:id`).
-3. **Automatización periódica de anomalías (opcional):**
-   * Programar un job `pg_cron` cada 5 minutos ejecutando `SELECT public.check_security_anomalies();` para detección desatendida continua (actualmente también ejecutable manualmente desde Backoffice → `/security`).
-4. **Mapas (Completado sin API Key):**
-   * Los mapas de recintos y eventos usan **Leaflet + OpenStreetMap** (`https://tile.openstreetmap.org/{z}/{x}/{y}.png` con `strict-origin-when-cross-origin`), sin requerir API key.
+   * Validar vista previa de WhatsApp / Facebook Sharing Debugger y Rich Results Test en un evento publicado (`/events/:id`).
+3. **Automatización periódica de anomalías (Completado ✅):**
+   * Migración `037` aplicada en Supabase: job `pg_cron` (`ticketflow_check_security_anomalies`) ejecutando `SELECT public.check_security_anomalies();` cada 5 minutos.
+4. **Mantenimiento futuro de devDependencies (opcional):**
+   * Cuando se planifique subir el monorepo a Nx 24 (`npx nx migrate latest`), se cerrarán los avisos residuales de `devDependencies` (`nx`/`@angular/build`). Producción (`@angular/*@22.3.4`) ya está parchada.
 
 ---
 

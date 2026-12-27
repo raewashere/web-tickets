@@ -55,7 +55,7 @@ updated: 2026-12-26
   - **Migración `035`:** endurecimiento de `is_admin(UUID)`, `REVOKE EXECUTE` en RPCs no públicas, `email_confirmed_at` en `accept_ticket_transfer`, `REVOKE ALL FROM anon` en 8 tablas privadas, `order.status = 'confirmed'` en `process_refund_request` y topes/validaciones en `coupons` y `calculate_checkout_quote`.
   - **Migración `036`:** doorman multi-evento bloqueando únicamente empalmes de horario (`America/Mexico_City`).
   - **Migración `037`:** job `pg_cron` (`ticketflow_check_security_anomalies`) cada 5 minutos para `check_security_anomalies()`.
-  - **Frontend, Edge & Vercel:** aislamiento de `MetaPixelService` en rutas con token (`disablePushState`, `NavigationStart`, strip `?token=`), `Referrer-Policy: no-referrer` en `/ticket`, `/transfer`, `/staff-invite`, `/thank-you`, `/gracias` y `/checkout/confirmation`, CSP acotada a `unpkg.com/leaflet@1.9.4/`, eliminación de `Function()` eval en `SupabaseService`, validación `MXN` en `paypal-webhook`, fechas CDMX en correos y desambiguación FK `event_staff` (`PGRST201`).
+  - **Frontend, Edge & Vercel:** aislamiento de `MetaPixelService` en rutas con token (`disablePushState`, `NavigationStart`, strip `?token=`), `Referrer-Policy: no-referrer` en `/ticket`, `/transfer`, `/staff-invite`, `/thank-you`, `/gracias` y `/checkout/confirmation`, CSP acotada a `unpkg.com/leaflet@1.9.4/`, eliminación de `Function()` eval en `SupabaseService`, validación `MXN` en `paypal-webhook`, fechas CDMX en correos, desambiguación FK `event_staff` (`PGRST201`), eliminación de fallbacks hardcodeados en `api/event-og.js` y `api/sitemap.js`, `robots.txt` con `/transfer/` y actualización de runtime Angular a `^22.3.4` (6/6 builds y 23 suites / 111 tests en verde).
 
 - [ ] **PayPal: cambiar de Sandbox a producción** *(después de correr la prueba E2E en Sandbox)*
   - En Supabase → Edge Functions → Secrets: cambiar `PAYPAL_MODE` a `live`.
@@ -212,7 +212,7 @@ updated: 2026-12-26
 - [x] **5. Panel de Auditoría de Seguridad en Backoffice (`/security`)**
   - **Completado (2026-12-06):** Nueva vista `SecurityAuditComponent` en `apps/backoffice` con KPIs por severidad, filtros por severidad/búsqueda/rango de fechas `dd/MM/yyyy`, ejecución manual de `check_security_anomalies()`, auto-refresh 30s, inspector JSON expandible, exportación CSV segura y suite Jest (`backoffice:test`).
 
-- [x] **Programar job `pg_cron` para `check_security_anomalies()` cada 5 minutos** *(migración `20250137000000_schedule_security_anomalies_cron.sql` lista para aplicar en Supabase)*
+- [x] **Programar job `pg_cron` para `check_security_anomalies()` cada 5 minutos** *(migración `20250137000000_schedule_security_anomalies_cron.sql` aplicada en Supabase)*
 
 ---
 
@@ -220,7 +220,7 @@ updated: 2026-12-26
 
 > Ideas y mejoras para versiones posteriores. Cuatro features clave ya fueron implementadas en código durante la sesión del 6 de diciembre de 2026.
 
-> **✅ Estado de migraciones SQL (Supabase):** Las migraciones **027** a **036** ya están aplicadas en producción junto con las 9 Edge Functions; la **037** (`pg_cron` de anomalías) está lista para aplicar.
+> **✅ Estado de migraciones SQL (Supabase):** Las migraciones **027** a **037** ya están aplicadas en producción junto con las 9 Edge Functions.
 
 - [ ] Integración automatizada con PayPal Payouts API para dispersión masiva de pagos a artistas
 - [ ] PWA / Capacitor para app móvil nativa para iOS y Android
