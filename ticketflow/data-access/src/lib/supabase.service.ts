@@ -19,13 +19,6 @@ export class SupabaseService {
   constructor() {
     const customConfig = inject<SupabaseConfig>(SUPABASE_CONFIG, { optional: true });
 
-    let metaEnv: Record<string, string> | undefined;
-    try {
-      metaEnv = (Function('return typeof import.meta !== "undefined" ? import.meta.env : undefined')()) as Record<string, string> | undefined;
-    } catch {
-      metaEnv = undefined;
-    }
-
     const globalObj = typeof globalThis !== 'undefined'
       ? (globalThis as unknown as Record<string, unknown>)
       : undefined;
@@ -44,7 +37,6 @@ export class SupabaseService {
 
     const url =
       customConfig?.supabaseUrl ||
-      metaEnv?.['VITE_SUPABASE_URL'] ||
       procEnv?.['SUPABASE_URL'] ||
       procEnv?.['VITE_SUPABASE_URL'] ||
       winEnv?.['SUPABASE_URL'] ||
@@ -52,7 +44,6 @@ export class SupabaseService {
 
     const key =
       customConfig?.supabaseAnonKey ||
-      metaEnv?.['VITE_SUPABASE_ANON_KEY'] ||
       procEnv?.['SUPABASE_ANON_KEY'] ||
       procEnv?.['VITE_SUPABASE_ANON_KEY'] ||
       winEnv?.['SUPABASE_ANON_KEY'] ||

@@ -79,4 +79,22 @@ describe('EventStaffService', () => {
       expect(result).toEqual(payload);
     });
   });
+
+  describe('getEventStaff', () => {
+    it('disambiguates the profiles relationship via event_staff_user_id_fkey to avoid PGRST201', async () => {
+      const orderMock = jest.fn().mockResolvedValue({ data: [], error: null });
+      const eqMock = jest.fn().mockReturnValue({ order: orderMock });
+      const selectMock = jest.fn().mockReturnValue({ eq: eqMock });
+      const supabaseSvc = TestBed.inject(SupabaseService);
+      (supabaseSvc.client.from as jest.Mock).mockReturnValue({ select: selectMock });
+
+      await service.getEventStaff('evt-123');
+
+      expect(supabaseSvc.client.from).toHaveBeenCalledWith('event_staff');
+      expect(selectMock).toHaveBeenCalledWith(
+        '*, profiles:profiles!event_staff_user_id_fkey(id, display_name, avatar_url)'
+      );
+      expect(eqMock).toHaveBeenCalledWith('event_id', 'evt-123');
+    });
+  });
 });

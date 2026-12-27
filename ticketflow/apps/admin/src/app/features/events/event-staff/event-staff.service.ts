@@ -12,7 +12,7 @@ export class EventStaffService {
   async getEventStaff(eventId: string): Promise<EventStaffMember[]> {
     const { data, error } = await this.supabase
       .from('event_staff')
-      .select('*, profiles(id, display_name, avatar_url)')
+      .select('*, profiles:profiles!event_staff_user_id_fkey(id, display_name, avatar_url)')
       .eq('event_id', eventId)
       .order('created_at', { ascending: false });
 
@@ -51,6 +51,11 @@ export class EventStaffService {
     invitedBy?: string
   ): Promise<StaffInvitationWithRelations> {
     const cleanEmail = email.trim().toLowerCase();
+
+    const { data: sessionData } = await this.supabase.auth.getSession();
+    if (!sessionData?.session) {
+      throw new Error('Tu sesión ha expirado. Recarga la página o inicia sesión nuevamente.');
+    }
 
     // Insert or update the invitation
     const { data, error } = await this.supabase
