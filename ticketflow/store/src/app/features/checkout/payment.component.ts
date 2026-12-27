@@ -365,6 +365,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
       const existing = document.getElementById('paypal-sdk-script');
       existing?.remove();
     }
+    this.metaPixel.unload();
   }
 
   private async initPayPal(): Promise<void> {

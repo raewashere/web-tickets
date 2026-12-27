@@ -550,6 +550,15 @@ serve(async (req: Request) => {
         );
       }
 
+      // S-14: Enforce MXN currency on verified PayPal capture before order recovery
+      const verifiedCurrency = verifiedCapture.amount?.currency_code?.toUpperCase();
+      if (verifiedCurrency !== 'MXN') {
+        return await finishWebhook(
+          'needs_manual_review',
+          `Capture ${captureId} currency mismatch: expected MXN, got ${verifiedCurrency ?? 'unknown'}.`,
+        );
+      }
+
       if (!paypalOrderId) {
         paypalOrderId =
           verifiedCapture.supplementary_data?.related_ids?.order_id ?? null;

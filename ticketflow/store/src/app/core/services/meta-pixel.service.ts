@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { NavigationStart, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 /** Standard Meta Pixel event names supported by TicketFlow */
 export type MetaPixelEvent =
@@ -30,6 +32,7 @@ interface MetaFbqFunction {
   push: MetaFbqFunction;
   loaded: boolean;
   version: string;
+  disablePushState?: boolean;
 }
 
 /** Augment the global window to include fbq */
@@ -52,18 +55,70 @@ declare global {
 @Injectable({ providedIn: 'root' })
 export class MetaPixelService {
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router, { optional: true });
 
   private activePixelId: string | null = null;
+  private routeGuardSub: Subscription | null = null;
   private readonly SCRIPT_ID = 'tf-meta-pixel-sdk';
   private readonly NOSCRIPT_ID = 'tf-meta-pixel-noscript';
+
+  /**
+   * Routes and query parameters that carry capability bearer tokens
+   * (guest ticket access_token, ticket transfer token, staff invite token).
+   * Meta Pixel must never be active on these URLs.
+   */
+  private static readonly SENSITIVE_PATH_PATTERN =
+    /^\/(ticket|transfer|thank-you|gracias|checkout\/confirmation|staff-invite|accept-invite)(\/|$|\?)/i;
+
+  /**
+   * Returns true if the given URL or path contains a capability token route
+   * or a `token=` query parameter that must never be exposed to Meta Pixel.
+   */
+  isSensitiveTokenUrl(urlOrHref: string | null | undefined): boolean {
+    if (!urlOrHref) return false;
+    try {
+      const parsed = new URL(urlOrHref, 'https://boletocoqueto.local');
+      if (MetaPixelService.SENSITIVE_PATH_PATTERN.test(parsed.pathname)) {
+        return true;
+      }
+      if (parsed.searchParams.has('token')) {
+        return true;
+      }
+      return false;
+    } catch {
+      return (
+        MetaPixelService.SENSITIVE_PATH_PATTERN.test(urlOrHref) ||
+        /[?&]token=/i.test(urlOrHref)
+      );
+    }
+  }
+
+  /**
+   * Subscribes to Angular Router NavigationStart events and immediately
+   * unloads Meta Pixel before entering any route carrying capability tokens.
+   */
+  initRouteGuard(): void {
+    if (!this.router || this.routeGuardSub) return;
+    this.routeGuardSub = this.router.events.subscribe((event) => {
+      if (event instanceof NavigationStart && this.isSensitiveTokenUrl(event.url)) {
+        this.unload();
+      }
+    });
+  }
 
   /**
    * Load the Meta Pixel for a given Pixel ID.
    * Safe to call multiple times — it will skip re-injection if the same
    * pixel is already loaded, or cleanly swap to a new pixel if different.
+   * Never loads on capability-token routes.
    */
   load(pixelId: string | null | undefined): void {
     if (!pixelId || typeof window === 'undefined') return;
+
+    if (this.isSensitiveTokenUrl(window.location.href)) {
+      this.unload();
+      return;
+    }
 
     const cleanId = pixelId.trim();
     if (!/^[0-9]{10,20}$/.test(cleanId)) return;
@@ -87,9 +142,14 @@ export class MetaPixelService {
    * Fire a standard Meta Pixel event.
    * Accepts an optional `eventId` forwarded as `{ eventID: eventId }` for CAPI deduplication.
    * Safe to call even if no pixel is loaded — will silently no-op.
+   * Refuses to transmit events if the current URL carries a capability token.
    */
   track(event: MetaPixelEvent, params?: MetaPixelParams, eventId?: string): void {
     if (typeof window === 'undefined' || !window.fbq || !this.activePixelId) return;
+    if (this.isSensitiveTokenUrl(window.location.href)) {
+      this.unload();
+      return;
+    }
     if (eventId) {
       window.fbq('track', event, params ?? {}, { eventID: eventId });
     } else if (params) {
@@ -161,6 +221,9 @@ export class MetaPixelService {
           queue: [] as unknown[][],
           loaded: true,
           version: '2.0',
+          // S-05: Prevent fbevents.js from auto-firing PageView on SPA history.pushState
+          // (which could leak capability URLs like /ticket/:id?token=... or /transfer/:token)
+          disablePushState: true,
         }
       ) as MetaFbqFunction;
       fbqStub.push = fbqStub;
@@ -168,6 +231,8 @@ export class MetaPixelService {
       if (!window._fbq) {
         window._fbq = fbqStub;
       }
+    } else {
+      window.fbq.disablePushState = true;
     }
 
     window.fbq('init', pixelId);

@@ -6,6 +6,10 @@ const buckets = new Map();
 let lastPruneAt = 0;
 
 function getClientIp(req) {
+  const vercelXff = req.headers?.['x-vercel-forwarded-for'];
+  if (typeof vercelXff === 'string' && vercelXff.trim()) {
+    return vercelXff.split(',')[0].trim();
+  }
   const xff = req.headers?.['x-forwarded-for'];
   if (typeof xff === 'string' && xff.trim()) {
     return xff.split(',')[0].trim();

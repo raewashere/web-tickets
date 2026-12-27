@@ -156,12 +156,15 @@ export class ThankYouComponent implements OnInit, OnDestroy {
     this.guestOrderId = this.route.snapshot.queryParamMap.get('orderId');
     this.guestToken = this.route.snapshot.queryParamMap.get('token');
 
-    // Meta Pixel Purchase Event
-    this.metaPixel.track('Purchase', {
-      value: this.orderTotal || 0,
-      currency: this.orderCurrency,
-      content_type: 'product',
-    });
+    // S-05: Unload Meta Pixel on capability-token confirmation routes and strip
+    // `token` from the browser URL bar so third-party scripts/history cannot read it.
+    // Purchase conversion is already tracked via trackPurchaseOnce in PaymentComponent.
+    this.metaPixel.unload();
+    if (this.guestToken && typeof window !== 'undefined' && window.history?.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('token');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    }
 
     this.toast.success('¡Compra completada con éxito!', 'Tus entradas han sido emitidas y enviadas a tu correo.');
 

@@ -22,8 +22,11 @@ export function getPayPalConfig(): PayPalConfig {
   const clientSecret = Deno.env.get('PAYPAL_CLIENT_SECRET')?.trim();
   if (!clientId) throw new ConfigError('PAYPAL_CLIENT_ID');
   if (!clientSecret) throw new ConfigError('PAYPAL_CLIENT_SECRET');
+  const explicitBase = Deno.env.get('PAYPAL_API_BASE')?.trim();
+  const mode = Deno.env.get('PAYPAL_MODE')?.trim().toLowerCase();
   const apiBase =
-    Deno.env.get('PAYPAL_API_BASE')?.trim() || 'https://api-m.sandbox.paypal.com';
+    explicitBase ||
+    (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
   return { clientId, clientSecret, apiBase };
 }
 

@@ -211,16 +211,12 @@ export class AuthService implements OnDestroy {
     return this.cache.getOrFetch(
       `auth:artistId:${user.id}`,
       async () => {
-        const { data, error } = await this.supabase.client
-          .from('artists')
-          .select('id')
-          .eq('user_id', user.id)
-          .maybeSingle();
+        const { data, error } = await this.supabase.client.rpc('get_my_artist_id');
         if (error) {
           reportError(error, { operation: 'auth.getCurrentArtistId', userId: user.id });
           return null;
         }
-        return data?.id ?? null;
+        return (data as string | null) ?? null;
       },
       60_000,
     );

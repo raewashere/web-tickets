@@ -21,20 +21,16 @@ export interface UpsertArtistDto {
 export class ArtistsService {
   private readonly supabase = inject(SupabaseService).client;
 
-  /** Fetch the artist profile belonging to the specified user ID with joined artist_types */
-  async getMyArtistProfile(userId: string): Promise<ArtistWithType | null> {
-    const { data, error } = await this.supabase
-      .from('artists')
-      .select('*, artist_types(*)')
-      .eq('user_id', userId)
-      .maybeSingle();
+  /** Fetch the artist profile belonging to the authenticated user via SECURITY DEFINER RPC (S-01) */
+  async getMyArtistProfile(_userId?: string): Promise<ArtistWithType | null> {
+    const { data, error } = await this.supabase.rpc('get_my_artist_profile');
 
     if (error) {
       console.error('Error fetching artist profile:', error);
       throw error;
     }
 
-    return data as ArtistWithType | null;
+    return (data as ArtistWithType | null) ?? null;
   }
 
   /** Create an artist profile for the logged in user */
@@ -55,7 +51,7 @@ export class ArtistsService {
       galleryUrls = [...galleryUrls, ...uploaded];
     }
 
-    const { data, error } = await this.supabase
+    const { error } = await this.supabase
       .from('artists')
       .insert({
         user_id: userId,
@@ -73,7 +69,7 @@ export class ArtistsService {
         created_by: userId,
         updated_by: userId,
       })
-      .select()
+      .select('id')
       .single();
 
     if (error) {
@@ -81,7 +77,11 @@ export class ArtistsService {
       throw error;
     }
 
-    return data as Artist;
+    const created = await this.getMyArtistProfile(userId);
+    if (!created) {
+      throw new Error('No se pudo recuperar el perfil de artista recién creado.');
+    }
+    return created as Artist;
   }
 
   /** Update an existing artist profile */
@@ -121,11 +121,11 @@ export class ArtistsService {
       updatePayload['photo_url'] = photoUrl;
     }
 
-    const { data, error } = await this.supabase
+    const { error } = await this.supabase
       .from('artists')
       .update(updatePayload)
       .eq('id', artistId)
-      .select()
+      .select('id')
       .single();
 
     if (error) {
@@ -133,7 +133,11 @@ export class ArtistsService {
       throw error;
     }
 
-    return data as Artist;
+    const updated = await this.getMyArtistProfile(userId);
+    if (!updated) {
+      throw new Error('No se pudo recuperar el perfil de artista actualizado.');
+    }
+    return updated as Artist;
   }
 
   private static readonly ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);

@@ -258,6 +258,20 @@ serve(async (req: Request) => {
       return jsonResponse({ success: false, error: 'Esta solicitud ya fue procesada previamente.' }, 409);
     }
 
+    // S-11: Ensure order is currently confirmed before acquiring lock or invoking PayPal
+    if (approved && order && order.status !== 'confirmed') {
+      return jsonResponse(
+        {
+          success: false,
+          error:
+            order.status === 'refunded'
+              ? 'Esta orden ya fue reembolsada previamente.'
+              : `No se puede aprobar el reembolso: la orden no está confirmada (estado: ${order.status}).`,
+        },
+        409,
+      );
+    }
+
     // SEC-14: Verify ticket has NOT been scanned/checked-in at the door before calling PayPal
     if (approved && order && order.checked_in_at !== null) {
       return jsonResponse(
