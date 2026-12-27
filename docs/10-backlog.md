@@ -1,12 +1,12 @@
 ---
 title: "Backlog & TODO List"
 description: "Backlog maestro con tareas pendientes por prioridad (P0–P4)."
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Backlog & TODO List
 
-> **Última actualización:** 26 de diciembre de 2026
+> **Última actualización:** 27 de diciembre de 2026
 > **Estado MVP:** Ciclo completo funcional y endurecido en Producción ✅ — En fase de validación final y mejoras post-MVP
 >
 > Este documento es el **backlog maestro** del proyecto. Contiene todas las tareas pendientes organizadas por prioridad.
@@ -33,10 +33,12 @@ updated: 2026-12-26
   - **Edge Functions desplegadas:** `create-paypal-order`, `create-order`, `apply-coupon`, `send-staff-invite`, `send-ticket-email` y `process-refund` (incluyendo notificación de aprobación/rechazo de reembolsos vía Resend).
 
 - [x] **Unificar el canal de correo en Resend directo**
-  - **Completado y desplegado:** `create-order` invoca `send-ticket-email` (Resend) como canal principal para **todas** las órdenes (registrados e invitados), incluyendo imagen QR (`TICKETFLOW-AUTH-<order_id>`) y botón directo a `/ticket/:id?token=...`. (N8N descontinuado: ya no se usa.)
+  - **Completado y desplegado:** `create-order` invoca `send-ticket-email` (Resend) como canal principal para **todas** las órdenes (registrados e invitados), incluyendo imagen QR (`BC2` / `TICKETFLOW-AUTH-<order_id>`) y botón directo a `/ticket/:id?token=...`. (N8N descontinuado: ya no se usa.)
+  - **Fix `2026-12-27` (`PGRST201`, desplegado):** desambiguada la relación `orders` → `profiles` con `profiles:profiles!orders_customer_id_fkey(display_name)` en `send-ticket-email`.
 
 - [x] **Reembolsos reales vía PayPal Refund API + Solicitud para Invitados + Notificación Resend**
   - **Completado y desplegado:** Edge Function `process-refund` desplegada; valida rol Super-Admin, ejecuta el reembolso monetario en PayPal (`POST /v2/payments/captures/{id}/refund`), actualiza el estado atómico vía `process_refund_request` y envía correo de resolución vía Resend. Conectada en `RefundsService` (Admin) y `BackofficeService` (Backoffice). Agregado modal y banner de solicitud de reembolso para invitados en `public-ticket.component.ts`.
+  - **Fix `2026-12-27` (`PGRST201`, desplegado):** desambiguada la misma relación `orders(..., profiles:profiles!orders_customer_id_fkey(display_name))` en `process-refund`.
 
 - [x] **Desplegar Backoffice en Vercel**
   - **Completado:** Aplicación `apps/backoffice` compilada y desplegada en Vercel con soporte completo de Modo Oscuro/Claro M3 y `ToastService`.

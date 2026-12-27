@@ -1,13 +1,13 @@
 ---
 title: "Checkpoint — Estado del Proyecto"
 description: "Resumen ejecutivo de lo completado: infraestructura, migraciones, Edge Functions, mejoras y rediseño."
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # 📋 Checkpoint — Estado del Proyecto BoletoCoqueto (TicketFlow)
 
-> **Fecha:** 26 de diciembre de 2026  
-> **Sesión:** Auditoría defensiva de seguridad completa (migraciones `034`–`037`, aislamiento PII de artistas para `authenticated`, QR `BC2` estricto en órdenes nuevas, serialización de reservas, aislamiento de Meta Pixel y `Referrer-Policy` en rutas con token, doorman multi-evento sin empalme, fechas CDMX UTC-06, limpieza de `Function()` eval, `robots.txt` y `pg_cron` de anomalías).
+> **Fecha:** 27 de diciembre de 2026  
+> **Sesión:** Corrección de envío de correos con QR (`send-ticket-email`) y consulta de reembolsos (`process-refund`) por error PostgREST `PGRST201` en relación ambigua `orders` → `profiles` (`orders_customer_id_fkey` vs `orders_checked_in_by_fkey`), consolidando además la auditoría defensiva previa (`034`–`037`, Angular `^22.3.4`, doorman multi-evento y fechas CDMX UTC-06).
 
 ---
 
@@ -156,6 +156,7 @@ updated: 2026-12-26
 | **SEC-AUDIT** | DB + Edge + Apps + Vercel | Auditoría defensiva integral (migraciones `034`–`037`): aislamiento PII de `artists` para `authenticated` (`get_my_artist_profile`, `is_artist_owner`), revocación de `INSERT` directo en `ticket_validations`, `orders.legacy_qr_allowed = false` en órdenes nuevas/transferidas, `pg_advisory_xact_lock` en `reserve_tickets`, `SET search_path` en `get_doorman_event_id`/`search_published_events`, endurecimiento de `is_admin(UUID)`, `REVOKE` en 5 RPCs y 8 tablas privadas, `order.status = 'confirmed'` en reembolsos, `currency_code = 'MXN'` en `paypal-webhook`, `MetaPixelService` con `disablePushState` + guard de rutas con token, `Referrer-Policy: no-referrer` completo, CSP acotada a `unpkg.com/leaflet@1.9.4/`, eliminación de `Function()` eval y `superAdminGuard` muerto, `robots.txt` con `/transfer/` y `pg_cron` para `check_security_anomalies()` | `034`, `035`, `036`, `037`, `meta-pixel.service.ts`, `supabase.service.ts`, `artists.service.ts`, `event-staff.service.ts`, `vercel.json`, `api/event-og.js`, `api/sitemap.js`, `robots.txt`, Edge Functions |
 | **FIX-4** | DB + Edge + Admin | Doorman multi-evento sin empalme de horario (`036`), fechas en hora de México (`America/Mexico_City` UTC-06) en correos e invitaciones, y desambiguación FK `profiles!event_staff_user_id_fkey` (`PGRST201`) | `036`, `send-staff-invite`, `send-ticket-email`, `notify-waitlist`, `accept-invite.component.ts`, `event-staff.service.ts`, `access-control.service.ts` |
 | **DEPS-22.3** | Monorepo | Actualización de runtime Angular a `^22.3.4` (`@angular/compiler-cli@^22.3.4`) + `npm audit fix`, realineación de `nx@23.1.1`, `@angular-devkit/architect@~0.2200.9` y `jest@~30.3.0`; **6/6 builds y 23 suites / 111 tests en verde** | `ticketflow/package.json`, `ticketflow/package-lock.json` |
+| **FIX-5** | Edge Functions | Fix de correos QR no enviados (`send-ticket-email`) y consulta de reembolsos (`process-refund`): desambiguación de FK `profiles:profiles!orders_customer_id_fkey(display_name)` ante error PostgREST `PGRST201` (ambigüedad entre `customer_id` y `checked_in_by`) | `send-ticket-email/index.ts`, `process-refund/index.ts` |
 
 ---
 

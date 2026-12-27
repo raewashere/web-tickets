@@ -225,7 +225,7 @@ serve(async (req: Request) => {
     const { data: refundReq, error: reqErr } = await supabaseAdmin
       .from('refund_requests')
       .select(
-        'id, order_id, status, amount, reason, reviewed_by, orders(id, status, total, checked_in_at, customer_id, guest_email, guest_name, access_token, payment_provider, payment_reference, events(name, event_date, venues(name)), profiles(display_name))',
+        'id, order_id, status, amount, reason, reviewed_by, orders(id, status, total, checked_in_at, customer_id, guest_email, guest_name, access_token, payment_provider, payment_reference, events(name, event_date, venues(name)), profiles:profiles!orders_customer_id_fkey(display_name))',
       )
       .eq('id', requestId)
       .single();

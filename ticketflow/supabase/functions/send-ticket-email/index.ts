@@ -220,10 +220,10 @@ serve(async (req: Request) => {
       return jsonResponse({ error: 'Missing orderId parameter.' }, 400);
     }
 
-    // 1. Fetch order details with relations
+    // 1. Fetch order details with relations (disambiguate customer_id vs checked_in_by FK to profiles)
     const { data: order, error: orderErr } = await supabaseAdmin
       .from('orders')
-      .select('*, events(*, venues(*), artists(*)), order_items(*, ticket_types(*)), profiles(display_name)')
+      .select('*, events(*, venues(*), artists(*)), order_items(*, ticket_types(*)), profiles:profiles!orders_customer_id_fkey(display_name)')
       .eq('id', orderId)
       .single();
 
