@@ -1,12 +1,12 @@
 ---
 title: "Checkpoint — Estado del Proyecto"
 description: "Resumen ejecutivo de lo completado: infraestructura, migraciones, Edge Functions, mejoras y rediseño."
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # 📋 Checkpoint — Estado del Proyecto BoletoCoqueto (TicketFlow)
 
-> **Fecha:** 27 de diciembre de 2026  
+> **Fecha:** 30 de diciembre de 2026  
 > **Sesión:** Corrección de envío de correos con QR (`send-ticket-email`) y consulta de reembolsos (`process-refund`) por error PostgREST `PGRST201` en relación ambigua `orders` → `profiles` (`orders_customer_id_fkey` vs `orders_checked_in_by_fkey`), consolidando además la auditoría defensiva previa (`034`–`037`, Angular `^22.3.4`, doorman multi-evento y fechas CDMX UTC-06).
 
 ---
@@ -173,14 +173,13 @@ updated: 2026-12-27
 
 ## 🏗️ Pendientes de Infraestructura & Producción (Próxima Sesión)
 
-1. **PayPal Webhook & Live Credentials en PayPal Dashboard (P0):**
-   * Registrar el webhook `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` en PayPal Developer Dashboard (eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.*`) y guardar `PAYPAL_WEBHOOK_ID` en Supabase Secrets (obligatorio: fail-closed).
-   * Completar la prueba E2E de compra, correo QR `BC2`, validación en puerta y reembolso en PayPal Sandbox.
-   * Al salir a cobro real, cambiar `PAYPAL_MODE=live` y actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Edge Functions Secrets y Store.
-2. **Google Search Console & Validación SEO Post-Despliegue:**
-   * Confirmar env vars `SUPABASE_URL` y `SUPABASE_ANON_KEY` (o `VITE_*`) en Vercel para `/sitemap.xml` y `/api/event-og`.
-   * Enviar `https://boletocoqueto.com/sitemap.xml` en Google Search Console y verificar indexación de `/vender` y eventos publicados.
-   * Validar vista previa de WhatsApp / Facebook Sharing Debugger y Rich Results Test en un evento publicado (`/events/:id`).
+1. **PayPal Live Credentials & Webhook Live (P0 — antes de abrir venta en marzo 2027):**
+   * **Sandbox (Completado ✅ 2026-12-30):** Webhook registrado con `PAYPAL_WEBHOOK_ID` (fail-closed) y prueba E2E completa verificada (compra, correo QR `BC2`, descarga `.png`, `doors_open` + check-in, solicitud/aprobación de reembolso en Backoffice, reembolso real en PayPal y restauración de stock). Ajustado `paypal-webhook` para registrar reembolsos autorizados desde Backoffice como `info` (`paypal_refund_webhook_confirmed`) en lugar de falso positivo `critical`.
+   * **Live (pendiente para salida a cobro real):** Cambiar `PAYPAL_MODE=live`, actualizar `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` en Supabase Secrets y `paypal_client_id` en `platform_settings`, registrar el webhook en la App Live de PayPal y actualizar `PAYPAL_WEBHOOK_ID`.
+2. **Google Search Console & Validación SEO Post-Despliegue (Completado ✅):**
+   * Verificado `/sitemap.xml` dinámico (4 rutas base + eventos publicados) y `/api/event-og` (User-Agent rewrite activo).
+   * Sitemap enviado en Google Search Console (`google922e3e48e2126969.html`).
+   * Validados Rich Results (`BreadcrumbList`, `MusicEvent` en MXN, `Organization` y `FAQPage` en `/vender`) y vistas previas OG en WhatsApp, Facebook Sharing Debugger y OpenGraph.xyz.
 3. **Automatización periódica de anomalías (Completado ✅):**
    * Migración `037` aplicada en Supabase: job `pg_cron` (`ticketflow_check_security_anomalies`) ejecutando `SELECT public.check_security_anomalies();` cada 5 minutos.
 4. **Mantenimiento futuro de devDependencies (opcional):**

@@ -1,12 +1,12 @@
 ---
 title: "Backlog & TODO List"
 description: "Backlog maestro con tareas pendientes por prioridad (P0–P4)."
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Backlog & TODO List
 
-> **Última actualización:** 27 de diciembre de 2026
+> **Última actualización:** 30 de diciembre de 2026
 > **Estado MVP:** Ciclo completo funcional y endurecido en Producción ✅ — En fase de validación final y mejoras post-MVP
 >
 > Este documento es el **backlog maestro** del proyecto. Contiene todas las tareas pendientes organizadas por prioridad.
@@ -67,14 +67,9 @@ updated: 2026-12-27
   - **Implementado y desplegado:** Migración 024 (`20250124000000_paypal_webhook_reconciliation.sql`) con tablas `paypal_payment_intents` y `paypal_webhook_events` + RPC `get_paypal_reconciliation_report`.
   - [x] **Paso 1 (SQL):** Ejecutado y sincronizado en Supabase.
   - [x] **Paso 2 (Edge Functions):** `create-paypal-order`, `create-order` y `paypal-webhook` desplegadas en Supabase.
-  - **📌 Pasos restantes en PayPal Dashboard:**
-    - [ ] **Paso 3 (PayPal Dashboard):** En PayPal Developer Dashboard (`Apps & Credentials → Webhooks`), registrar el URL `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` y suscribir los eventos:
-      - `Checkout order approved` (`CHECKOUT.ORDER.APPROVED`)
-      - `Payment capture completed` (`PAYMENT.CAPTURE.COMPLETED`)
-      - `Payment capture denied` (`PAYMENT.CAPTURE.DENIED`)
-      - `Payment capture refunded` (`PAYMENT.CAPTURE.REFUNDED`)
-      - `Payment capture reversed` (`PAYMENT.CAPTURE.REVERSED`)
-    - [ ] **Paso 4 (Secret Opcional):** Copiar el `Webhook ID` generado por PayPal y guardarlo en Supabase Secrets como `PAYPAL_WEBHOOK_ID`.
+  - **📌 Pasos en PayPal Dashboard:**
+    - [x] **Sandbox (Completado 2026-12-30):** Webhook registrado y `PAYPAL_WEBHOOK_ID` configurado en Supabase Secrets; reconciliación y verificación criptográfica probadas E2E (incluyendo fix en `paypal-webhook` para registrar reembolsos autorizados desde Backoffice como `info` / `paypal_refund_webhook_confirmed` en lugar de falso positivo `critical`).
+    - [ ] **Live (al pasar a producción):** Repetir el registro del URL `https://kevgwhiosnyemaftbjqs.supabase.co/functions/v1/paypal-webhook` (con los 5 eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.*`) en la App **Live** de PayPal Developer Dashboard y actualizar `PAYPAL_WEBHOOK_ID` en Supabase Secrets.
 
 ---
 
@@ -140,11 +135,11 @@ updated: 2026-12-27
 - [x] **Fix bloqueo 403 en mapas OpenStreetMap (`tile.openstreetmap.org`)**
   - **Completado (2026-12-06):** URL oficial sin subdominios deprecados + `referrerPolicy: 'strict-origin-when-cross-origin'` en `venue-map.component.ts` y `map-picker.component.ts`.
 
-- [ ] **Prueba end-to-end de compra, correo QR y reembolso en PayPal Sandbox**
-  - Seleccionar boletos → reservar → carrito → cupón → pagar → recibir correo Resend → ver/descargar QR (`BC2`) → solicitar reembolso → aprobar en Backoffice.
+- [x] **Prueba end-to-end de compra, correo QR y reembolso en PayPal Sandbox**
+  - **Completado (2026-12-30):** Validado flujo completo en Sandbox: compra, pase público `/ticket/:id?token`, correo Resend con QR `BC2` descargable `.png`, validación `doors_open` y check-in en puerta, solicitud y aprobación de reembolso en Backoffice, reembolso real en PayPal + correo + restauración de stock, y reconciliación de webhook en `paypal_webhook_events` / `paypal_payment_intents`.
 
-- [ ] **Google Search Console: enviar `/sitemap.xml` y validar Rich Results / OG preview**
-  - Registrar `https://boletocoqueto.com/sitemap.xml` en Search Console y comprobar vista previa de `/events/:id` en WhatsApp/Facebook Debugger.
+- [x] **Google Search Console: enviar `/sitemap.xml` y validar Rich Results / OG preview**
+  - **Completado (2026-12-30):** Verificación de propiedad (`google922e3e48e2126969.html`) y `https://boletocoqueto.com/sitemap.xml` dinámico enviados en Search Console; Rich Results Test validado con 3 elementos válidos (`BreadcrumbList`, `MusicEvent` MXN y `Organization`) + `FAQPage` en `/vender`; vistas previas OG confirmadas en WhatsApp, Facebook Sharing Debugger y OpenGraph.xyz.
 
 - [x] **Probar upload de archivos (Storage) en producción**
   - **Completado:** Verificada la subida y persistencia de archivos en los 3 buckets de Supabase Storage:
@@ -241,12 +236,12 @@ updated: 2026-12-27
 
 | Categoría | Total | Completado | Pendiente |
 |-----------|-------|-----------|-----------|
-| P0 — Blockers, Seguridad & Producción | 11 | 10 | 1 (PayPal Live; + pasos 3–4 de Webhook en PayPal Dashboard) |
-| P1 — Alta prioridad, SEO & UX | 20 | 18 | 2 (Prueba E2E Sandbox; envío `/sitemap.xml` en Search Console) |
+| P0 — Blockers, Seguridad & Producción | 11 | 10 | 1 (PayPal Live + Webhook Live al salir a venta) |
+| P1 — Alta prioridad, SEO & UX | 20 | 20 | 0 |
 | P2 — Media prioridad | 6 | 6 | 0 |
-| P3 — Super Admin, Backoffice & Auditoría | 10 | 9 | 1 (`pg_cron` opcional cada 5 min para `check_security_anomalies`) |
+| P3 — Super Admin, Backoffice & Auditoría | 10 | 10 | 0 |
 | P4 — Roadmap | 10 | 4 | 6 |
-| **Total** | **57** | **47** | **10** |
+| **Total** | **57** | **50** | **7** |
 
 ---
 

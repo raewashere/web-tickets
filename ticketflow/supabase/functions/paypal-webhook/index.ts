@@ -951,44 +951,51 @@ serve(async (req: Request) => {
         }
       }
 
-      // Update reconciliation intent ledger
-      if (paypalOrderId) {
-        const { error: intentRefundErr } = await supabaseAdmin
-          .from('paypal_payment_intents')
-          .update({
-            status: 'refunded_externally',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('paypal_order_id', paypalOrderId)
-          .neq('status', 'auto_refunded');
+      const isAuthorizedInternalRefund =
+        eventType === 'PAYMENT.CAPTURE.REFUNDED' && matchedOrder?.status === 'refunded';
 
-        if (intentRefundErr) {
-          logWarn(ctx, 'Failed to update paypal_payment_intents to refunded_externally by orderId', {
-            dbCode: intentRefundErr.code,
-            dbMessage: intentRefundErr.message,
-          });
-        }
-      } else if (captureId) {
-        const { error: intentRefundErr } = await supabaseAdmin
-          .from('paypal_payment_intents')
-          .update({
-            status: 'refunded_externally',
-            updated_at: new Date().toISOString(),
-          })
-          .eq('paypal_capture_id', captureId)
-          .neq('status', 'auto_refunded');
+      // Update reconciliation intent ledger only for external refunds / chargebacks
+      if (!isAuthorizedInternalRefund) {
+        if (paypalOrderId) {
+          const { error: intentRefundErr } = await supabaseAdmin
+            .from('paypal_payment_intents')
+            .update({
+              status: 'refunded_externally',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('paypal_order_id', paypalOrderId)
+            .neq('status', 'auto_refunded');
 
-        if (intentRefundErr) {
-          logWarn(ctx, 'Failed to update paypal_payment_intents to refunded_externally by captureId', {
-            dbCode: intentRefundErr.code,
-            dbMessage: intentRefundErr.message,
-          });
+          if (intentRefundErr) {
+            logWarn(ctx, 'Failed to update paypal_payment_intents to refunded_externally by orderId', {
+              dbCode: intentRefundErr.code,
+              dbMessage: intentRefundErr.message,
+            });
+          }
+        } else if (captureId) {
+          const { error: intentRefundErr } = await supabaseAdmin
+            .from('paypal_payment_intents')
+            .update({
+              status: 'refunded_externally',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('paypal_capture_id', captureId)
+            .neq('status', 'auto_refunded');
+
+          if (intentRefundErr) {
+            logWarn(ctx, 'Failed to update paypal_payment_intents to refunded_externally by captureId', {
+              dbCode: intentRefundErr.code,
+              dbMessage: intentRefundErr.message,
+            });
+          }
         }
       }
 
       await logSecurityEvent(supabaseAdmin, {
-        severity: 'critical',
-        eventType: 'paypal_external_refund_or_chargeback',
+        severity: isAuthorizedInternalRefund ? 'info' : 'critical',
+        eventType: isAuthorizedInternalRefund
+          ? 'paypal_refund_webhook_confirmed'
+          : 'paypal_external_refund_or_chargeback',
         source: 'paypal-webhook',
         ipAddress: clientIp,
         targetTable: matchedOrder ? 'orders' : 'paypal_webhook_events',
@@ -1000,6 +1007,7 @@ serve(async (req: Request) => {
           paypal_capture_id: captureId,
           order_id: matchedOrder?.id ?? null,
           previous_order_status: matchedOrder?.status ?? null,
+          authorized_internal_refund: isAuthorizedInternalRefund,
           amount: amountValue,
           currency: currencyCode,
           verified_capture_status: verifiedCaptureStatus,
