@@ -189,7 +189,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
               <span class="font-mono font-bold tabular-nums text-light-on-surface dark:text-dark-on-surface">\${{ getCommission().basePrice | number:'1.2-2' }}</span>
             </div>
             <div class="flex items-center justify-between text-light-error dark:text-dark-error">
-              <span class="font-body">Comisión de plataforma (20%):</span>
+              <span class="font-body">Comisión de plataforma (12%):</span>
               <span class="font-mono font-bold tabular-nums">-\${{ getCommission().commissionAmount | number:'1.2-2' }}</span>
             </div>
             <div class="pt-1.5 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between font-bold text-sm">

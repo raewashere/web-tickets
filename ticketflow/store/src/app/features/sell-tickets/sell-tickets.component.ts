@@ -119,7 +119,7 @@ interface CalculatorPreset {
                       Comisión todo incluido (pago + plataforma)
                     </dt>
                     <dd class="font-mono font-bold text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                      20% retenido
+                      12% retenido
                     </dd>
                   </div>
                   <div class="flex items-baseline justify-between gap-4">
@@ -127,7 +127,7 @@ interface CalculatorPreset {
                       Tu ingreso neto garantizado
                     </dt>
                     <dd class="font-mono font-bold text-title-md text-light-primary dark:text-dark-primary tabular-nums">
-                      80% en MXN
+                      88% en MXN
                     </dd>
                   </div>
                   <div class="flex items-baseline justify-between gap-4">
@@ -267,7 +267,7 @@ interface CalculatorPreset {
               <div class="rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-4 flex items-start gap-3">
                 <i class="fa-solid fa-shield-halved text-light-secondary dark:text-dark-secondary mt-0.5" aria-hidden="true"></i>
                 <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Tu público paga exactamente <strong class="text-light-on-surface dark:text-dark-on-surface font-mono tabular-nums">{{ formatMxn(ticketPrice()) }}</strong> por boleto (<strong class="text-light-secondary dark:text-dark-secondary">$0.00 MXN</strong> de comisión extra en el carrito). La comisión del 20% incluye procesamiento de pago, infraestructura, envío de boletos por correo y soporte al comprador.
+                  Tu público paga exactamente <strong class="text-light-on-surface dark:text-dark-on-surface font-mono tabular-nums">{{ formatMxn(ticketPrice()) }}</strong> por boleto (<strong class="text-light-secondary dark:text-dark-secondary">$0.00 MXN</strong> de comisión extra en el carrito). La comisión del 12% incluye procesamiento de pago, infraestructura, envío de boletos por correo y soporte al comprador.
                 </p>
               </div>
             </div>
@@ -296,7 +296,7 @@ interface CalculatorPreset {
                   <dd class="font-mono font-semibold text-light-tertiary tabular-nums">$0.00 MXN</dd>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <dt class="text-light-inverse-on-surface/75">Comisión BoletoCoqueto (20%)</dt>
+                  <dt class="text-light-inverse-on-surface/75">Comisión BoletoCoqueto (12%)</dt>
                   <dd class="font-mono font-semibold tabular-nums">-{{ formatMxn(platformCommission()) }}</dd>
                 </div>
               </dl>
@@ -467,7 +467,7 @@ interface CalculatorPreset {
 export class SellTicketsComponent implements OnInit, OnDestroy {
   private readonly seoService = inject(SeoService);
 
-  private readonly COMMISSION_RATE = 0.2;
+  private readonly COMMISSION_RATE = 0.12;
 
   readonly ticketPrice = signal(350);
   readonly ticketCount = signal(150);
@@ -550,7 +550,7 @@ export class SellTicketsComponent implements OnInit, OnDestroy {
     {
       question: '¿Cuánto cuesta publicar y vender boletos en BoletoCoqueto?',
       answer:
-        'Publicar tu evento y crear tu cuenta de organizador es 100% gratis, sin rentas mensuales ni costos ocultos. Solo retenemos una comisión del 20% sobre los boletos efectivamente vendidos; tus compradores pagan el precio exacto publicado ($0 MXN de cargos sorpresa) y tú recibes el 80% neto en MXN.',
+        'Publicar tu evento y crear tu cuenta de organizador es 100% gratis, sin rentas mensuales ni costos ocultos. Solo retenemos una comisión del 12% sobre los boletos efectivamente vendidos; tus compradores pagan el precio exacto publicado ($0 MXN de cargos sorpresa) y tú recibes el 88% neto en MXN.',
     },
     {
       question: '¿Puedo emitir cortesías o boletos gratuitos sin comisión?',

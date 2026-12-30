@@ -24,11 +24,11 @@ describe('TicketsService (Unit Logic)', () => {
   });
 
   describe('calculateCommission', () => {
-    it('should calculate 20% platform commission by default', () => {
+    it('should calculate 12% platform commission by default', () => {
       const result = service.calculateCommission(1000);
       expect(result.basePrice).toBe(1000);
-      expect(result.commissionAmount).toBe(200);
-      expect(result.netToArtist).toBe(800);
+      expect(result.commissionAmount).toBe(120);
+      expect(result.netToArtist).toBe(880);
     });
 
     it('should calculate custom commission rate correctly', () => {

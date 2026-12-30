@@ -39,7 +39,7 @@ describe('EventFormComponent — Pricing, SKU & Coupon Formatting', () => {
     };
 
     const mockTicketsService = {
-      getCommissionRate: jest.fn().mockResolvedValue(0.2),
+      getCommissionRate: jest.fn().mockResolvedValue(0.12),
       createTicketType: jest.fn(),
       updateTicketType: jest.fn(),
       deleteTicketType: jest.fn(),
@@ -73,14 +73,14 @@ describe('EventFormComponent — Pricing, SKU & Coupon Formatting', () => {
   });
 
   describe('Retention commission calculation (calcCommission & calcNet)', () => {
-    it('should calculate 20% retention commission and 80% artist net by default', () => {
-      expect(component.commissionRate()).toBe(0.2);
+    it('should calculate 12% retention commission and 88% artist net by default', () => {
+      expect(component.commissionRate()).toBe(0.12);
 
-      expect(component.calcCommission(500)).toBe(100);
-      expect(component.calcNet(500)).toBe(400);
+      expect(component.calcCommission(500)).toBe(60);
+      expect(component.calcNet(500)).toBe(440);
 
-      expect(component.calcCommission(280)).toBe(56);
-      expect(component.calcNet(280)).toBe(224);
+      expect(component.calcCommission(250)).toBe(30);
+      expect(component.calcNet(250)).toBe(220);
 
       expect(component.calcCommission(0)).toBe(0);
       expect(component.calcNet(0)).toBe(0);
@@ -90,9 +90,9 @@ describe('EventFormComponent — Pricing, SKU & Coupon Formatting', () => {
       expect(component.calcCommission(-150)).toBe(0);
       expect(component.calcNet(-150)).toBe(0);
 
-      // 99.99 * 0.20 = 19.998 -> 20.00; net = 79.99
-      expect(component.calcCommission(99.99)).toBe(20);
-      expect(component.calcNet(99.99)).toBe(79.99);
+      // 99.99 * 0.12 = 11.9988 -> 12.00; net = 87.99
+      expect(component.calcCommission(99.99)).toBe(12);
+      expect(component.calcNet(99.99)).toBe(87.99);
       expect(
         Math.round((component.calcCommission(99.99) + component.calcNet(99.99)) * 100) / 100
       ).toBe(99.99);

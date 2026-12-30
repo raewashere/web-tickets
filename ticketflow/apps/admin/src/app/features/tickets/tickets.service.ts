@@ -211,7 +211,7 @@ export class TicketsService {
   }
 
   /**
-   * Fetch configured platform commission rate from platform_settings (default 0.20).
+   * Fetch configured platform commission rate from platform_settings (default 0.12).
    */
   private readonly cache = inject(RequestCacheService);
 
@@ -228,7 +228,7 @@ export class TicketsService {
 
           if (error) {
             reportError(error, { operation: 'tickets.getCommissionRate' });
-            return 0.20;
+            return 0.12;
           }
 
           if (data && data.value !== undefined && data.value !== null) {
@@ -239,20 +239,20 @@ export class TicketsService {
               return parsed;
             }
           }
-          return 0.20;
+          return 0.12;
         },
         5 * 60_000,
       );
     } catch (err) {
       reportError(err, { operation: 'tickets.getCommissionRate' });
     }
-    return 0.20;
+    return 0.12;
   }
 
   /**
    * Calculate platform commission.
    */
-  calculateCommission(price: number, commissionRate = 0.20): {
+  calculateCommission(price: number, commissionRate = 0.12): {
     basePrice: number;
     commissionAmount: number;
     netToArtist: number;

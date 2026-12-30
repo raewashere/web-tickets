@@ -192,7 +192,7 @@ import { SpinnerComponent } from '@ticketflow/shared-ui';
                     \${{ t.price | number:'1.2-2' }}
                   </span>
                   <span class="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums block">
-                    Neto: \${{ (t.price * 0.8) | number:'1.2-2' }} (80%)
+                    Neto: \${{ (t.price * 0.88) | number:'1.2-2' }} (88%)
                   </span>
                 </div>
                 <!-- Actions -->

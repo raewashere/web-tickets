@@ -21,22 +21,22 @@ describe('SellTicketsComponent', () => {
     }).compileComponents();
   });
 
-  it('computes MXN gross, 20% commission, and 80% net payout accurately', () => {
+  it('computes MXN gross, 12% commission, and 88% net payout accurately', () => {
     const fixture = TestBed.createComponent(SellTicketsComponent);
     const component = fixture.componentInstance;
 
     expect(component.ticketPrice()).toBe(350);
     expect(component.ticketCount()).toBe(150);
     expect(component.grossSales()).toBe(52500);
-    expect(component.platformCommission()).toBe(10500);
-    expect(component.organizerNet()).toBe(42000);
-    expect(component.netPerTicket()).toBe(280);
+    expect(component.platformCommission()).toBe(6300);
+    expect(component.organizerNet()).toBe(46200);
+    expect(component.netPerTicket()).toBe(308);
 
     component.applyPreset({ label: 'Test', price: 500, count: 200 });
     expect(component.grossSales()).toBe(100000);
-    expect(component.platformCommission()).toBe(20000);
-    expect(component.organizerNet()).toBe(80000);
-    expect(component.netPerTicket()).toBe(400);
+    expect(component.platformCommission()).toBe(12000);
+    expect(component.organizerNet()).toBe(88000);
+    expect(component.netPerTicket()).toBe(440);
   });
 
   it('toggles FAQ items cleanly', () => {

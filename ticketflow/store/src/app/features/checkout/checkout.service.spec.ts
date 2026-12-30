@@ -146,8 +146,8 @@ describe('CheckoutService', () => {
     });
   });
 
-  describe('Pricing totals & 20% retention commission', () => {
-    it('should compute subtotal, discount, total and 20% commission on total', () => {
+  describe('Pricing totals & 12% retention commission', () => {
+    it('should compute subtotal, discount, total and 12% commission on total', () => {
       const cart = buildCart(); // 2*500 + 1*250 = 1250
       sessionStorage.setItem('tf_cart', JSON.stringify(cart));
 
@@ -156,9 +156,9 @@ describe('CheckoutService', () => {
       expect(service.subtotal()).toBe(1250);
       expect(service.discount()).toBe(0);
       expect(service.total()).toBe(1250);
-      expect(service.commissionRate()).toBe(0.2);
-      // 20% retention on total: 1250 * 0.20 = 250
-      expect(service.commission()).toBe(250);
+      expect(service.commissionRate()).toBe(0.12);
+      // 12% retention on total: 1250 * 0.12 = 150
+      expect(service.commission()).toBe(150);
     });
 
     it('should recalculate total and commission after applying serverDiscount', () => {
@@ -171,8 +171,8 @@ describe('CheckoutService', () => {
       expect(service.subtotal()).toBe(1250);
       expect(service.discount()).toBe(250);
       expect(service.total()).toBe(1000);
-      // 20% of 1000 = 200
-      expect(service.commission()).toBe(200);
+      // 12% of 1000 = 120
+      expect(service.commission()).toBe(120);
     });
 
     it('should never produce a negative total or commission when discount exceeds subtotal', () => {

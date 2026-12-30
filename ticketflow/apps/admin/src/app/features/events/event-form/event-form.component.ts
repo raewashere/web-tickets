@@ -938,7 +938,7 @@ export class EventFormComponent implements OnInit {
   readonly showAdvancedLocation = signal(false);
   readonly showNewCouponForm = signal(false);
   readonly showRecurringSection = signal(false);
-  readonly commissionRate = signal(0.20);
+  readonly commissionRate = signal(0.12);
 
   readonly eventTypes = signal<EventType[]>([]);
   readonly venueOptions = signal<VenueSelectOption[]>([]);
@@ -999,13 +999,13 @@ export class EventFormComponent implements OnInit {
         user ? this.artistsService.getMyArtistProfile(user.id) : Promise.resolve(null),
         this.eventsService.getEventTypes(),
         this.venuesService.getVenues(),
-        this.ticketsService.getCommissionRate().catch(() => 0.20),
+        this.ticketsService.getCommissionRate().catch(() => 0.12),
       ]);
 
       if (profile) {
         this.artistId = profile.id;
       }
-      this.commissionRate.set(rate || 0.20);
+      this.commissionRate.set(rate || 0.12);
       this.eventTypes.set(types);
 
       const options: VenueSelectOption[] = [];

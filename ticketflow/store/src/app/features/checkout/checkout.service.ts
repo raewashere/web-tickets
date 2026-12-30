@@ -88,8 +88,8 @@ export class CheckoutService {
   /** Server-verified discount amount (set after apply-coupon Edge Function responds) */
   readonly serverDiscount = signal<number>(0);
 
-  /** Platform commission rate (loaded from platform_settings, fallback 20%) */
-  readonly commissionRate = signal<number>(0.20);
+  /** Platform commission rate (loaded from platform_settings, fallback 12%) */
+  readonly commissionRate = signal<number>(0.12);
 
   readonly expiryTime = signal<number>(Date.now() + 15 * 60 * 1000);
 
