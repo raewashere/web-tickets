@@ -17,6 +17,7 @@ export interface PublicOrderData {
   id: string;
   qr_token?: string | null;
   status: string;
+  checked_in_at?: string | null;
   guest_name?: string | null;
   guest_email?: string | null;
   subtotal: number;
@@ -28,6 +29,7 @@ export interface PublicOrderData {
     name?: string;
     title?: string;
     event_date: string | null;
+    doors_open?: string | null;
     flyer_url?: string | null;
     cover_image?: string | null;
     venue?: {
@@ -152,10 +154,17 @@ export interface PublicOrderData {
               </p>
             </div>
             <div>
-              @if (order()!.status === 'confirmed') {
+              @if (order()!.status === 'confirmed' && !order()!.checked_in_at) {
                 <tf-badge variant="success">
                   Pase Válido
                 </tf-badge>
+              }
+              @if (order()!.status === 'confirmed' && order()!.checked_in_at) {
+                <span
+                  class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-label text-label-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container border border-light-outline-variant dark:border-dark-outline-variant"
+                  >
+                  <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Boleto Utilizado
+                </span>
               }
               @if (order()!.status === 'refunded') {
                 <span
@@ -519,9 +528,10 @@ export class PublicTicketComponent implements OnInit {
 
   readonly canRequestRefund = computed(() => {
     const o = this.order();
-    if (!o || o.status !== 'confirmed' || o.refund_request) return false;
-    const evDate = o.event?.event_date ? new Date(o.event.event_date) : null;
-    return !evDate || evDate.getTime() > Date.now();
+    if (!o || o.status !== 'confirmed' || o.refund_request || o.checked_in_at) return false;
+    const cutoffIso = o.event?.doors_open || o.event?.event_date;
+    const cutoff = cutoffIso ? new Date(cutoffIso) : null;
+    return !cutoff || cutoff.getTime() > Date.now();
   });
 
   readonly googleCalendarUrl = computed<string | null>(() => {

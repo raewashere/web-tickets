@@ -975,7 +975,7 @@ export class MyTicketsComponent implements OnInit {
       publicToken: o.access_token || null,
       qrToken,
       checkedInAt,
-      canRefund: this.checkCanRefund(o),
+      canRefund: this.checkCanRefund(o, checkedInAt),
       canTransfer: !isPastTab && this.checkCanTransfer(o, checkedInAt),
       refundRequest: rr,
       pendingTransfer,
@@ -1010,14 +1010,19 @@ export class MyTicketsComponent implements OnInit {
     }
   }
 
-  private checkCanRefund(order: OrderWithRelations): boolean {
+  private checkCanRefund(
+    order: OrderWithRelations,
+    checkedInAt: string | null
+  ): boolean {
     if (order.status !== 'confirmed') return false;
+    if (checkedInAt) return false;
     const hasRefund = Array.isArray(order.refund_requests)
       ? order.refund_requests.length > 0
       : Boolean(order.refund_requests);
     if (hasRefund) return false;
-    if (!order.events?.event_date) return false;
-    return new Date(order.events.event_date).getTime() > Date.now();
+    const cutoffIso = order.events?.doors_open || order.events?.event_date;
+    if (!cutoffIso) return false;
+    return new Date(cutoffIso).getTime() > Date.now();
   }
 
   private checkCanTransfer(

@@ -133,7 +133,14 @@ import { ButtonComponent, BadgeComponent, SpinnerComponent, BrandLogoComponent }
                   <i class="fa-solid fa-circle-xmark mr-1" aria-hidden="true"></i> Reembolso Rechazado
                 </span>
               }
-              @if (order()!.status === 'confirmed' && !currentRefund) {
+              @if (order()!.status === 'confirmed' && !currentRefund && checkedInAt) {
+                <span
+                  class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-label text-label-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container border border-light-outline-variant dark:border-dark-outline-variant"
+                  >
+                  <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Boleto Utilizado
+                </span>
+              }
+              @if (order()!.status === 'confirmed' && !currentRefund && !checkedInAt) {
                 <tf-badge variant="success">
                   Confirmada
                 </tf-badge>
@@ -459,12 +466,20 @@ export class TicketDetailComponent implements OnInit {
     return o.refund_requests as RefundRequest;
   }
 
+  get checkedInAt(): string | null {
+    const o = this.order();
+    if (!o) return null;
+    return (o as OrderWithRelations & { checked_in_at?: string | null }).checked_in_at ?? null;
+  }
+
   canRequestRefund(): boolean {
     const o = this.order();
     if (!o || o.status !== 'confirmed') return false;
+    if (this.checkedInAt) return false;
     if (this.currentRefund) return false;
-    if (!o.events?.event_date) return false;
-    return new Date(o.events.event_date).getTime() > Date.now();
+    const cutoffIso = o.events?.doors_open || o.events?.event_date;
+    if (!cutoffIso) return false;
+    return new Date(cutoffIso).getTime() > Date.now();
   }
 
   async ngOnInit(): Promise<void> {
